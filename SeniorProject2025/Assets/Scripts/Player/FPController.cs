@@ -152,26 +152,26 @@ public class FPController : MonoBehaviour
 
 
 
+    private static readonly int IsSprintingHash = Animator.StringToHash("IsSprintingBool");
+
     void HandleSprint()
     {
-        Animator gunAnim = fpShooting.gunAnim;
-        gunAnim.applyRootMotion = false;
-
-        if (!isSprinting && gunAnim.GetBool("IsSprintingBool"))
-            gunAnim.SetBool("IsSprintingBool", false);
-
         if (Input.GetKeyDown(KeyCode.LeftShift) && !isSprinting)
-        {
             SetSprintValues(true);
-
-            if (!gunAnim.GetCurrentAnimatorStateInfo(0).IsName("Sprinting"))
-                gunAnim.SetBool("IsSprintingBool", true);
-        }
         else if (Input.GetKeyUp(KeyCode.LeftShift) && isSprinting)
-        {
             SetSprintValues(false);
-            // The animator bool is cleared by the check above on the next frame
-        }
+
+        // Keep the gun animator in sync with the actual sprint state every frame.
+        // Before, the bool was only set on the Shift key-down, and skipped if the gun was still in its
+        // "Sprinting" state; switching weapons also reset it. Either way the gun dropped out of the
+        // sprint sway while the player kept sprinting, which looked like sliding.
+        Animator gunAnim = fpShooting.gunAnim;
+        if (gunAnim == null || !gunAnim.isActiveAndEnabled)
+            return;
+
+        gunAnim.applyRootMotion = false;
+        if (gunAnim.GetBool(IsSprintingHash) != isSprinting)
+            gunAnim.SetBool(IsSprintingHash, isSprinting);
     }
 
     private void SetSprintValues(bool sprinting)

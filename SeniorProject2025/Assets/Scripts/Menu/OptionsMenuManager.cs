@@ -17,6 +17,10 @@ public class OptionsMenuManager : MonoBehaviour
 
     private GameObject[] npcCar;
 
+    // Cached so Update doesn't read PlayerPrefs (or search the scene) every frame
+    private float musicVolumePref = 1f;
+    private float fpControllerSearchTimer;
+
     void Start()
     {
         float sensitivity = PlayerPrefs.GetFloat("Sensitivity", 1f);
@@ -46,7 +50,12 @@ public class OptionsMenuManager : MonoBehaviour
     {
         if (fpController == null)
         {
-            fpController = FindFirstObjectByType<FPController>();
+            fpControllerSearchTimer -= Time.unscaledDeltaTime;
+            if (fpControllerSearchTimer <= 0f)
+            {
+                fpControllerSearchTimer = 1f;
+                fpController = FindFirstObjectByType<FPController>();
+            }
         }
 
         if (npcCar == null)
@@ -66,7 +75,7 @@ public class OptionsMenuManager : MonoBehaviour
 
         if (musicSource != null)
         {
-            float targetVol = Mathf.Lerp(0.0001f, 1f, Mathf.Pow(PlayerPrefs.GetFloat("MusicVolume", 1f), 2f));
+            float targetVol = Mathf.Lerp(0.0001f, 1f, Mathf.Pow(musicVolumePref, 2f));
             if (!Mathf.Approximately(musicSource.volume, targetVol))
             {
                 musicSource.volume = targetVol;
@@ -77,6 +86,7 @@ public class OptionsMenuManager : MonoBehaviour
     public void OnMusicVolumeChanged(float value)
     {
         PlayerPrefs.SetFloat("MusicVolume", value);
+        musicVolumePref = value;
 
         if (musicSource != null)
             musicSource.volume = Mathf.Lerp(0.0001f, 1f, Mathf.Pow(value, 2f));

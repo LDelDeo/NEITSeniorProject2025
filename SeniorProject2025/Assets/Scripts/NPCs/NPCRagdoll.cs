@@ -22,6 +22,11 @@ public class NPCRagdoll : MonoBehaviour
     void Awake()
     {
         animator = GetComponentInChildren<Animator>();
+
+        // Don't pose the skeleton of NPCs nobody can see (state machine + animation events still run)
+        if (animator != null && animator.cullingMode == AnimatorCullingMode.AlwaysAnimate)
+            animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
+
         agent = GetComponent<NavMeshAgent>();
         rootCollider = GetComponent<Collider>();
 

@@ -99,9 +99,19 @@ public class FPShooting : MonoBehaviour
         UpdateSFXVolumeFromPrefs();
     }
 
+    // Last values shown on the HUD, so the text (and a new string) is only made when something changes
+    private int shownBullets = int.MinValue;
+    private WeaponType shownWeapon;
+    private int shownShieldCooldownTenths = -1;
+
     private void Update()
     {
-        bulletsText.text = currentWeapon == WeaponType.Gun ? playerStats.bullets.ToString() : "";
+        if (playerStats.bullets != shownBullets || currentWeapon != shownWeapon)
+        {
+            shownBullets = playerStats.bullets;
+            shownWeapon = currentWeapon;
+            bulletsText.text = currentWeapon == WeaponType.Gun ? playerStats.bullets.ToString() : "";
+        }
 
         HandleWeaponSwitchInput();
         UpdateReticle();
@@ -504,7 +514,12 @@ public class FPShooting : MonoBehaviour
 
         while (timer > 0f)
         {
-            shieldStatusText.text = "Cooldown: " + timer.ToString("F1") + "s";
+            int tenths = Mathf.CeilToInt(timer * 10f);
+            if (tenths != shownShieldCooldownTenths)
+            {
+                shownShieldCooldownTenths = tenths;
+                shieldStatusText.text = "Cooldown: " + timer.ToString("F1") + "s";
+            }
             timer -= Time.deltaTime;
             yield return null;
         }

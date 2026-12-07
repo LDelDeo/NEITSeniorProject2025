@@ -26,13 +26,20 @@ public class EnterBombPlant : MonoBehaviour
         playerHealth = FindFirstObjectByType<PlayerHealth>();
     }
 
+    private int shownSeconds = int.MinValue;
+
     private void Update()
     {
         if (!timerStarted || timerEnded)
             return;
 
         countdownTime -= Time.deltaTime;
-        countdownText.text = Mathf.CeilToInt(countdownTime).ToString();
+        int secondsLeft = Mathf.CeilToInt(countdownTime);
+        if (secondsLeft != shownSeconds)
+        {
+            shownSeconds = secondsLeft;
+            countdownText.text = secondsLeft.ToString();
+        }
 
         if (wireCut != null && wireCut.doneCorrectly)
         {

@@ -18,6 +18,11 @@ public class LightingManager : MonoBehaviour
     private float rescanTimer;
     private bool? lastIsDay;
 
+    [Tooltip("At night, street lights further than this from the camera are switched off (performance)")]
+    [SerializeField] private float streetLightCullDistance = 90f;
+    private const float StreetLightDistanceCheckInterval = 0.5f;
+    private float distanceTimer;
+
     private const float PointLightNightIntensity = 2f;
     private const float SpotLightNightIntensity = 100f;
 
@@ -107,19 +112,48 @@ public class LightingManager : MonoBehaviour
             rescanned = true;
         }
 
-        // Only touch the lights when day/night flips or the list was refreshed
-        if (!rescanned && lastIsDay == isDay)
+        // At night, re-check which lights are near the camera a couple of times a second
+        bool distanceCheck = false;
+        if (Application.isPlaying && !isDay)
+        {
+            distanceTimer -= Time.deltaTime;
+            if (distanceTimer <= 0f)
+            {
+                distanceTimer = StreetLightDistanceCheckInterval;
+                distanceCheck = true;
+            }
+        }
+
+        // Only touch the lights when day/night flips, the list was refreshed, or it's time for a distance check
+        if (!rescanned && !distanceCheck && lastIsDay == isDay)
             return;
         lastIsDay = isDay;
+
+        Camera cam = Application.isPlaying ? Camera.main : null;
+        Vector3 camPos = cam != null ? cam.transform.position : Vector3.zero;
+        float maxDistSqr = streetLightCullDistance * streetLightCullDistance;
 
         foreach (Light light in streetLights)
         {
             if (light == null) continue;
 
-            if (isDay)
-                light.intensity = 0f;
-            else
-                light.intensity = light.type == LightType.Point ? PointLightNightIntensity : SpotLightNightIntensity;
+            float nightIntensity = light.type == LightType.Point ? PointLightNightIntensity : SpotLightNightIntensity;
+            if (light.intensity != nightIntensity)
+                light.intensity = nightIntensity;
+
+            if (!Application.isPlaying)
+            {
+                // Edit mode: keep the old behaviour so the scene view looks the same
+                light.enabled = true;
+                if (isDay) light.intensity = 0f;
+                continue;
+            }
+
+            // Disabled lights cost nothing; an intensity-0 light was still being processed by the renderer.
+            // At night only the lights near the camera are kept on (far ones are barely visible anyway).
+            bool on = !isDay && (cam == null || (light.transform.position - camPos).sqrMagnitude <= maxDistSqr);
+            if (light.enabled != on)
+                light.enabled = on;
         }
     }
 

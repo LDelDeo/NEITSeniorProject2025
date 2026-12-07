@@ -280,11 +280,18 @@ public class CarController : MonoBehaviour
         }
     }
 
+    private int shownSpeed = int.MinValue;
+
     private void DisplaySpeed()
     {
         float speed = rb.linearVelocity.magnitude * 2.23694f;
         speed = Mathf.Min(speed, 50f);
-        speedText.text = Mathf.RoundToInt(speed).ToString();
+        int rounded = Mathf.RoundToInt(speed);
+        if (rounded != shownSpeed)
+        {
+            shownSpeed = rounded;
+            speedText.text = rounded.ToString();
+        }
     }
 
     private void CapMaxSpeedWithFriction()
