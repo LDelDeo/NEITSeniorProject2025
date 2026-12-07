@@ -1,8 +1,8 @@
 [System.Serializable]
 public struct Card
 {
-    public int value;     // 1 = A, 11 = J
-    public string suit;   
+    public int value;     // 1 = A, 11 = J, 12 = Q, 13 = K
+    public string suit;
 
     public Card(int value, string suit)
     {
@@ -10,9 +10,12 @@ public struct Card
         this.suit = suit;
     }
 
-    public override string ToString()
+    // Matches the card prefab names in Resources/Cards/Sprites (e.g. Card_A_Hearts)
+    public string FaceName => FaceNameFor(value);
+
+    public static string FaceNameFor(int value)
     {
-        string face = value switch
+        return value switch
         {
             1 => "A",
             11 => "J",
@@ -20,6 +23,10 @@ public struct Card
             13 => "K",
             _ => value.ToString()
         };
-        return $"{face} of {suit}";
+    }
+
+    public override string ToString()
+    {
+        return $"{FaceName} of {suit}";
     }
 }

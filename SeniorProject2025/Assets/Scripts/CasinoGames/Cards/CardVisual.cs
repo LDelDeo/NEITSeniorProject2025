@@ -18,8 +18,16 @@ public class CardVisual : MonoBehaviour
         hiddenCard = card;
     }
 
+    private bool isFlipping;
+
     public void FlipToFront(Card card)
     {
+        // Blackjack can ask the same card to flip twice (reveal, then end of round),
+        // which used to spawn two face-up copies
+        if (isFlipping)
+            return;
+        isFlipping = true;
+
         hiddenCard = card;
 
         if (animator != null)
@@ -34,16 +42,7 @@ public class CardVisual : MonoBehaviour
     {
         yield return new WaitForSeconds(delay);
 
-        string face = hiddenCard.value switch
-        {
-            1 => "A",
-            11 => "J",
-            12 => "Q",
-            13 => "K",
-            _ => hiddenCard.value.ToString()
-        };
-
-        string prefabName = $"Card_{face}_{hiddenCard.suit}";
+        string prefabName = $"Card_{hiddenCard.FaceName}_{hiddenCard.suit}";
         GameObject cardPrefab = Resources.Load<GameObject>("Cards/Sprites/" + prefabName);
 
         if (cardPrefab != null)

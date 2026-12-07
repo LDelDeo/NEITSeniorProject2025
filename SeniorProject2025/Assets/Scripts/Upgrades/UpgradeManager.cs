@@ -1,8 +1,6 @@
 using UnityEngine;
 using UnityEngine.UI;
-using UnityEngine.SceneManagement;
 using TMPro;
-using Steamworks;
 
 public class UpgradeManager : MonoBehaviour
 {
@@ -49,13 +47,10 @@ public class UpgradeManager : MonoBehaviour
     private int ammoLevel;
 
     private int baseCost = 300;
-
-    private SteamAchievementsManager steamAM;
+    private const int MaxAmmoLevel = 99;
 
     void Start()
     {
-        steamAM = FindObjectOfType<SteamAchievementsManager>();
-
         Cursor.visible = true;
         Cursor.lockState = CursorLockMode.None;
 
@@ -68,15 +63,13 @@ public class UpgradeManager : MonoBehaviour
 
         LoadUpgrades();
         UpdateUI();
+        CheckAchievements(); // In case the gun was maxed before achievements existed
     }
 
-    public void Update()
+    private void CheckAchievements()
     {
         if (gunLevel >= maxUpgradeLevel)
-        {
-            steamAM.UnlockAchievement("maxLethal");
-            SteamUserStats.StoreStats();
-        }
+            SteamAchievementsManager.Unlock("maxLethal");
     }
 
     public void UpgradeGunDamage()
@@ -94,6 +87,7 @@ public class UpgradeManager : MonoBehaviour
             animGun.SetTrigger("upgrade");
             SaveUpgrades();
             UpdateUI();
+            CheckAchievements();
         }
     }
 
@@ -117,7 +111,7 @@ public class UpgradeManager : MonoBehaviour
 
     public void UpgradeGunAmmo()
     {
-        if (ammoLevel >= 99)
+        if (ammoLevel >= MaxAmmoLevel)
             return;
 
         int cost = GetUpgradeCost(ammoLevel);
@@ -224,7 +218,7 @@ public class UpgradeManager : MonoBehaviour
         // Ammo
         if (ammoLevelText != null)
         {
-            if (ammoLevel >= 99)
+            if (ammoLevel >= MaxAmmoLevel)
             {
                 ammoLevelText.text = "MAX";
                 ammoLevelText.color = Color.green;
@@ -237,7 +231,7 @@ public class UpgradeManager : MonoBehaviour
         }
 
 
-        if (ammoLevel >= 99)
+        if (ammoLevel >= MaxAmmoLevel)
         {
             if (ammoUpgradeButton != null)
             {
@@ -272,7 +266,7 @@ public class UpgradeManager : MonoBehaviour
 
         if (ammoSlider != null)
         {
-            ammoSlider.maxValue = 99;
+            ammoSlider.maxValue = MaxAmmoLevel;
             ammoSlider.value = ammoLevel;
         }
     }

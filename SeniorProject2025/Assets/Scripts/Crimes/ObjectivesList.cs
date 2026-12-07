@@ -3,48 +3,43 @@ using UnityEngine;
 public class ObjectivesList : MonoBehaviour
 {
     // Tier 1
-    private GameObject illegalPark;
     public GameObject objectiveIP;
-
-    private GameObject graffiti;
     public GameObject objectiveG;
 
     // Tier 2
-    private GameObject assault;
     public GameObject objectiveA;
-    private GameObject drugDeal;
     public GameObject objectiveDD;
-    private GameObject vandalism;
     public GameObject objectiveV;
 
     // Tier 3
-    private GameObject armedRobbery;
     public GameObject objectiveAR;
-    private GameObject bombPlant;
     public GameObject objectiveBP;
+
+    // Crimes don't spawn often, so a few checks per second is plenty
+    private const float RefreshInterval = 0.25f;
+    private float refreshTimer;
 
     void Update()
     {
-        AttachObjective(illegalPark, objectiveIP, "crimeOne");
-        AttachObjective(graffiti, objectiveG, "crimeTwo");
-        AttachObjective(assault, objectiveA, "crimeThree");
-        AttachObjective(drugDeal, objectiveDD, "crimeFour");
-        AttachObjective(vandalism, objectiveV, "crimeSeven");
-        AttachObjective(armedRobbery, objectiveAR, "crimeFive");
-        AttachObjective(bombPlant, objectiveBP, "crimeSix");
+        refreshTimer -= Time.deltaTime;
+        if (refreshTimer > 0f)
+            return;
+        refreshTimer = RefreshInterval;
+
+        AttachObjective(objectiveIP, "crimeOne");
+        AttachObjective(objectiveG, "crimeTwo");
+        AttachObjective(objectiveA, "crimeThree");
+        AttachObjective(objectiveDD, "crimeFour");
+        AttachObjective(objectiveV, "crimeSeven");
+        AttachObjective(objectiveAR, "crimeFive");
+        AttachObjective(objectiveBP, "crimeSix");
     }
 
-    public void AttachObjective(GameObject crime, GameObject objectiveText, string crimeTag)
+    // Shows the objective text while a crime with this tag exists
+    public void AttachObjective(GameObject objectiveText, string crimeTag)
     {
-        crime = GameObject.FindWithTag(crimeTag);
-        if (crime == null)
-        {
-            objectiveText.SetActive(false);
-        }
-        else if (crime != null)
-        {
-            objectiveText.SetActive(true);
-        }
+        bool active = GameObject.FindWithTag(crimeTag) != null;
+        if (objectiveText.activeSelf != active)
+            objectiveText.SetActive(active);
     }
-
 }

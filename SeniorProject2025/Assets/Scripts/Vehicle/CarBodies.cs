@@ -40,43 +40,33 @@ public class CarBodies : MonoBehaviour
         {
             selectedCar = defaultCar;
 
-            if (selectedCar != null)
-            {
-                PlayerPrefs.SetString("SelectedCar", selectedCar.name); // Ensure fallback is saved
-                Debug.Log("Fallback to default car: " + selectedCar.name);
-            }
-            else
+            if (selectedCar == null)
             {
                 Debug.LogWarning("No car selected and no default car assigned!");
+                return;
             }
+
+            PlayerPrefs.SetString("SelectedCar", selectedCar.name); // Ensure fallback is saved
         }
 
-        // Activate the selected or default car
-        if (selectedCar != null)
-        {
-            selectedCar.SetActive(true);
-        }
+        selectedCar.SetActive(true);
 
-        // Handle wheels visibility (example condition for Hanna-R7)
+        // The Hanna-R7 model has its own wheels, so hide the shared ones for it
+        bool showSharedWheels = selectedCar.name != "Hanna-R7";
         foreach (var wheel in wheels)
         {
             if (wheel != null)
-            {
-                // Customize this logic for each car as needed
-                wheel.SetActive(selectedCar.name != "Hanna-R7");
-            }
+                wheel.SetActive(showSharedWheels);
         }
 
         StartCoroutine(RefreshCar(selectedCar));
     }
 
-     private IEnumerator RefreshCar(GameObject car)
-        {
-            if (car == null)
-                yield break;
-
-            car.SetActive(false);
-            yield return null; // Wait 1 frame
-            car.SetActive(true);
-        }
+    // Toggling the car off and on for a frame makes sure its components re-initialise
+    private IEnumerator RefreshCar(GameObject car)
+    {
+        car.SetActive(false);
+        yield return null; // Wait 1 frame
+        car.SetActive(true);
+    }
 }

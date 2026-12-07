@@ -1,5 +1,6 @@
 using UnityEngine;
 
+// Switches music/ambiance and shows the district name when the player crosses into a new area
 public class PlayerMusic : MonoBehaviour
 {
     public MusicManager musicManager;
@@ -11,49 +12,43 @@ public class PlayerMusic : MonoBehaviour
 
     private void OnTriggerEnter(Collider other)
     {
-        if (other.gameObject.tag == "suburbsTrigger" && isInSuburbs == false)
+        if (other.CompareTag("suburbsTrigger") && !isInSuburbs)
         {
-            musicManager.PlayMusic(musicManager.suburbs, "Hannara");
-            musicManager.PlayAmbiance(musicManager.suburbsSFX);
+            EnterDistrict(musicManager.suburbs, musicManager.suburbsSFX, "Hannara");
             isInSuburbs = true;
         }
-        else if (other.gameObject.tag == "richTrigger" && isInRich == false)
+        else if (other.CompareTag("richTrigger") && !isInRich)
         {
-            musicManager.PlayMusic(musicManager.rich, "Morgatelis");
-            musicManager.PlayAmbiance(musicManager.richSFX);
+            EnterDistrict(musicManager.rich, musicManager.richSFX, "Morgatelis");
             isInRich = true;
         }
-        else if (other.gameObject.tag == "hoodTrigger" && isInHood == false)
+        else if (other.CompareTag("hoodTrigger") && !isInHood)
         {
-            musicManager.PlayMusic(musicManager.hood, "DelDedria");
-            musicManager.PlayAmbiance(musicManager.hoodSFX);
+            EnterDistrict(musicManager.hood, musicManager.hoodSFX, "DelDedria");
             isInHood = true;
         }
-        else if (other.gameObject.tag == "industrialTrigger" && isInIndustrial == false)
+        else if (other.CompareTag("industrialTrigger") && !isInIndustrial)
         {
-            musicManager.PlayMusic(musicManager.industrial, "Colezaria");
-            musicManager.PlayAmbiance(musicManager.industrialSFX);
+            EnterDistrict(musicManager.industrial, musicManager.industrialSFX, "Colezaria");
             isInIndustrial = true;
         }
     }
 
+    private void EnterDistrict(AudioClip music, AudioClip ambiance, string districtName)
+    {
+        musicManager.PlayMusic(music, districtName);
+        musicManager.PlayAmbiance(ambiance);
+    }
+
     private void OnTriggerExit(Collider other)
     {
-        if (other.gameObject.tag == "suburbsTrigger" && isInSuburbs == true)
-        {
+        if (other.CompareTag("suburbsTrigger"))
             isInSuburbs = false;
-        }
-        else if (other.gameObject.tag == "richTrigger" && isInRich == true)
-        {
+        else if (other.CompareTag("richTrigger"))
             isInRich = false;
-        }
-        else if (other.gameObject.tag == "hoodTrigger" && isInHood == true)
-        {
+        else if (other.CompareTag("hoodTrigger"))
             isInHood = false;
-        }
-        else if (other.gameObject.tag == "industrialTrigger" && isInIndustrial == true)
-        {
+        else if (other.CompareTag("industrialTrigger"))
             isInIndustrial = false;
-        }
     }
 }

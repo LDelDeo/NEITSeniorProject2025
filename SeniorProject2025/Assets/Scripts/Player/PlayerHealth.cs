@@ -33,14 +33,13 @@ public class PlayerHealth : MonoBehaviour
     private float currentStimCooldown = 0f;
     private bool isStimReady = true;
     private float stimShotAnimTime = 0.75f;
-    private float currentHealthNow;
     public Animator stimStunAnim;
+    private Coroutine healRoutine;
 
     [Header("Fade & Respawn")]
     public Image fadeImage;
     public float fadeDuration = 1.5f;
     public GameObject car;
-    private GameObject crime;
     public GameObject player;
     public GameObject medicalBill;
 
@@ -54,6 +53,15 @@ public class PlayerHealth : MonoBehaviour
     [SerializeField] private AudioClip stimStunned;
 
     private bool wasBlocking = false;
+
+    // Every crime prefab is tagged with one of these, so respawning can clear them all
+    private static readonly string[] CrimeTags =
+    {
+        "crimeOne", "crimeTwo", "crimeThree", "crimeFour",
+        "crimeFive", "crimeSix", "crimeSeven", "crimeEight"
+    };
+
+    private static readonly Vector3 CarRespawnPosition = new Vector3(2.5f, 1f, -3f);
 
     void Start()
     {
@@ -73,12 +81,6 @@ public class PlayerHealth : MonoBehaviour
 
     void Update()
     {
-        //If Player Falls Out of Map
-        if (player.transform.position.y < -15)
-        {
-            //playerDied();
-        }
-
         // Shield Block Stuff
         if (playerStats.isBlocking)
         {
@@ -100,7 +102,6 @@ public class PlayerHealth : MonoBehaviour
         wasBlocking = playerStats.isBlocking;
 
         // Stim Shot Stuff
-
         if (!isStimReady)
         {
             currentStimCooldown -= Time.deltaTime;
@@ -121,12 +122,12 @@ public class PlayerHealth : MonoBehaviour
             stimStatus.color = originalTextColor;
         }
 
-        if (!playerStats.isBlocking && Input.GetKeyDown(KeyCode.Q))
+        // Q is also the siren key in the car, so only allow the stim while on foot and in control
+        bool canUseStim = fpsShooting == null || fpsShooting.enabled;
+        if (canUseStim && !playerStats.isBlocking && !playerStats.isRespawning && Input.GetKeyDown(KeyCode.Q))
         {
             if (isStimReady && playerStats.health < playerStats.maxHealth && playerStats.health > 0)
-            {
                 StimShot();
-            } 
         }
 
         // Blood Splatter Stuff
@@ -173,6 +174,10 @@ public class PlayerHealth : MonoBehaviour
 
     public void TakeDamage(float damageToTake)
     {
+        // Already dead and fading out: ignore further hits so we don't respawn twice
+        if (playerStats.isRespawning)
+            return;
+
         if (playerStats.isBlocking)
         {
             if (blockSound != null && ShieldAudioSource != null)
@@ -195,29 +200,35 @@ public class PlayerHealth : MonoBehaviour
         // Not blocking, take damage
         if (playerStats.health > 0)
         {
-            int rand = Random.Range(0, takeDamageSound.Length);
-            healthAudioSource.PlayOneShot(takeDamageSound[rand], 1.0f);
+            PlayRandomClip(takeDamageSound);
             playerStats.blockAmt = 0;
             SetShieldIconsVisible(false);
-            playerStats.health -= damageToTake;
-            
+            playerStats.health = Mathf.Max(0f, playerStats.health - damageToTake);
         }
-            UpdateHealthUI();
-        
+        UpdateHealthUI();
+
         if (playerStats.health <= 0)
         {
-            
             playerDied();
-            int rand = Random.Range(0, deathSound.Length);
-            healthAudioSource.PlayOneShot(deathSound[rand], 1.0f);
+            PlayRandomClip(deathSound);
         }
+    }
+
+    private void PlayRandomClip(AudioClip[] clips)
+    {
+        if (clips != null && clips.Length > 0)
+            healthAudioSource.PlayOneShot(clips[Random.Range(0, clips.Length)], 1.0f);
     }
 
     // Player Death
     public void playerDied()
     {
-        StartCoroutine(FadeOutAndRespawn());
+        // Bomb, wrong wire and enemies can all call this; only respawn once
+        if (playerStats.isRespawning)
+            return;
+
         playerStats.isRespawning = true;
+        StartCoroutine(FadeOutAndRespawn());
     }
 
     // Stim Stuff
@@ -227,16 +238,15 @@ public class PlayerHealth : MonoBehaviour
         isStimReady = false;
         currentStimCooldown = stimCooldownTime;
         stimCooldownIcon.fillAmount = 0f;
-        currentHealthNow = playerStats.health;
 
         // Stim Animation & Healing Stuff
         shieldObject.SetActive(false);
         stimObject.SetActive(true);
         stimAnim.SetTrigger("stimShot");
-        StartCoroutine(PlayerHeal()); 
+        healRoutine = StartCoroutine(PlayerHeal(playerStats.health));
     }
 
-    private IEnumerator PlayerHeal()
+    private IEnumerator PlayerHeal(float healthAtStart)
     {
         yield return new WaitForSeconds(stimShotAnimTime);
         healthAudioSource.PlayOneShot(stimSound, 1.5f);
@@ -244,16 +254,17 @@ public class PlayerHealth : MonoBehaviour
         shieldObject.SetActive(true);
         healthAudioSource.PlayOneShot(stimStunned, 2.0f);
         
-        var healthToHeal = playerStats.maxHealth - currentHealthNow;
-        var healingHealth = 0;
-        while (healingHealth < healthToHeal)
+        // Heals 1 HP every 0.05s instead of all at once, never past max health
+        float healthToHeal = playerStats.maxHealth - healthAtStart;
+        WaitForSeconds tick = new WaitForSeconds(0.05f);
+        for (int healed = 0; healed < healthToHeal && playerStats.health < playerStats.maxHealth; healed++)
         {
-            healingHealth++;
-            playerStats.health++;  
+            playerStats.health = Mathf.Min(playerStats.health + 1f, playerStats.maxHealth);
             UpdateHealthUI();
-            yield return new WaitForSeconds(0.05f); // Rapidly Increases Health, not all at Once
+            yield return tick;
         }
         stimObject.SetActive(false);
+        healRoutine = null;
     }
 
     // Shield Stuff
@@ -287,12 +298,6 @@ public class PlayerHealth : MonoBehaviour
         }
     }
 
-    private IEnumerator DelayedUnblock()
-    {
-        yield return null;
-        fpsShooting.Unblock();
-    }
-
     private IEnumerator FadeOutAndRespawn()
     {
         float t = 0f;
@@ -316,35 +321,35 @@ public class PlayerHealth : MonoBehaviour
         controller.enabled = false;
         transform.position = Vector3.zero;
         controller.enabled = true;
+
+        // Stop any heal in progress so it can't push health past max after the reset
+        if (healRoutine != null)
+        {
+            StopCoroutine(healRoutine);
+            healRoutine = null;
+            stimObject.SetActive(false);
+            shieldObject.SetActive(true);
+        }
         isStimReady = true;
         currentStimCooldown = 0;
         stimCooldownIcon.fillAmount = 1f;
-        currentHealthNow = playerStats.health;
 
         // Reset health
         playerStats.health = playerStats.maxHealth;
         UpdateHealthUI();
 
         // Reset Mag
-        int defaultBullets = fpsShooting.GetMaxBullets();
-        playerStats.bullets = PlayerPrefs.GetInt("Bullets", defaultBullets); ;
+        playerStats.bullets = PlayerPrefs.GetInt("Bullets", fpsShooting.GetMaxBullets());
 
         // Reset Shield
         fpsShooting.CancelShieldCooldown();
 
 
         // Reset Car Position
-        car.transform.position = new Vector3(2.5f, 1, -3);
+        car.transform.position = CarRespawnPosition;
 
         // Destroy Current Crimes
-        DestroyCrime("crimeOne");
-        DestroyCrime("crimeTwo");
-        DestroyCrime("crimeThree");
-        DestroyCrime("crimeFour");
-        DestroyCrime("crimeFive");
-        DestroyCrime("crimeSix");
-        DestroyCrime("crimeSeven");
-        DestroyCrime("crimeEight");
+        DestroyAllCrimes();
 
         // Fade back in
         t = 0f;
@@ -366,20 +371,20 @@ public class PlayerHealth : MonoBehaviour
 
         fPController.enabled = false;
         fpsShooting.enabled = false;
-        FindFirstObjectByType<FPShooting>().CancelReload();
-        FindFirstObjectByType<FPShooting>().ResetWeaponState();
+        fpsShooting.CancelReload();
+        fpsShooting.ResetWeaponState();
+    }
+
+    public void DestroyAllCrimes()
+    {
+        foreach (string crimeTag in CrimeTags)
+            DestroyCrime(crimeTag);
     }
 
     public void DestroyCrime(string crimeTag)
     {
-        crime = GameObject.FindWithTag(crimeTag);
-        if (crime == null)
-        {
-            // Your Good
-        }
-        else if (crime != null)
-        {
+        GameObject crime = GameObject.FindWithTag(crimeTag);
+        if (crime != null)
             Destroy(crime);
-        }
     }
 }

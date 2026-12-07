@@ -1,6 +1,5 @@
 using TMPro;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 public class EnterUpgradeScene : MonoBehaviour
 {
@@ -14,6 +13,7 @@ public class EnterUpgradeScene : MonoBehaviour
 
     [Header("Booleans")]
     public bool isInTrigger = false;
+    private bool isLoading = false;
 
     void Start()
     {
@@ -23,14 +23,13 @@ public class EnterUpgradeScene : MonoBehaviour
 
     void Update()
     {
-        if (isInTrigger && Input.GetKeyDown(KeyCode.E))
+        // isLoading stops a second E press from starting the scene load twice
+        if (isInTrigger && !isLoading && Input.GetKeyDown(KeyCode.E))
         {
+            isLoading = true;
             SceneHelper.SaveAndLoadScene(gameScene);
-            //LoadingScreenManager.Instance.LoadSceneWithLoadingScreen(gameScene);
         }
     }
-
-  
 
     private void OnTriggerEnter(Collider other)
     {

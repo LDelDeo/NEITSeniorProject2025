@@ -52,27 +52,32 @@ public class NPCRagdoll : MonoBehaviour
     {
         return ragdollBodies.Length > 0 ? ragdollBodies[0] : null;
     }
+    public bool IsDead => isDead;
+
     public void Die()
     {
+        // Can be hit again after death (car, bullets); only die once
+        if (isDead)
+            return;
+        isDead = true;
+
         if (npcVoiceSource != null)
         {
             npcVoiceSource.Stop();
             npcVoiceSource.enabled = false;
         }
-        
 
         if (deathSFX != null && deathArray.Length > 0)
         {
             int rand = Random.Range(0, deathArray.Length);
             deathSFX.PlayOneShot(deathArray[rand], 1.0f);
         }
-        
-        
-        if (bloodCloud != null)
-        bloodCloud.Play();
 
-        if(bloodSplat != null)
-        bloodSplat.Play();
+        if (bloodCloud != null)
+            bloodCloud.Play();
+
+        if (bloodSplat != null)
+            bloodSplat.Play();
 
         gameObject.layer = LayerMask.NameToLayer("DeadNpc");
 

@@ -55,25 +55,15 @@ public class MeleeOrcEnemy : MonoBehaviour
         if (playerTransform == null || isKnockedBack || !isHostile)
             return;
 
-        float distance = Vector3.Distance(transform.position, playerTransform.transform.position);
-
-        // Always face the player
-        Vector3 lookDir = playerTransform.transform.position - transform.position;
-        lookDir.y = 0;
-        if (lookDir != Vector3.zero)
-        {
-            Quaternion rotation = Quaternion.LookRotation(lookDir);
-            transform.rotation = Quaternion.Slerp(transform.rotation, rotation, Time.deltaTime * 5f);
-        }
+        Vector3 playerPos = playerTransform.transform.position;
+        EnemyUtils.FaceTowards(transform, playerPos, 5f);
 
         attackTimer += Time.deltaTime;
 
-        if (distance <= attackRange)
+        if (Vector3.Distance(transform.position, playerPos) <= attackRange)
         {
             if (!isAttacking && attackTimer >= attackCooldown)
-            {
                 StartAttack();
-            }
 
             agent.isStopped = true;
             agent.velocity = Vector3.zero;
@@ -105,21 +95,16 @@ public class MeleeOrcEnemy : MonoBehaviour
                 animator.SetBool("isAttacking", false);
         }
 
-        if (!agent.enabled || playerTransform == null)
-            return;
-
-        agent.isStopped = false;
+        if (agent.enabled && playerTransform != null)
+            agent.isStopped = false;
     }
 
     private void FollowPlayer()
     {
-        if (isHostile && playerTransform != null)
+        if (agent.enabled && !agent.pathPending && playerTransform != null)
         {
-            if (!agent.pathPending && agent.enabled)
-            {
-                agent.SetDestination(playerTransform.transform.position);
-                animator.SetBool("isMoving", true);
-            }
+            agent.SetDestination(playerTransform.transform.position);
+            animator.SetBool("isMoving", true);
         }
     }
 
@@ -127,21 +112,17 @@ public class MeleeOrcEnemy : MonoBehaviour
     {
         isHostile = true;
 
-        if (alertIconPrefab != null && alertIconInstance == null)
-        {
-            alertIconInstance = Instantiate(alertIconPrefab, transform.position + Vector3.up * 4f, Quaternion.identity);
-            alertIconInstance.transform.SetParent(transform);
-        }
+        if (alertIconInstance == null)
+            alertIconInstance = EnemyUtils.SpawnAlertIcon(alertIconPrefab, transform);
     }
 
     public void DealDamage()
     {
         if (playerHealth != null)
-        {
             playerHealth.TakeDamage(attackDamage);
-        }
     }
 
+    // Orcs can only be hurt by the gun
     public void TakeDamage(float damageToTake)
     {
         health -= damageToTake;
@@ -152,40 +133,24 @@ public class MeleeOrcEnemy : MonoBehaviour
         if (health <= 0)
         {
             gameObject.tag = "Untagged";
-            int rand = Random.Range(0, deathSound.Length);
-            healthAudioSource.PlayOneShot(deathSound[rand], 1.0f);
+            EnemyUtils.PlayRandom(healthAudioSource, deathSound);
             fpShooting.Deathmarker();
             if (alertIconInstance != null)
                 Destroy(alertIconInstance);
             GetComponent<NPCRagdoll>().Die();
             Destroy(this);
+            return;
         }
-        else
-        {
-            fpShooting.Hitmarker();
-            int rand = Random.Range(0, takeDamageSound.Length);
-            healthAudioSource.clip = takeDamageSound[rand];
-            healthAudioSource.Play();
-            StartCoroutine(ApplyKnockback());
-        }
+
+        fpShooting.Hitmarker();
+        EnemyUtils.PlayRandomReplacing(healthAudioSource, takeDamageSound);
+        StartCoroutine(ApplyKnockback());
     }
 
     private IEnumerator ApplyKnockback()
     {
         isKnockedBack = true;
-        agent.isStopped = true;
-
-        Vector3 knockbackDir = (transform.position - playerTransform.transform.position).normalized;
-        float timer = 0f;
-
-        while (timer < knockbackDuration)
-        {
-            transform.position += knockbackDir * knockbackForce * Time.deltaTime;
-            timer += Time.deltaTime;
-            yield return null;
-        }
-
-        agent.isStopped = false;
+        yield return EnemyUtils.Knockback(transform, agent, playerTransform.transform.position, knockbackForce, knockbackDuration);
         isKnockedBack = false;
     }
 
@@ -198,13 +163,11 @@ public class MeleeOrcEnemy : MonoBehaviour
     // Called via animation event (at impact frame)
     public void TryDealDamage()
     {
-        if (!canDealDamage) return;
+        if (!canDealDamage || playerTransform == null) return;
 
         float distance = Vector3.Distance(transform.position, playerTransform.transform.position);
         if (distance <= attackRange + 0.2f)
-        {
             DealDamage();
-        }
 
         canDealDamage = false;
     }

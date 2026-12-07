@@ -6,24 +6,37 @@ public class Minigames : MonoBehaviour
     public GameObject writeTicketGame;
     public WireCut cutWireGame;
 
-    //Player's Rigidbody
+    // Player's Rigidbody
     public Rigidbody playerRigidbody;
 
-    void Start()
+    private static Minigames cached;
+
+    // Crime prefabs are spawned at runtime, so they look the scene's minigame object up by name
+    public static Minigames Find()
     {
-        cutWireGame.GetComponent<WireCut>();
+        if (cached == null)
+        {
+            GameObject obj = GameObject.Find("Minigames");
+            if (obj != null)
+                cached = obj.GetComponent<Minigames>();
+        }
+        return cached;
     }
 
     public void WriteTicketGameStart()
     {
         writeTicketGame.SetActive(true);
-        playerRigidbody.linearVelocity = Vector3.zero;
-        playerRigidbody.angularVelocity = Vector3.zero;
+        StopPlayer();
     }
 
     public void cutWireGameStart()
     {
         cutWireGame.StartMinigame();
+        StopPlayer();
+    }
+
+    private void StopPlayer()
+    {
         playerRigidbody.linearVelocity = Vector3.zero;
         playerRigidbody.angularVelocity = Vector3.zero;
     }

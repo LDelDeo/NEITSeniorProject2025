@@ -86,6 +86,11 @@ public class OptionsMenuManager : MonoBehaviour
     {
         PlayerPrefs.SetFloat("SFXVolume", value);
 
+        if (fpsShooting == null)
+            fpsShooting = FindFirstObjectByType<FPShooting>();
+        if (fpsShooting != null)
+            fpsShooting.UpdateSFXVolumeFromPrefs();
+
         foreach (AudioSource source in sfxAudioSources)
         {
             if (source != null)

@@ -28,12 +28,20 @@ public class MusicManager : MonoBehaviour
     public float fadeDuration = 1.5f;
 
     private Coroutine fadeCoroutine;
+    private float targetVolume;
 
     public void PlayMusic(AudioClip clip, string cityName)
     {
         if (audioSource.clip != clip)
         {
-            if (fadeCoroutine != null) StopCoroutine(fadeCoroutine);
+            // Remember the real volume only when no fade is running. If a fade is interrupted
+            // halfway (crossing districts quickly), the current volume is a half-faded value
+            // and the music used to get quieter every time.
+            if (fadeCoroutine != null)
+                StopCoroutine(fadeCoroutine);
+            else
+                targetVolume = audioSource.volume;
+
             fadeCoroutine = StartCoroutine(FadeMusic(clip));
         }
 
@@ -49,11 +57,11 @@ public class MusicManager : MonoBehaviour
 
     private IEnumerator FadeMusic(AudioClip newClip)
     {
-        // Fade out current music
-        float startVolume = audioSource.volume;
+        float startVolume = targetVolume;
+        float fadeFrom = audioSource.volume;
         for (float t = 0; t < fadeDuration; t += Time.deltaTime)
         {
-            audioSource.volume = Mathf.Lerp(startVolume, 0, t / fadeDuration);
+            audioSource.volume = Mathf.Lerp(fadeFrom, 0, t / fadeDuration);
             yield return null;
         }
 
@@ -69,5 +77,6 @@ public class MusicManager : MonoBehaviour
         }
 
         audioSource.volume = startVolume;
+        fadeCoroutine = null;
     }
 }

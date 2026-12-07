@@ -19,6 +19,8 @@ public class LoadingScreenManager : MonoBehaviour
 
     public float fadeDuration = 1f;
 
+    private bool isLoading;
+
     void Awake()
     {
         if (Instance == null)
@@ -43,11 +45,17 @@ public class LoadingScreenManager : MonoBehaviour
 
     public void LoadSceneWithLoadingScreen(string sceneName)
     {
+        // A second request while already loading would load the scene twice
+        if (isLoading)
+            return;
+
         StartCoroutine(FadeAndLoadScene(sceneName));
     }
 
     private IEnumerator FadeAndLoadScene(string sceneName)
     {
+        isLoading = true;
+
         // Choose a random image
         if (loadingImages != null && loadingImages.Count > 0)
         {
@@ -70,15 +78,17 @@ public class LoadingScreenManager : MonoBehaviour
         yield return StartCoroutine(FadeCanvas(1f, 0f));
 
         loadingScreenInstance.SetActive(false);
+        isLoading = false;
     }
 
     private IEnumerator FadeCanvas(float from, float to)
     {
+        // Unscaled time so the fade still works if we're leaving a paused game (timeScale 0)
         float elapsed = 0f;
         while (elapsed < fadeDuration)
         {
             canvasGroup.alpha = Mathf.Lerp(from, to, elapsed / fadeDuration);
-            elapsed += Time.deltaTime;
+            elapsed += Time.unscaledDeltaTime;
             yield return null;
         }
         canvasGroup.alpha = to;

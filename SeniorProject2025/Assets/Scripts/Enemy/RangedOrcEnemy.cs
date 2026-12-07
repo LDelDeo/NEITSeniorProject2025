@@ -7,7 +7,6 @@ public class RangedOrcEnemy : MonoBehaviour
     private float health;
     private float maxHealth = 4.5f;
     private float attackDamage = 35.0f;
-    //private float speed = 8.0f;
     public bool isHostile = false;
 
     [Header("Script & Player Grabs")]
@@ -22,88 +21,69 @@ public class RangedOrcEnemy : MonoBehaviour
     private Animator animator;
 
     [Header("Ranged Attack")]
-    public GameObject projectilePrefab; //Assign this in the Inspector
-    public Transform firePoint;         //Empty GameObject used as the spawn point
+    public GameObject projectilePrefab; // Assign this in the Inspector
+    public Transform firePoint;         // Empty GameObject used as the spawn point
     public float attackRange = 30f;
     public float projectileSpeed = 25f;
-    private float attackCooldown = 2f;
-    private float nextAttackTime = 0f;
 
     [Header("Audio Settings")]
     [SerializeField] private AudioSource healthAudioSource;
     [SerializeField] private AudioClip[] takeDamageSound;
     [SerializeField] private AudioClip[] deathSound;
 
-    // Start & Update
+    // The orc model faces sideways, so rotate it -90 degrees to look at the player
+    private const float ModelYawOffset = -90f;
+
+    private static readonly int IsHostileParam = Animator.StringToHash("isHostile");
+
     private void Start()
     {
-        //Game Elements
         health = maxHealth;
         animator = GetComponentInChildren<Animator>();
+        agent = GetComponent<NavMeshAgent>();
+        CacheReferences();
+    }
+
+    private void CacheReferences()
+    {
+        if (playerTransform == null) playerTransform = GameObject.FindWithTag("Player");
+        if (playerHealth == null) playerHealth = FindFirstObjectByType<PlayerHealth>();
+        if (fpShooting == null) fpShooting = FindFirstObjectByType<FPShooting>();
     }
 
     private void Update()
     {
-        agent = GetComponent<NavMeshAgent>();
-        playerTransform = GameObject.FindWithTag("Player");
-        playerHealth = FindFirstObjectByType<PlayerHealth>();
-        fpShooting = FindFirstObjectByType<FPShooting>();
+        animator.SetBool(IsHostileParam, isHostile);
 
-        if (isHostile == true)
-        {
-            animator.SetBool("isHostile", true);
-            RotateTowardsPlayer();
-        }
-        else
-        {
-            animator.SetBool("isHostile", false);
-        }
+        if (!isHostile)
+            return;
 
+        if (playerTransform == null)
+            CacheReferences();
+
+        if (playerTransform == null)
+            return;
+
+        EnemyUtils.FaceTowards(transform, playerTransform.transform.position, 5f, ModelYawOffset);
         AttackPlayer();
     }
 
-    private void RotateTowardsPlayer()
-    {
-        if (playerTransform == null) return;
-
-        Vector3 direction = playerTransform.transform.position - transform.position;
-        direction.y = 0; // keep rotation only on horizontal plane
-
-        if (direction != Vector3.zero)
-        {
-            Quaternion targetRotation = Quaternion.LookRotation(direction);
-
-            // Apply a -90 degrees Y offset to fix model facing
-            Quaternion rotationOffset = Quaternion.Euler(0, -90f, 0);
-
-            transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation * rotationOffset, Time.deltaTime * 5f);
-        }
-    }
-
-
-    //Will Attack
+    // Will Attack
     public void BecomeHostile()
     {
         isHostile = true;
 
-        if (alertIconPrefab != null && alertIconInstance == null)
-        {
-            alertIconInstance = Instantiate(alertIconPrefab, transform.position + Vector3.up * 4f, Quaternion.identity);
-            alertIconInstance.transform.SetParent(transform);
-        }
+        if (alertIconInstance == null)
+            alertIconInstance = EnemyUtils.SpawnAlertIcon(alertIconPrefab, transform);
     }
 
-
-
-    //Dealing & Taking Damage
     public void DealDamage()
     {
         if (playerHealth != null)
-        {
             playerHealth.TakeDamage(attackDamage);
-        }
     }
 
+    // Orcs can only be hurt by the gun
     public void TakeDamage(float damageToTake)
     {
         health -= damageToTake;
@@ -115,75 +95,56 @@ public class RangedOrcEnemy : MonoBehaviour
         if (health <= 0)
         {
             gameObject.tag = "Untagged";
-            int rand = Random.Range(0, deathSound.Length);
-            healthAudioSource.PlayOneShot(deathSound[rand], 1.0f);
+            EnemyUtils.PlayRandom(healthAudioSource, deathSound);
+
+            // Tracked for the car shop unlock
             int orcsDefeated = PlayerPrefs.GetInt("RangedOrcsDefeated", 0);
             PlayerPrefs.SetInt("RangedOrcsDefeated", orcsDefeated + 1);
 
             fpShooting.Deathmarker();
 
             if (alertIconInstance != null)
-            {
                 Destroy(alertIconInstance);
-            }
 
             GetComponent<NPCRagdoll>().Die();
             Destroy(this);
+            return;
         }
-        else
-        {
-            fpShooting.Hitmarker();
-            int rand = Random.Range(0, takeDamageSound.Length);
-            healthAudioSource.clip = takeDamageSound[rand];
-            healthAudioSource.Play();
-        }
+
+        fpShooting.Hitmarker();
+        EnemyUtils.PlayRandomReplacing(healthAudioSource, takeDamageSound);
     }
 
-    //Movement and Attacking
+    // Movement. The boulder throw itself is triggered by the animation (RangedSpawnBoulder)
     private void AttackPlayer()
     {
-        if (!isHostile || playerTransform == null || agent == null) return;
+        if (agent == null || !agent.enabled) return;
 
-        float distanceToPlayer = Vector3.Distance(transform.position, playerTransform.transform.position);
+        Vector3 playerPos = playerTransform.transform.position;
+        bool outOfRange = Vector3.Distance(transform.position, playerPos) > attackRange;
 
-        if (distanceToPlayer > attackRange)
-        {
-            //Move toward player if out of range
-            agent.destination = playerTransform.transform.position;
-        }
-        else
-        {
-            //Stop moving and shoot if in range
-            agent.destination = transform.position;
-
-            if (Time.time >= nextAttackTime)
-            {
-                //ShootProjectile();
-                nextAttackTime = Time.time + attackCooldown;
-            }
-        }
+        // Walk toward the player if out of range, otherwise stand still and throw
+        agent.destination = outOfRange ? playerPos : transform.position;
     }
 
     public void ShootProjectile()
     {
-        if (projectilePrefab != null && firePoint != null)
-        {
-            GameObject projectile = Instantiate(projectilePrefab, firePoint.position, Quaternion.identity);
-            Vector3 direction = (playerTransform.transform.position - firePoint.position).normalized;
-            Rigidbody rb = projectile.GetComponent<Rigidbody>();
-            if (rb != null)
-            {
-                rb.linearVelocity = direction * projectileSpeed;
-            }
-            BoulderProjectile boulder = projectile.GetComponent<BoulderProjectile>();
-            if (boulder != null)
-            {
-                boulder.SetOwner(this); //Pass this enemy as the source of damage
-            }
-        }
-        else
+        if (projectilePrefab == null || firePoint == null)
         {
             Debug.LogWarning("Projectile Prefab or FirePoint not assigned!");
+            return;
         }
+
+        if (playerTransform == null)
+            return;
+
+        GameObject projectile = Instantiate(projectilePrefab, firePoint.position, Quaternion.identity);
+        Vector3 direction = (playerTransform.transform.position - firePoint.position).normalized;
+
+        if (projectile.TryGetComponent(out Rigidbody rb))
+            rb.linearVelocity = direction * projectileSpeed;
+
+        if (projectile.TryGetComponent(out BoulderProjectile boulder))
+            boulder.SetOwner(this); // Pass this enemy as the source of damage
     }
 }

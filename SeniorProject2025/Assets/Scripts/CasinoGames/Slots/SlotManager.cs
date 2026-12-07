@@ -2,8 +2,6 @@ using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
-using UnityEngine.SceneManagement;
-using Steamworks;
 
 public class SlotMachineManager : MonoBehaviour
 {
@@ -37,17 +35,18 @@ public class SlotMachineManager : MonoBehaviour
     private Coroutine currentSpinRoutine;
     private Coroutine creditAnimationRoutine;
     private bool isSpinning = false;
-    private SteamAchievementsManager steamAM;
+
+    private const int MinBet = 10;
+    private const int BetStep = 10;
+    private const int ReelCount = 4;
 
     void Start()
     {
-        steamAM = FindObjectOfType<SteamAchievementsManager>();
-
         spinButton.onClick.AddListener(Spin);
         maxBetButton.onClick.AddListener(() => SetMaxBet());
         resetBetButton.onClick.AddListener(() => SetResetBet());
-        increaseBetButton.onClick.AddListener(() => AdjustBet(+10));
-        decreaseBetButton.onClick.AddListener(() => AdjustBet(-10));
+        increaseBetButton.onClick.AddListener(() => AdjustBet(+BetStep));
+        decreaseBetButton.onClick.AddListener(() => AdjustBet(-BetStep));
 
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
@@ -63,32 +62,33 @@ public class SlotMachineManager : MonoBehaviour
 
     void AdjustBet(int delta)
     {
-        currentBet = Mathf.Clamp(currentBet + delta, 10, playerData.credits);
+        currentBet = Mathf.Clamp(currentBet + delta, MinBet, Mathf.Max(MinBet, playerData.credits));
         UpdateUI();
     }
 
     void SetMaxBet()
     {
-        currentBet = playerData.credits;
+        currentBet = Mathf.Max(MinBet, playerData.credits);
         UpdateUI();
-    } 
+    }
+
     void SetResetBet()
     {
-        currentBet = 10;
+        currentBet = MinBet;
         UpdateUI();
     }
 
     void Spin()
     {
-        spinButton.interactable = false;
-        if (playerData.credits < currentBet) return;
-
-        if (isSpinning && currentSpinRoutine != null)
+        // Check before disabling the button, otherwise a failed spin locked it forever
+        if (isSpinning || currentBet <= 0 || playerData.credits < currentBet)
         {
-            StopCoroutine(currentSpinRoutine);
-            audioSource.Stop();
+            if (!isSpinning)
+                winText.text = "NOT ENOUGH CREDITS";
+            return;
         }
 
+        spinButton.interactable = false;
         playerData.SpendCredits(currentBet);
         winText.text = "WIN: 0";
         isSpinning = true;
@@ -104,18 +104,14 @@ public class SlotMachineManager : MonoBehaviour
 
     IEnumerator SpinAllReels()
     {
-        int[] rollResult = new int[4];
-        Coroutine[] spinCoroutines = new Coroutine[4];
+        int[] rollResult = new int[ReelCount];
+        Coroutine[] spinCoroutines = new Coroutine[ReelCount];
 
-        for (int i = 0; i < 4; i++)
-        {
+        for (int i = 0; i < ReelCount; i++)
             spinCoroutines[i] = StartCoroutine(SpinReel(i, 1f + i * 0.2f, rollResult));
-        }
 
-        for (int i = 0; i < 4; i++)
-        {
+        for (int i = 0; i < ReelCount; i++)
             yield return spinCoroutines[i];
-        }
 
         yield return new WaitForSeconds(0.2f);
 
@@ -124,7 +120,7 @@ public class SlotMachineManager : MonoBehaviour
 
 
         bool allMatch = true;
-        for (int i = 1; i < 4; i++)
+        for (int i = 1; i < ReelCount; i++)
         {
             if (rollResult[i] != rollResult[0])
             {
@@ -137,24 +133,23 @@ public class SlotMachineManager : MonoBehaviour
         if (allMatch)
         {
             int matchedIndex = rollResult[0];
+            bool isJackpot = matchedIndex == payouts.Length - 1;
             winAmount = currentBet * payouts[matchedIndex];
+
+            // Add (and save) the winnings right away; the counter animation is just visual.
+            // Previously the win only went into memory, so it was lost when leaving the casino.
+            int creditsBefore = playerData.credits;
+            playerData.AddCredits(winAmount);
 
             if (creditAnimationRoutine != null)
                 StopCoroutine(creditAnimationRoutine);
-
-            creditAnimationRoutine = StartCoroutine(AnimateCreditGain(winAmount));
+            creditAnimationRoutine = StartCoroutine(AnimateCreditGain(creditsBefore, playerData.credits));
 
             winText.text = $"WIN: {winAmount}";
+            audioSource.PlayOneShot(isJackpot ? jackpotClip : winClip);
 
-            audioSource.PlayOneShot(
-                matchedIndex == payouts.Length - 1 ? jackpotClip : winClip
-            );
-
-            if (matchedIndex == payouts.Length - 1)
-            {
-                steamAM.UnlockAchievement("jackpot");
-                SteamUserStats.StoreStats();
-            }
+            if (isJackpot)
+                SteamAchievementsManager.Unlock("jackpot");
         }
         else
         {
@@ -184,10 +179,8 @@ public class SlotMachineManager : MonoBehaviour
         resultArray[reelIndex] = finalIndex;
     }
 
-    IEnumerator AnimateCreditGain(int amount)
+    IEnumerator AnimateCreditGain(int startCredits, int targetCredits)
     {
-        int startCredits = playerData.credits;
-        int targetCredits = startCredits + amount;
         float duration = 0.75f;
         float elapsed = 0f;
 
@@ -200,7 +193,8 @@ public class SlotMachineManager : MonoBehaviour
             yield return null;
         }
 
-        playerData.credits = targetCredits;
+        // Clear this first so UpdateUI shows the real balance again
+        creditAnimationRoutine = null;
         UpdateUI();
     }
 

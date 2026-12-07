@@ -12,9 +12,11 @@ public class RangedSpawnBoulder : MonoBehaviour
         BoulderGrab.SetActive(false);
     }
 
+    // Animation events
     private void SpawnBoulder()
     {
-        orc.ShootProjectile();
+        if (orc != null) // Removed when the orc dies
+            orc.ShootProjectile();
         BoulderGrab.SetActive(false);
     }
 

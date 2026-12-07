@@ -35,16 +35,16 @@ public class CrimeCompletion : MonoBehaviour
         {
             enterCarScript.ExitCar();
         }
-        FindFirstObjectByType<FPShooting>().CancelReload();
+        fPShooting.CancelReload();
 
+        // Hide the stim "stunned" overlay in case the crime ended mid-stim
         GameObject stimStunObj = GameObject.Find("StimStun");
-        //Animator stimStunAnim = stimStunObj.GetComponent<Animator>();
-        Image stimStunImg = stimStunObj.GetComponent<Image>();
-
-        //stimStunAnim.Stop();
-        Color color = stimStunImg.color;
-        color.a = 0f;
-        stimStunImg.color = color;
+        if (stimStunObj != null && stimStunObj.TryGetComponent(out Image stimStunImg))
+        {
+            Color color = stimStunImg.color;
+            color.a = 0f;
+            stimStunImg.color = color;
+        }
 
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
@@ -55,6 +55,12 @@ public class CrimeCompletion : MonoBehaviour
         playerHUD.SetActive(false);
 
         GameObject screen = Instantiate(completionScreenPrefab, canvasTransform);
+
+        // Run the screen's animations on the screen itself, so they stop cleanly
+        // if the player closes it early instead of erroring on destroyed UI
+        MonoBehaviour screenRunner = screen.GetComponent<DestroyOnClick>();
+        if (screenRunner == null)
+            screenRunner = this;
 
         TMP_Text xpGained = screen.transform.Find("XPText").GetComponent<TMP_Text>();
         TMP_Text creditsGained = screen.transform.Find("CreditsText").GetComponent<TMP_Text>();
@@ -70,7 +76,7 @@ public class CrimeCompletion : MonoBehaviour
         playerData.AddCredits(Credits);
         playerData.AddXP(XP);
 
-        totalCredits.text = "" + PlayerPrefs.GetInt("Credits", 0);
+        totalCredits.text = playerData.credits.ToString();
 
         int newLevel = playerData.level;
         int newXP = playerData.xp;
@@ -84,7 +90,7 @@ public class CrimeCompletion : MonoBehaviour
         {
             xpBar.maxValue = playerData.xpToNextLevel;
             xpBar.value = 0;
-            StartCoroutine(AnimateXPBar(xpBar, oldXP, newXP, playerData.xpToNextLevel, oldLevel, newLevel));
+            screenRunner.StartCoroutine(AnimateXPBar(xpBar, oldXP, newXP, playerData.xpToNextLevel, oldLevel, newLevel));
         }
 
         if (completionLevelText != null)
@@ -93,26 +99,21 @@ public class CrimeCompletion : MonoBehaviour
         if (levelUpText != null)
         {
             if (playerData.level > oldLevel)
-                StartCoroutine(ShowLevelUpMessage(levelUpText));
+                screenRunner.StartCoroutine(ShowLevelUpMessage(levelUpText));
         }
 
         TMP_Text incorrectText = screen.transform.Find("IncorrectText").GetComponent<TMP_Text>();
-        if (Incorrect == true)
-        {
-            if (tier == 1)
-            {
-                incorrectText.text = "Tier 1 Crimes Are Completed Correctly Without the Use of Weapons, Try Catching Up to Your Target and Pressing [E] to Handcuff!";
-            }
-            else if (tier == 2)
-            {
-                incorrectText.text = "Tier 2 Crimes Are Completed Correctly by Using a Non Lethal Weapon, Try Using Your Baton Instead of your Lethal Pistol!";
-            }
-        }
-        else
-        {
-            incorrectText.text = "";
-        }
+        incorrectText.text = Incorrect ? GetIncorrectHint(tier) : "";
+    }
 
+    private static string GetIncorrectHint(int tier)
+    {
+        switch (tier)
+        {
+            case 1: return "Tier 1 Crimes Are Completed Correctly Without the Use of Weapons, Try Catching Up to Your Target and Pressing [E] to Handcuff!";
+            case 2: return "Tier 2 Crimes Are Completed Correctly by Using a Non Lethal Weapon, Try Using Your Baton Instead of your Lethal Pistol!";
+            default: return "";
+        }
     }
 
     private IEnumerator AnimateXPBar(Slider xpBar, int oldXP, int newXP, int finalMaxXP, int oldLevel, int newLevel)
@@ -198,8 +199,6 @@ public class CrimeCompletion : MonoBehaviour
     {
         yield return new WaitForSeconds(11.75f);
         levelUpText.gameObject.SetActive(true);
-        //yield return new WaitForSeconds(3f);
-        //levelUpText.gameObject.SetActive(false);
     }
 
 }

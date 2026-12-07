@@ -15,21 +15,30 @@ public class PlayerMap : MonoBehaviour
     [Header("Script Grabs")]
     public EnterCarScript enterCarScript;
 
+    private static readonly Vector3 OpenMarkerScale = new Vector3(24f, 24f, 24f);
+    private static readonly Vector3 ClosedMarkerScale = new Vector3(12.4f, 12.4f, 12.4f);
+
+    private Animator markerAnimator;
+    private SpriteRenderer markerSprite;
+
     void Start()
     {
         map.SetActive(false);
+        markerAnimator = playerMapMarker.GetComponent<Animator>();
+        markerSprite = playerMapMarker.GetComponent<SpriteRenderer>();
     }
+
     void Update()
     {
         OpenMap();
     }
 
+    // Note: this re-applies the HUD state every frame on purpose. Other scripts (crime
+    // completion, respawn) hide the player HUD and rely on this to bring it back.
     public void OpenMap()
     {
         if (Input.GetKeyDown(KeyCode.Tab))
-        {
             isMapOpen = !isMapOpen;
-        }
 
         if (isMapOpen)
         {
@@ -39,8 +48,8 @@ public class PlayerMap : MonoBehaviour
             miniMap.SetActive(false);
             mapToggleText.SetActive(true);
 
-            playerMapMarker.GetComponent<Animator>().enabled = true;
-            playerMapMarker.transform.localScale = new Vector3(24, 24, 24);
+            markerAnimator.enabled = true;
+            playerMapMarker.transform.localScale = OpenMarkerScale;
         }
         else
         {
@@ -48,18 +57,14 @@ public class PlayerMap : MonoBehaviour
             miniMap.SetActive(true);
             mapToggleText.SetActive(false);
 
-            playerMapMarker.GetComponent<Animator>().enabled = false;
-            playerMapMarker.GetComponent<SpriteRenderer>().color = Color.white;
-            playerMapMarker.transform.localScale = new Vector3(12.4f, 12.4f, 12.4f);
+            markerAnimator.enabled = false;
+            markerSprite.color = Color.white;
+            playerMapMarker.transform.localScale = ClosedMarkerScale;
 
             if (enterCarScript.isInCar)
-            {
                 carHUD.SetActive(true);
-            }
             else
-            {
                 playerHUD.SetActive(true);
-            }
         }
     }
 }

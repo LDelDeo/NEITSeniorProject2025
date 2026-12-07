@@ -1,11 +1,8 @@
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
-using UnityEngine.SceneManagement;
 using TMPro;
-using System.Linq;
 using System.Collections.Generic;
-using Steamworks;
 
 public class CamoShopUI : MonoBehaviour
 {
@@ -31,7 +28,7 @@ public class CamoShopUI : MonoBehaviour
     public Animator purchaseAnim;
 
     private Material currentSelectedCamo;
-    private SteamAchievementsManager steamAM;
+    private int playerLevel;
 
     private class CamoItemData
     {
@@ -46,8 +43,6 @@ public class CamoShopUI : MonoBehaviour
 
     private void Start()
     {
-        steamAM = FindObjectOfType<SteamAchievementsManager>(); 
-
         Cursor.visible = true;
         Cursor.lockState = CursorLockMode.None;
 
@@ -64,7 +59,7 @@ public class CamoShopUI : MonoBehaviour
 
         string selectedCamoName = PlayerPrefs.GetString("SelectedCamo", "");
         Material defaultCamo = purchaseableCamoMaterials[0];
-        int playerLevel = PlayerPrefs.GetInt("Level", 1);
+        playerLevel = PlayerPrefs.GetInt("Level", 1);
 
         for (int i = 0; i < purchaseableCamoMaterials.Length; i++)
         {
@@ -126,8 +121,7 @@ public class CamoShopUI : MonoBehaviour
                     animationText.text = "- " + camoPrice;
                     purchaseAnim.SetTrigger("Bought");
 
-                    steamAM.UnlockAchievement("paintWeapon");
-                    SteamUserStats.StoreStats();
+                    SteamAchievementsManager.Unlock("paintWeapon");
                 }
             });
 
@@ -149,7 +143,9 @@ public class CamoShopUI : MonoBehaviour
                 currentSelectedCamo = currentCamo;
             }
 
-            EventTrigger trigger = item.GetComponent<EventTrigger>() ?? item.AddComponent<EventTrigger>();
+            // TryGetComponent instead of ?? because Unity objects don't work with ??
+            if (!item.TryGetComponent(out EventTrigger trigger))
+                trigger = item.AddComponent<EventTrigger>();
 
             EventTrigger.Entry entryEnter = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
             entryEnter.callback.AddListener((data) => { ApplyCamoToGun(currentCamo); });
@@ -179,8 +175,7 @@ public class CamoShopUI : MonoBehaviour
 
     private void Update()
     {
-        creditsAMT.text = "" + playerData.credits;
-        int playerLevel = PlayerPrefs.GetInt("Level", 1);
+        creditsAMT.text = playerData.credits.ToString();
         levelAMT.text = "Level: " + playerData.level;
 
         foreach (var camoItem in camoButtons)

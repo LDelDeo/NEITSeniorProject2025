@@ -8,7 +8,6 @@ public class RangedHumanEnemy : MonoBehaviour
     private float health;
     private float maxHealth = 3f;
     private float attackDamage = 20.0f;
-    //private float speed = 12.0f;
     private bool isHostile = false;
 
     [Header("Script & Player Grabs")]
@@ -27,8 +26,8 @@ public class RangedHumanEnemy : MonoBehaviour
     private bool isKnockedBack = false;
 
     [Header("Ranged Attack")]
-    public GameObject projectilePrefab; //Assign this in the Inspector
-    public Transform firePoint; //Empty GameObject used as the spawn point
+    public GameObject projectilePrefab; // Assign this in the Inspector
+    public Transform firePoint;         // Empty GameObject used as the spawn point
     public float attackRange = 25f;
     public float projectileSpeed = 20f;
     private float attackCooldown = 2f;
@@ -44,102 +43,70 @@ public class RangedHumanEnemy : MonoBehaviour
     private Animator animator;
     public GameObject pistol;
 
-    // Start & Update
+    // Aim a little to the side while shooting so the pistol lines up with the player
+    private const float AttackingYawOffset = -35f;
+
     private void Start()
     {
-        //Game Elements
         health = maxHealth;
         animator = GetComponentInChildren<Animator>();
+        agent = GetComponent<NavMeshAgent>();
         pistol.SetActive(false);
+        CacheReferences();
+    }
+
+    private void CacheReferences()
+    {
+        if (playerTransform == null) playerTransform = GameObject.FindWithTag("Player");
+        if (playerHealth == null) playerHealth = FindFirstObjectByType<PlayerHealth>();
+        if (fpShooting == null) fpShooting = FindFirstObjectByType<FPShooting>();
     }
 
     private void Update()
     {
-        agent = GetComponent<NavMeshAgent>();
-        playerTransform = GameObject.FindWithTag("Player");
-        playerHealth = FindFirstObjectByType<PlayerHealth>();
-        fpShooting = FindFirstObjectByType<FPShooting>();
+        if (!isHostile)
+            return;
 
-        AttackPlayer();
+        if (playerTransform == null)
+            CacheReferences();
 
-        if (isHostile)
-        {
-            FacePlayer();
-        }
-        if (isKnockedBack) return;
+        FacePlayer();
 
-
+        if (!isKnockedBack)
+            AttackPlayer();
     }
 
-    //Will Attack
+    // Will Attack
     public void BecomeHostile()
     {
         isHostile = true;
         pistol.SetActive(true);
 
-        if (alertIconPrefab != null && alertIconInstance == null)
-        {
-            alertIconInstance = Instantiate(alertIconPrefab, transform.position + Vector3.up * 4f, Quaternion.identity);
-            alertIconInstance.transform.SetParent(transform);
-        }  
+        if (alertIconInstance == null)
+            alertIconInstance = EnemyUtils.SpawnAlertIcon(alertIconPrefab, transform);
     }
 
-    //Rotate to Face Player
     private void FacePlayer()
     {
         if (playerTransform == null) return;
 
-        Vector3 direction = (playerTransform.transform.position - transform.position).normalized;
-        direction.y = 0f;
-
-        if (direction != Vector3.zero)
-        {
-            Quaternion lookRotation = Quaternion.LookRotation(direction);
-
-            // Check if attacking
-            bool isAttacking = animator != null && animator.GetBool("isAttacking");
-
-            // Apply rotation offset only when attacking
-            if (isAttacking)
-            {
-                lookRotation *= Quaternion.Euler(0, -35f, 0);
-            }
-
-            transform.rotation = Quaternion.Slerp(transform.rotation, lookRotation, Time.deltaTime * 5f);
-        }
+        bool isAttacking = animator != null && animator.GetBool("isAttacking");
+        EnemyUtils.FaceTowards(transform, playerTransform.transform.position, 5f, isAttacking ? AttackingYawOffset : 0f);
     }
 
-
-
-
-
-    //Dealing & Taking Damage
+    // Dealing & Taking Damage
     public void DealDamage()
     {
         if (playerHealth != null)
-        {
             playerHealth.TakeDamage(attackDamage);
-        }
     }
 
-    //Instant Death from Gun
+    // Instant death from gun
     public void TakeDamageFromGun()
     {
         bloodShed.Play();
         bloodSplat.Play();
-        fpShooting.Deathmarker();
-        gameObject.tag = "Untagged";
-        int rand = Random.Range(0, deathSound.Length);
-        healthAudioSource.PlayOneShot(deathSound[rand], 1.0f);
-        if (alertIconInstance != null)
-        {
-            Destroy(alertIconInstance);
-        }
-
-
-
-        GetComponent<NPCRagdoll>().Die();
-        Destroy(this);
+        Die();
     }
 
     public void TakeDamageFromBaton(float damageToTake)
@@ -151,44 +118,42 @@ public class RangedHumanEnemy : MonoBehaviour
 
         if (health <= 0)
         {
-            int rand = Random.Range(0, deathSound.Length);
-            healthAudioSource.PlayOneShot(deathSound[rand], 1.0f);
-            fpShooting.Deathmarker();
-            gameObject.tag = "Untagged";
-            if (alertIconInstance != null)
-            {
-                Destroy(alertIconInstance);
-            }
+            Die();
+            return;
+        }
 
-            GetComponent<NPCRagdoll>().Die();
-            Destroy(this);
-        }
-        else
-        {
-            fpShooting.Hitmarker();
-            int rand = Random.Range(0, takeDamageSound.Length);
-            healthAudioSource.clip = takeDamageSound[rand];
-            healthAudioSource.Play();
-            StartCoroutine(ApplyKnockback());
-        }
+        fpShooting.Hitmarker();
+        EnemyUtils.PlayRandomReplacing(healthAudioSource, takeDamageSound);
+        StartCoroutine(ApplyKnockback());
     }
 
-    //Movement and Attacking
+    private void Die()
+    {
+        EnemyUtils.PlayRandom(healthAudioSource, deathSound);
+        fpShooting.Deathmarker();
+        gameObject.tag = "Untagged";
+        if (alertIconInstance != null)
+            Destroy(alertIconInstance);
+
+        GetComponent<NPCRagdoll>().Die();
+        Destroy(this);
+    }
+
+    // Movement and Attacking
     private void AttackPlayer()
     {
-        if (!isHostile || playerTransform == null || agent == null) return;
+        if (playerTransform == null || agent == null || !agent.enabled) return;
 
-        float distanceToPlayer = Vector3.Distance(transform.position, playerTransform.transform.position);
+        Vector3 playerPos = playerTransform.transform.position;
 
-        if (distanceToPlayer > attackRange)
+        if (Vector3.Distance(transform.position, playerPos) > attackRange)
         {
-            // Move toward player
-            if (Time.time >= nextAttackTime) // Only move if not preparing to shoot
+            // Move toward player (unless still finishing a shot)
+            if (Time.time >= nextAttackTime)
             {
                 agent.isStopped = false;
-                agent.destination = playerTransform.transform.position;
+                agent.destination = playerPos;
 
-                // Play movement animation
                 if (animator != null)
                 {
                     animator.SetTrigger("isMoving");
@@ -198,7 +163,7 @@ public class RangedHumanEnemy : MonoBehaviour
         }
         else
         {
-            // Stop movement and attack
+            // Stop and attack. The shot itself is fired by an animation event (ShootProjectile)
             agent.isStopped = true;
             agent.destination = transform.position;
 
@@ -209,59 +174,37 @@ public class RangedHumanEnemy : MonoBehaviour
             }
 
             if (Time.time >= nextAttackTime)
-            {
                 nextAttackTime = Time.time + attackCooldown;
-
-                // Delay fire to sync with anim event, or fire instantly:
-                //ShootProjectile(); 
-                // we do this in the animation event
-            }
         }
-
     }
 
-
+    // Called by the shooting animation event (RangedHumanDamageEvent)
     public void ShootProjectile()
     {
-        if (projectilePrefab != null && firePoint != null)
-        {
-            GameObject projectile = Instantiate(projectilePrefab, firePoint.position, Quaternion.identity);
-            Vector3 direction = (playerTransform.transform.position - firePoint.position).normalized;
-            Rigidbody rb = projectile.GetComponent<Rigidbody>();
-            healthAudioSource.PlayOneShot(shootSound, 1.0f);
-            if (rb != null)
-            {
-                rb.linearVelocity = direction * projectileSpeed;
-            }
-            BulletProjectile bullet = projectile.GetComponent<BulletProjectile>();
-            if (bullet != null)
-            {
-                bullet.SetOwner(this); //Pass this enemy as the source of damage
-            }
-        }
-        else
+        if (projectilePrefab == null || firePoint == null)
         {
             Debug.LogWarning("Projectile Prefab or FirePoint not assigned!");
+            return;
         }
+
+        if (playerTransform == null)
+            return;
+
+        GameObject projectile = Instantiate(projectilePrefab, firePoint.position, Quaternion.identity);
+        Vector3 direction = (playerTransform.transform.position - firePoint.position).normalized;
+        healthAudioSource.PlayOneShot(shootSound, 1.0f);
+
+        if (projectile.TryGetComponent(out Rigidbody rb))
+            rb.linearVelocity = direction * projectileSpeed;
+
+        if (projectile.TryGetComponent(out BulletProjectile bullet))
+            bullet.SetOwner(this); // Pass this enemy as the source of damage
     }
 
-    // Knockback Coroutine
     private IEnumerator ApplyKnockback()
     {
         isKnockedBack = true;
-        agent.isStopped = true;
-
-        Vector3 knockbackDir = (transform.position - playerTransform.transform.position).normalized;
-        float timer = 0f;
-
-        while (timer < knockbackDuration)
-        {
-            transform.position += knockbackDir * knockbackForce * Time.deltaTime;
-            timer += Time.deltaTime;
-            yield return null;
-        }
-
-        agent.isStopped = false;
+        yield return EnemyUtils.Knockback(transform, agent, playerTransform.transform.position, knockbackForce, knockbackDuration);
         isKnockedBack = false;
     }
 }

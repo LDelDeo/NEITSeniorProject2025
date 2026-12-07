@@ -46,51 +46,39 @@ public class CrimeSpawner : MonoBehaviour
     [SerializeField] private AudioSource crimeSpawnerAudioSource;
     [SerializeField] private AudioClip spawnCrimeSound;
 
+    private struct CrimeOption
+    {
+        public GameObject prefab;
+        public GameObject[] locations;
+    }
+
+    private readonly List<CrimeOption> candidates = new List<CrimeOption>();
+
     void Start()
     {
         tierOneTimer = tierOneInterval;
         tierTwoTimer = tierTwoInterval;
         tierThreeTimer = tierThreeInterval;
 
-        // Start the game with a crime
-        List<(GameObject prefab, GameObject[] locations, string tag, int requiredLevel)> initialCrimes = new List<(GameObject, GameObject[], string, int)>();
-
-        if (!isCrimeActive("crimeOne") && illegalParkedCarLocations.Length > 0 && playerData.level >= 1)
-            initialCrimes.Add((illegalParkedCarPrefab, illegalParkedCarLocations, "crimeOne", 1));
-
-        if (!isCrimeActive("crimeTwo") && graffitiLocations.Length > 0 && playerData.level >= 2)
-            initialCrimes.Add((graffitiPrefab, graffitiLocations, "crimeTwo", 2));
-
-        if (initialCrimes.Count > 0)
-        {
-            var chosen = initialCrimes[Random.Range(0, initialCrimes.Count)];
-            Instantiate(chosen.prefab, GetRandomPos(chosen.locations), Quaternion.identity);
-        }
+        // Start the game with a tier 1 crime (no sound for the first one)
+        TrySpawnCrime(1, playSound: false);
     }
 
     void Update()
     {
-        tierOneTimer -= Time.deltaTime;
-        tierTwoTimer -= Time.deltaTime;
-        tierThreeTimer -= Time.deltaTime;
+        if (Tick(ref tierOneTimer, tierOneInterval)) spawnCrime(1);
+        if (Tick(ref tierTwoTimer, tierTwoInterval)) spawnCrime(2);
+        if (Tick(ref tierThreeTimer, tierThreeInterval)) spawnCrime(3);
+    }
 
-        if (tierOneTimer <= 0f)
-        {
-            spawnCrime(1);
-            tierOneTimer = tierOneInterval;
-        }
+    private static bool Tick(ref float timer, float interval)
+    {
+        timer -= Time.deltaTime;
+        if (timer > 0f)
+            return false;
 
-        if (tierTwoTimer <= 0f)
-        {
-            spawnCrime(2);
-            tierTwoTimer = tierTwoInterval;
-        }
-
-        if (tierThreeTimer <= 0f)
-        {
-            spawnCrime(3);
-            tierThreeTimer = tierThreeInterval;
-        }
+        timer = interval;
+        return true;
     }
 
     public bool isCrimeActive(string crimeTag)
@@ -100,40 +88,52 @@ public class CrimeSpawner : MonoBehaviour
 
     public void spawnCrime(int tier)
     {
-        List<(GameObject prefab, GameObject[] locations, string tag, int requiredLevel)> availableCrimes = new List<(GameObject, GameObject[], string, int)>();
+        TrySpawnCrime(tier, playSound: true);
+    }
+
+    private void TrySpawnCrime(int tier, bool playSound)
+    {
+        candidates.Clear();
 
         switch (tier)
         {
             case 1:
-                if (!isCrimeActive("crimeOne") && playerData.level >= 1 && illegalParkedCarLocations.Length > 0)
-                    availableCrimes.Add((illegalParkedCarPrefab, illegalParkedCarLocations, "crimeOne", 1));
-                if (!isCrimeActive("crimeTwo") && playerData.level >= 2 && graffitiLocations.Length > 0)
-                    availableCrimes.Add((graffitiPrefab, graffitiLocations, "crimeTwo", 2));
+                AddIfAvailable(illegalParkedCarPrefab, illegalParkedCarLocations, "crimeOne", 1);
+                AddIfAvailable(graffitiPrefab, graffitiLocations, "crimeTwo", 2);
                 break;
 
             case 2:
-                if (!isCrimeActive("crimeSeven") && playerData.level >= 3 && vandalismLocations.Length > 0)
-                    availableCrimes.Add((vandalismPrefab, vandalismLocations, "crimeSeven", 3));
-                if (!isCrimeActive("crimeThree") && playerData.level >= 4 && streetFightLocations.Length > 0)
-                    availableCrimes.Add((streetFightPrefab, streetFightLocations, "crimeThree", 4));
-                if (!isCrimeActive("crimeFour") && playerData.level >= 5 && drugDealLocations.Length > 0)
-                    availableCrimes.Add((drugDealPrefab, drugDealLocations, "crimeFour", 5));
+                AddIfAvailable(vandalismPrefab, vandalismLocations, "crimeSeven", 3);
+                AddIfAvailable(streetFightPrefab, streetFightLocations, "crimeThree", 4);
+                AddIfAvailable(drugDealPrefab, drugDealLocations, "crimeFour", 5);
                 break;
 
             case 3:
-                if (!isCrimeActive("crimeFive") && playerData.level >= 6 && armedRobberyLocations.Length > 0)
-                    availableCrimes.Add((armedRobberyPrefab, armedRobberyLocations, "crimeFive", 6));
-                if (!isCrimeActive("crimeSix") && playerData.level >= 7 && bombPlantLocations.Length > 0)
-                    availableCrimes.Add((bombPlantPrefab, bombPlantLocations, "crimeSix", 7));
+                AddIfAvailable(armedRobberyPrefab, armedRobberyLocations, "crimeFive", 6);
+                AddIfAvailable(bombPlantPrefab, bombPlantLocations, "crimeSix", 7);
                 break;
         }
 
-        if (availableCrimes.Count > 0)
-        {
-            var chosenCrime = availableCrimes[Random.Range(0, availableCrimes.Count)];
-            Instantiate(chosenCrime.prefab, GetRandomPos(chosenCrime.locations), Quaternion.identity);
+        if (candidates.Count == 0)
+            return;
+
+        CrimeOption chosen = candidates[Random.Range(0, candidates.Count)];
+        Instantiate(chosen.prefab, GetRandomPos(chosen.locations), Quaternion.identity);
+
+        if (playSound && crimeSpawnerAudioSource != null)
             crimeSpawnerAudioSource.PlayOneShot(spawnCrimeSound, 1.5f);
-        }
+    }
+
+    // A crime can spawn if the player is a high enough level and it isn't already running
+    private void AddIfAvailable(GameObject prefab, GameObject[] locations, string crimeTag, int requiredLevel)
+    {
+        if (prefab == null || locations == null || locations.Length == 0)
+            return;
+
+        if (playerData.level < requiredLevel || isCrimeActive(crimeTag))
+            return;
+
+        candidates.Add(new CrimeOption { prefab = prefab, locations = locations });
     }
 
     private Vector3 GetRandomPos(GameObject[] locations)

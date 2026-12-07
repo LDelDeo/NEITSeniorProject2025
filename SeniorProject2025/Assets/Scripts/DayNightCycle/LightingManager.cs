@@ -12,6 +12,15 @@ public class LightingManager : MonoBehaviour
 
     private List<Light> streetLights = new List<Light>();
 
+    // Street lights are re-scanned now and then (some get turned on/off by other systems),
+    // instead of every single frame at night like before
+    private const float StreetLightRescanInterval = 5f;
+    private float rescanTimer;
+    private bool? lastIsDay;
+
+    private const float PointLightNightIntensity = 2f;
+    private const float SpotLightNightIntensity = 100f;
+
     /* 
         Cycle Times 
         0.00 - Midnight 
@@ -89,24 +98,29 @@ public class LightingManager : MonoBehaviour
         // Daytime between 6 AM (0.25) and 6 PM (0.75)
         bool isDay = timePercent >= 0.25f && timePercent < 0.75f;
 
-        if (!isDay)
+        bool rescanned = false;
+        rescanTimer -= Application.isPlaying ? Time.deltaTime : StreetLightRescanInterval;
+        if (rescanTimer <= 0f)
         {
+            rescanTimer = StreetLightRescanInterval;
             CacheStreetLights();
+            rescanned = true;
         }
 
-        foreach (Light light in streetLights)
-            {
-                if (light == null) continue;
+        // Only touch the lights when day/night flips or the list was refreshed
+        if (!rescanned && lastIsDay == isDay)
+            return;
+        lastIsDay = isDay;
 
-                if (isDay)
-                {
-                    light.intensity = 0f;
-                }
-                else
-                {
-                    light.intensity = light.type == LightType.Point ? 2f : 100f;
-                }
-            }
+        foreach (Light light in streetLights)
+        {
+            if (light == null) continue;
+
+            if (isDay)
+                light.intensity = 0f;
+            else
+                light.intensity = light.type == LightType.Point ? PointLightNightIntensity : SpotLightNightIntensity;
+        }
     }
 
     [System.Obsolete]

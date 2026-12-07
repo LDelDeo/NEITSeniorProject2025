@@ -1,10 +1,9 @@
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
-using UnityEngine.SceneManagement;
 using TMPro;
+using System.Collections.Generic;
 using System.Linq;
-using Steamworks;
 
 public class CarShopUI : MonoBehaviour
 {
@@ -41,12 +40,26 @@ public class CarShopUI : MonoBehaviour
     [Header("Purchase Animation")]
     public TMP_Text purchaseText;
     public Animator purchaseAnim;
-    private SteamAchievementsManager steamAM;
+
+    // Unlock goals for the special cars
+    private const int BlackjackHandsRequired = 100;
+    private const int Tier1CrimesRequired = 25;
+    private const int RangedOrcsRequired = 10;
+    private const float DriveDistanceRequired = 5000f;
+
+    // Cached per list item so Update doesn't search the UI hierarchy every frame
+    private class CarItem
+    {
+        public Button purchaseButton;
+        public TMP_Text priceText;
+        public int price;
+        public CarRequirementType requirement;
+    }
+
+    private readonly List<CarItem> carItems = new List<CarItem>();
 
     private void Start()
     {
-        steamAM = FindObjectOfType<SteamAchievementsManager>();
-
         Cursor.visible = true;
         Cursor.lockState = CursorLockMode.None;
 
@@ -86,11 +99,6 @@ public class CarShopUI : MonoBehaviour
 
             carNameText.text = car.name;
 
-            int handsPlayedBJ = PlayerPrefs.GetInt("HandsPlayedBJ", 0);
-            int tier1Completed = PlayerPrefs.GetInt("Tier1CrimesCompleted", 0);
-            int orcsDefeated = PlayerPrefs.GetInt("RangedOrcsDefeated", 0);
-            float driveDistance = PlayerPrefs.GetFloat("TotalDriveDistance", 0f);
-
             if (isPurchased)
             {
                 carPriceText.gameObject.SetActive(false);
@@ -99,79 +107,24 @@ public class CarShopUI : MonoBehaviour
             else
             {
                 carPriceText.gameObject.SetActive(true);
-                bool canUnlock = false;
+                bool canUnlock = UpdateRequirementText(carPriceText, requirement, carPrice);
 
-                switch (requirement)
-                {
-                    case CarRequirementType.PlayBlackjack:
-                        if (handsPlayedBJ < 100)
-                        {
-                            carPriceText.text = $"Play {100 - handsPlayedBJ} more blackjack hands to unlock";
-                            purchaseButton.gameObject.SetActive(false); // HIDE
-                            break;
-                        }
-                        else
-                        {
-                            carPriceText.text = $"Price: {carPrice}";
-                            canUnlock = true;
-                        }
-                        break;
-
-                    case CarRequirementType.CompleteTier1Crimes:
-                        if (tier1Completed < 25)
-                        {
-                            carPriceText.text = $"Complete {25 - tier1Completed} more Tier 1 Crimes to unlock";
-                            purchaseButton.gameObject.SetActive(false);
-                            break;
-                        }
-                        else
-                        {
-                            carPriceText.text = $"Price: {carPrice}";
-                            canUnlock = true;
-                        }
-                        break;
-
-                    case CarRequirementType.DefeatRangedOrcs:
-                        if (orcsDefeated < 10)
-                        {
-                            carPriceText.text = $"Defeat {10 - orcsDefeated} more ranged orcs to unlock";
-                            purchaseButton.gameObject.SetActive(false);
-                            break;
-                        }
-                        else
-                        {
-                            carPriceText.text = $"Price: {carPrice}";
-                            canUnlock = true;
-                        }
-                        break;
-
-                    case CarRequirementType.DriveDistance:
-                        if (driveDistance < 5000f)
-                        {
-                            carPriceText.text = $"Drive {Mathf.CeilToInt(5000f - driveDistance)} more meters to unlock";
-                            purchaseButton.gameObject.SetActive(false);
-                            break;
-                        }
-                        else
-                        {
-                            carPriceText.text = $"Price: {carPrice}";
-                            canUnlock = true;
-                        }
-                        break;
-
-                    default:
-                        carPriceText.text = $"Price: {carPrice}";
-                        canUnlock = true;
-                        break;
-                }
-
+                // Locked cars hide the buy button until the goal is met
+                purchaseButton.gameObject.SetActive(canUnlock);
                 if (canUnlock)
                 {
                     bool canAfford = playerData.credits >= carPrice;
                     purchaseButton.interactable = canAfford;
                     UpdatePurchaseButtonColor(purchaseButton, canAfford);
-                    purchaseButton.gameObject.SetActive(true);
                 }
+
+                carItems.Add(new CarItem
+                {
+                    purchaseButton = purchaseButton,
+                    priceText = carPriceText,
+                    price = carPrice,
+                    requirement = requirement
+                });
             }
 
 
@@ -207,30 +160,22 @@ public class CarShopUI : MonoBehaviour
                     purchaseText.text = "- " + carPrice;
                     purchaseAnim.SetTrigger("BoughtCar");
 
-                    Debug.Log("Purchased: " + currentCar.name);
-
-                    if (requirement == CarRequirementType.PlayBlackjack && steamAM != null)
-                    {
-                        steamAM.UnlockAchievement("truck");
-                        SteamUserStats.StoreStats();
-                    }
-                }
-                else
-                {
-                    Debug.Log("Not enough credits to purchase: " + currentCar.name);
+                    if (requirement == CarRequirementType.PlayBlackjack)
+                        SteamAchievementsManager.Unlock("truck");
                 }
             });
 
             selectButton.onClick.AddListener(() =>
             {
                 PlayerPrefs.SetString("SelectedCar", currentCar.name);
-                Debug.Log("Selected: " + currentCar.name);
 
                 RefreshSelectButtons();
                 DisplayCar(currentCar);
             });
 
-            EventTrigger trigger = item.GetComponent<EventTrigger>() ?? item.AddComponent<EventTrigger>();
+            // TryGetComponent instead of ?? because Unity objects don't work with ??
+            if (!item.TryGetComponent(out EventTrigger trigger))
+                trigger = item.AddComponent<EventTrigger>();
 
             EventTrigger.Entry entryEnter = new EventTrigger.Entry
             {
@@ -258,83 +203,65 @@ public class CarShopUI : MonoBehaviour
 
     private void Update()
     {
-        creditsAMT.text = "" + playerData.credits;
+        creditsAMT.text = playerData.credits.ToString();
 
-        int handsPlayedBJ = PlayerPrefs.GetInt("HandsPlayedBJ", 0);
-        int tier1Completed = PlayerPrefs.GetInt("Tier1CrimesCompleted", 0);
-        int orcsDefeated = PlayerPrefs.GetInt("RangedOrcsDefeated", 0);
-        float driveDistance = PlayerPrefs.GetFloat("TotalDriveDistance", 0f);
-
-        foreach (Transform item in carListContainer)
+        foreach (CarItem item in carItems)
         {
-            Button purchaseButton = item.Find("PurchaseButton")?.GetComponent<Button>();
-            TMP_Text carPriceText = item.Find("CarPriceText")?.GetComponent<TMP_Text>();
-            TMP_Text carNameText = item.Find("CarNameText")?.GetComponent<TMP_Text>();
-
-            if (purchaseButton == null || carPriceText == null || carNameText == null || !purchaseButton.gameObject.activeSelf)
+            // Hidden once bought
+            if (item.purchaseButton == null || !item.purchaseButton.gameObject.activeSelf)
                 continue;
 
-            string carName = carNameText.text;
-            int index = System.Array.FindIndex(purchaseableCars, c => c.name == carName);
-            if (index < 0) continue;
-
-            int price = carPrices.Length > index ? carPrices[index] : 100;
-            CarRequirementType requirement = carRequirements.Length > index ? carRequirements[index] : CarRequirementType.None;
-
-            bool canUnlock = false;
-
-            switch (requirement)
-            {
-                case CarRequirementType.PlayBlackjack:
-                    if (handsPlayedBJ < 100)
-                        carPriceText.text = $"Play {100 - handsPlayedBJ} more blackjack hands to unlock";
-                    else
-                    {
-                        carPriceText.text = $"Price: {price}";
-                        canUnlock = true;
-                    }
-                    break;
-
-                case CarRequirementType.CompleteTier1Crimes:
-                    if (tier1Completed < 25)
-                        carPriceText.text = $"Complete {25 - tier1Completed} more Tier 1 Crimes to unlock";
-                    else
-                    {
-                        carPriceText.text = $"Price: {price}";
-                        canUnlock = true;
-                    }
-                    break;
-
-                case CarRequirementType.DefeatRangedOrcs:
-                    if (orcsDefeated < 10)
-                        carPriceText.text = $"Defeat {10 - orcsDefeated} more ranged orcs to unlock";
-                    else
-                    {
-                        carPriceText.text = $"Price: {price}";
-                        canUnlock = true;
-                    }
-                    break;
-
-                case CarRequirementType.DriveDistance:
-                    if (driveDistance < 5000f)
-                        carPriceText.text = $"Drive {Mathf.CeilToInt(5000f - driveDistance)} more meters to unlock";
-                    else
-                    {
-                        carPriceText.text = $"Price: {price}";
-                        canUnlock = true;
-                    }
-                    break;
-
-                default:
-                    carPriceText.text = $"Price: {price}";
-                    canUnlock = true;
-                    break;
-            }
-
-            bool canAfford = playerData.credits >= price;
-            purchaseButton.interactable = canUnlock && canAfford;
-            UpdatePurchaseButtonColor(purchaseButton, canUnlock && canAfford);
+            bool canUnlock = UpdateRequirementText(item.priceText, item.requirement, item.price);
+            bool canBuy = canUnlock && playerData.credits >= item.price;
+            item.purchaseButton.interactable = canBuy;
+            UpdatePurchaseButtonColor(item.purchaseButton, canBuy);
         }
+    }
+
+    // Shows either the price or what's left to unlock the car. Returns true if it can be bought.
+    private bool UpdateRequirementText(TMP_Text priceText, CarRequirementType requirement, int price)
+    {
+        switch (requirement)
+        {
+            case CarRequirementType.PlayBlackjack:
+                int handsPlayed = PlayerPrefs.GetInt("HandsPlayedBJ", 0);
+                if (handsPlayed < BlackjackHandsRequired)
+                {
+                    priceText.text = $"Play {BlackjackHandsRequired - handsPlayed} more blackjack hands to unlock";
+                    return false;
+                }
+                break;
+
+            case CarRequirementType.CompleteTier1Crimes:
+                int tier1Completed = PlayerPrefs.GetInt("Tier1CrimesCompleted", 0);
+                if (tier1Completed < Tier1CrimesRequired)
+                {
+                    priceText.text = $"Complete {Tier1CrimesRequired - tier1Completed} more Tier 1 Crimes to unlock";
+                    return false;
+                }
+                break;
+
+            case CarRequirementType.DefeatRangedOrcs:
+                int orcsDefeated = PlayerPrefs.GetInt("RangedOrcsDefeated", 0);
+                if (orcsDefeated < RangedOrcsRequired)
+                {
+                    priceText.text = $"Defeat {RangedOrcsRequired - orcsDefeated} more ranged orcs to unlock";
+                    return false;
+                }
+                break;
+
+            case CarRequirementType.DriveDistance:
+                float driveDistance = PlayerPrefs.GetFloat("TotalDriveDistance", 0f);
+                if (driveDistance < DriveDistanceRequired)
+                {
+                    priceText.text = $"Drive {Mathf.CeilToInt(DriveDistanceRequired - driveDistance)} more meters to unlock";
+                    return false;
+                }
+                break;
+        }
+
+        priceText.text = $"Price: {price}";
+        return true;
     }
 
     private void DisplayCar(GameObject carPrefab)

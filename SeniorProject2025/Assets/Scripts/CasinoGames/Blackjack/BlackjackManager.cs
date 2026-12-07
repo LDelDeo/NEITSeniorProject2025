@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
-using UnityEngine.SceneManagement;
 
 public class BlackjackManager : MonoBehaviour
 {
@@ -33,6 +32,8 @@ public class BlackjackManager : MonoBehaviour
     private List<Card> dealerHand;
 
     private bool gameOver = false;
+    private bool isResolvingHit = false;
+    private bool isDealerTurn = false;
     private bool dealerHasHiddenCard = false;
     private Card hiddenDealerCard;
     private bool hasHiddenDealerCard = false;
@@ -105,8 +106,6 @@ public class BlackjackManager : MonoBehaviour
         ClearHandArea(playerHandArea);
         ClearHandArea(dealerHandArea);
 
-        playerHand?.Clear();
-        dealerHand?.Clear();
         playerHand = new List<Card>();
         dealerHand = new List<Card>();
 
@@ -116,19 +115,17 @@ public class BlackjackManager : MonoBehaviour
         yield return DealCard(playerHand, playerHandArea);
         yield return DealCard(dealerHand, dealerHandArea);
         yield return DealCard(playerHand, playerHandArea);
-        Card hiddenCard = DrawCard();
-        hiddenDealerCard = hiddenCard;
+        hiddenDealerCard = DrawCard();
         hasHiddenDealerCard = true;
         yield return DealCard(null, dealerHandArea, faceDown: true);
         dealerHasHiddenCard = true;
 
-
         gameOver = false;
+        isResolvingHit = false;
+        isDealerTurn = false;
         resultText.text = "";
         matchResultText.text = "";
 
-        hitButton.interactable = true;
-        standButton.interactable = true;
         placeBetButton.interactable = false;
         betInputField.interactable = false;
         matchBetInputField.interactable = false;
@@ -136,16 +133,21 @@ public class BlackjackManager : MonoBehaviour
         UpdatePointsUI();
         CheckMatchDealer();
 
-        yield return new WaitForSeconds(0.1f);
-
-        int playerTotal = GetHandValue(playerHand);
-        if (playerTotal == 21 && playerHand.Count == 2)
+        // Natural blackjack: resolve straight away without letting the player hit
+        if (GetHandValue(playerHand) == 21)
         {
-            HighlightPlayerCards(Color.green); // blackjack
+            HighlightPlayerCards(Color.green);
+            yield return new WaitForSeconds(0.5f);
 
-            yield return new WaitForSeconds(0.4f);
-            yield return StartCoroutine(EndGame(true));
+            // If the dealer also has blackjack it's a push
+            bool dealerAlsoHas21 = Mathf.Min(dealerHand[0].value, 10) + Mathf.Min(hiddenDealerCard.value, 10) == 11 &&
+                                   (dealerHand[0].value == 1 || hiddenDealerCard.value == 1);
+            yield return StartCoroutine(EndGame(!dealerAlsoHas21, tie: dealerAlsoHas21));
+            yield break;
         }
+
+        hitButton.interactable = true;
+        standButton.interactable = true;
     }
 
     IEnumerator DealCard(List<Card> hand, Transform area, bool faceDown = false)
@@ -201,21 +203,13 @@ public class BlackjackManager : MonoBehaviour
 
     string CardFace(int value)
     {
-        return value switch
-        {
-            1 => "A",
-            11 => "J",
-            12 => "Q",
-            13 => "K",
-            _ => value.ToString()
-        };
+        return Card.FaceNameFor(value);
     }
 
     public void AddDebugCredits()
     {
         playerData.AddCredits(1000);
         UpdateCreditsUI();
-        Debug.Log("Added 1000 credits via debug button.");
     }
 
     IEnumerator EndGame(bool playerWon, bool tie = false)
@@ -284,35 +278,47 @@ public class BlackjackManager : MonoBehaviour
 
     public void OnHit()
     {
-        if (gameOver) return;
-        StartCoroutine(DealCard(playerHand, playerHandArea));
-        StartCoroutine(CheckHitOutcome());
+        // Ignore clicks while the last card is still being dealt; spamming Hit
+        // used to resolve the same hand several times and pay out more than once
+        if (gameOver || isResolvingHit || isDealerTurn) return;
+        StartCoroutine(HitRoutine());
     }
 
-    IEnumerator CheckHitOutcome()
+    IEnumerator HitRoutine()
     {
-        yield return new WaitForSeconds(0.4f);
+        isResolvingHit = true;
+        DisableMainButtons();
+
+        yield return DealCard(playerHand, playerHandArea);
+        yield return new WaitForSeconds(0.1f);
+
         int total = GetHandValue(playerHand);
 
         if (total == 21)
         {
-            HighlightPlayerCards(Color.green); // blackjack
-
+            HighlightPlayerCards(Color.green);
             yield return StartCoroutine(EndGame(true));
         }
         else if (total > 21)
         {
-            HighlightPlayerCards(Color.red);   // bust
-
+            HighlightPlayerCards(Color.red); // bust
             yield return StartCoroutine(EndGame(false));
         }
+        else
+        {
+            hitButton.interactable = true;
+            standButton.interactable = true;
+        }
+
+        isResolvingHit = false;
     }
 
     public void OnStand()
     {
-        if (gameOver) return;
-        StartCoroutine(DealerPlay());
+        if (gameOver || isResolvingHit || isDealerTurn) return;
+        isDealerTurn = true; // Stops a second Stand/Hit click while the dealer plays
         DisableMainButtons();
+        StartCoroutine(DealerPlay());
     }
 
     IEnumerator DealerPlay()
@@ -463,32 +469,39 @@ public class BlackjackManager : MonoBehaviour
         return newDeck;
     }
 
+    // Fisher-Yates shuffle (the old version was slightly biased)
     void ShuffleDeck()
     {
-        for (int i = 0; i < deck.Count; i++)
+        for (int i = deck.Count - 1; i > 0; i--)
         {
-            int r = Random.Range(0, deck.Count);
+            int r = Random.Range(0, i + 1);
             (deck[i], deck[r]) = (deck[r], deck[i]);
         }
     }
 
     Card DrawCard()
     {
-        Card card = deck[0];
-        deck.RemoveAt(0);
+        Card card = deck[deck.Count - 1];
+        deck.RemoveAt(deck.Count - 1);
         return card;
     }
 
     void HighlightPlayerCards(Color color)
     {
-        for (int i = 0; i < playerHandArea.childCount; i++)
+        HighlightCards(playerHandArea, color);
+    }
+
+    void HighlightDealerCards(Color color)
+    {
+        HighlightCards(dealerHandArea, color);
+    }
+
+    static void HighlightCards(Transform area, Color color)
+    {
+        foreach (Transform card in area)
         {
-            Transform card = playerHandArea.GetChild(i);
-            Image img = card.GetComponent<Image>();
-            if (img != null)
-            {
+            if (card.TryGetComponent(out Image img))
                 img.color = color;
-            }
         }
     }
 
@@ -565,18 +578,6 @@ public class BlackjackManager : MonoBehaviour
         }
 
         UpdatePointsUI();
-    }
-    void HighlightDealerCards(Color color)
-    {
-        for (int i = 0; i < dealerHandArea.childCount; i++)
-        {
-            Transform card = dealerHandArea.GetChild(i);
-            Image img = card.GetComponent<Image>();
-            if (img != null)
-            {
-                img.color = color;
-            }
-        }
     }
     IEnumerator DelayedUIRefresh()
     {

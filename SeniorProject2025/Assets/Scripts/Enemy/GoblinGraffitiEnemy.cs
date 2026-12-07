@@ -1,6 +1,5 @@
 using UnityEngine;
 using UnityEngine.AI;
-using UnityEngine.UI;
 using TMPro;
 using System.Collections;
 
@@ -38,90 +37,94 @@ public class GoblinGraffitiEnemy : MonoBehaviour
     [SerializeField] private AudioClip[] takeDamageSound;
     [SerializeField] private AudioClip[] deathSound;
 
+    private const string HandcuffPrompt = "Press [E] to Handcuff";
+    private const float DespawnDelay = 8f;
+    private const int EscapeAttempts = 10;
+
     void Start()
     {
         agent = GetComponent<NavMeshAgent>();
         enterCarScript = FindFirstObjectByType<EnterCarScript>();
         fpShooting = FindFirstObjectByType<FPShooting>();
         policeOfficer = GameObject.FindGameObjectWithTag("Player");
-
-        GameObject pressEObject = GameObject.FindGameObjectWithTag("handcuffText");
-        if (pressEObject != null)
-        {
-            pressE = pressEObject.GetComponent<TMP_Text>();
-        }
+        FindPrompt();
 
         health = maxHealth;
 
-        if (enterCarScript.isInCar == false && pressE != null)
-        {
+        if (!enterCarScript.isInCar && pressE != null)
             pressE.text = "";
-        }
+    }
+
+    // The handcuff prompt lives on the player HUD, which can be hidden, so look it up again if needed
+    private void FindPrompt()
+    {
+        GameObject pressEObject = GameObject.FindGameObjectWithTag("handcuffText");
+        if (pressEObject != null)
+            pressE = pressEObject.GetComponent<TMP_Text>();
     }
 
     void Update()
     {
-        GameObject pressEObject = GameObject.FindGameObjectWithTag("handcuffText");
-        if (pressEObject != null)
-        {
-            pressE = pressEObject.GetComponent<TMP_Text>();
-        }
-        
+        if (pressE == null)
+            FindPrompt();
+
         if (enterCarScript.isInCar || isKnockedBack || hasBeenCaught) return;
-
-        if (isSpooked && !agent.pathPending && agent.remainingDistance <= agent.stoppingDistance && hasBeenCaught == false)
-        {
-            RunAway();
-            
-        }
-        if (canBeCuffed)
-        {
-            if (pressE != null)
-                pressE.text = "Press [E] to Handcuff";
-        }
-        if (canBeCuffed && Input.GetKeyDown(KeyCode.E))
-        {
-            this.tag = "";
-            
-            hasBeenCaught = true;
-            canBeCuffed = false;
-            if (pressE != null)
-            {
-                pressE.text = "";
-            }
-
-            agent.ResetPath();
-            agent.velocity = Vector3.zero;
-            agent.isStopped = true;
-
-            anim.SetBool("gotCaught", true);
-            anim.applyRootMotion = false;
-
-            Collider col = GetComponent<Collider>();
-            if (col != null) col.enabled = false;
-
-            Rigidbody rb = GetComponent<Rigidbody>();
-            if (rb != null)
-            {
-                rb.linearVelocity = Vector3.zero;
-                rb.isKinematic = true;
-            }
-
-            isSpooked = false;
-
-            StartCoroutine(Despawn());
-        }
 
         if (isSpooked)
         {
             sprayPaint.StopPainting();
+
+            if (!agent.pathPending && agent.remainingDistance <= agent.stoppingDistance)
+                RunAway();
         }
 
+        if (!canBeCuffed)
+            return;
+
+        if (pressE != null)
+            pressE.text = HandcuffPrompt;
+
+        if (Input.GetKeyDown(KeyCode.E))
+            GetCaught();
+    }
+
+    private void GetCaught()
+    {
+        // "Untagged" rather than "", which isn't a valid tag
+        gameObject.tag = "Untagged";
+
+        hasBeenCaught = true;
+        canBeCuffed = false;
+        isSpooked = false;
+        if (pressE != null)
+            pressE.text = "";
+
+        agent.ResetPath();
+        agent.velocity = Vector3.zero;
+        agent.isStopped = true;
+
+        anim.SetBool("gotCaught", true);
+        anim.applyRootMotion = false;
+
+        Collider col = GetComponent<Collider>();
+        if (col != null) col.enabled = false;
+
+        Rigidbody rb = GetComponent<Rigidbody>();
+        if (rb != null)
+        {
+            rb.linearVelocity = Vector3.zero;
+            rb.isKinematic = true;
+        }
+
+        if (alertIconInstance != null)
+            Destroy(alertIconInstance);
+
+        StartCoroutine(Despawn());
     }
 
     public IEnumerator Despawn()
     {
-        yield return new WaitForSeconds(8f);
+        yield return new WaitForSeconds(DespawnDelay);
         Destroy(gameObject);
     }
 
@@ -131,108 +134,54 @@ public class GoblinGraffitiEnemy : MonoBehaviour
 
         isSpooked = true;
 
-        if (alertIconPrefab != null && alertIconInstance == null)
-        {
-            alertIconInstance = Instantiate(alertIconPrefab, transform.position + Vector3.up * 4f, Quaternion.identity);
-            alertIconInstance.transform.SetParent(transform);
-        }
+        if (alertIconInstance == null)
+            alertIconInstance = EnemyUtils.SpawnAlertIcon(alertIconPrefab, transform);
     }
 
     private void RunAway()
     {
         if (hasBeenCaught) return;
 
+        anim.SetBool("isSpooked", true);
+
         Vector3 directionAwayFromThreat = (transform.position - policeOfficer.transform.position).normalized;
         Vector3 runToPosition = transform.position + directionAwayFromThreat * runDistance;
 
-        NavMeshHit navHit;
-        if (NavMesh.SamplePosition(runToPosition, out navHit, 10f, NavMesh.AllAreas))
-        {
-            NavMeshPath path = new NavMeshPath();
-            if (agent.CalculatePath(navHit.position, path) && path.status == NavMeshPathStatus.PathComplete)
-            {
-                anim.SetBool("isSpooked", true);
-                agent.SetDestination(navHit.position);
-            }
-            else
-            {
-                // Could not find valid path, pick a random valid point instead
-
-                if (!anim.GetBool("isSpooked"))
-                {
-                    anim.SetBool("isSpooked", true);
-                }
-
-                TryRandomEscapeDirection();
-            }
-        }
-        else
-        {
-            // Could not sample a nav point in that direction
-            if (!anim.GetBool("isSpooked"))
-            {
-                anim.SetBool("isSpooked", true);
-            }
-
+        if (!TrySetEscapeDestination(runToPosition, 10f))
             TryRandomEscapeDirection();
-        }
+    }
+
+    private bool TrySetEscapeDestination(Vector3 target, float sampleRadius)
+    {
+        if (!NavMesh.SamplePosition(target, out NavMeshHit navHit, sampleRadius, NavMesh.AllAreas))
+            return false;
+
+        NavMeshPath path = new NavMeshPath();
+        if (!agent.CalculatePath(navHit.position, path) || path.status != NavMeshPathStatus.PathComplete)
+            return false;
+
+        agent.SetDestination(navHit.position);
+        return true;
     }
 
     private void TryRandomEscapeDirection()
     {
-        for (int i = 0; i < 10; i++) // Try 10 times to find a random safe position
+        for (int i = 0; i < EscapeAttempts; i++)
         {
             Vector3 randomDirection = Random.insideUnitSphere * runDistance;
             randomDirection.y = 0;
-            Vector3 candidatePos = transform.position + randomDirection;
 
-            NavMeshHit hit;
-            if (NavMesh.SamplePosition(candidatePos, out hit, 5f, NavMesh.AllAreas))
-            {
-                NavMeshPath path = new NavMeshPath();
-                if (agent.CalculatePath(hit.position, path) && path.status == NavMeshPathStatus.PathComplete)
-                {
-                    agent.SetDestination(hit.position);
-                    return;
-                }
-            }
+            if (TrySetEscapeDestination(transform.position + randomDirection, 5f))
+                return;
         }
     }
-
 
     public void TakeDamageFromGun()
     {
         if (hasBeenCaught) return;
 
         bloodShed.Play();
-        GetComponent<NPCRagdoll>().Die();
-
-
-            gameObject.tag = "Untagged";
-
-            if (agent != null)
-            {
-                agent.ResetPath();
-                agent.velocity = Vector3.zero;
-                agent.isStopped = true;
-            }
-
-            fpShooting.Deathmarker();
-
-            int rand = Random.Range(0, deathSound.Length);
-            healthAudioSource.PlayOneShot(deathSound[rand], 1.0f);
-
-            if (alertIconInstance != null)
-            {
-                Destroy(alertIconInstance);
-            }
-
-            if (pressE != null)
-            pressE.text = "";
-
-            
-            Destroy(this);
-        
+        Die();
     }
 
     public void TakeDamageFromBaton(float damageToTake)
@@ -241,54 +190,49 @@ public class GoblinGraffitiEnemy : MonoBehaviour
 
         health -= damageToTake;
         bloodShed.Play();
-        GetComponent<NPCRagdoll>().Die();
 
         if (!isSpooked)
             BecomeSpooked();
 
         if (health <= 0)
         {
-            
-            gameObject.tag = "Untagged";
-            fpShooting.Deathmarker();
-            int rand = Random.Range(0, deathSound.Length);
-            healthAudioSource.PlayOneShot(deathSound[rand], 1.0f);
-            if (pressE != null) pressE.text = "";
-
-            if (alertIconInstance != null)
-            {
-                Destroy(alertIconInstance);
-            }
-
-            Destroy(this);
+            Die();
+            return;
         }
-        else
+
+        fpShooting.Hitmarker();
+        EnemyUtils.PlayRandom(healthAudioSource, takeDamageSound);
+        StartCoroutine(ApplyKnockback());
+    }
+
+    private void Die()
+    {
+        GetComponent<NPCRagdoll>().Die();
+        gameObject.tag = "Untagged";
+
+        if (agent != null && agent.enabled)
         {
-            fpShooting.Hitmarker();
-            int rand = Random.Range(0, takeDamageSound.Length);
-            healthAudioSource.PlayOneShot(takeDamageSound[rand], 1.0f);
-            StartCoroutine(ApplyKnockback());
+            agent.ResetPath();
+            agent.velocity = Vector3.zero;
+            agent.isStopped = true;
         }
+
+        fpShooting.Deathmarker();
+        EnemyUtils.PlayRandom(healthAudioSource, deathSound);
+
+        if (alertIconInstance != null)
+            Destroy(alertIconInstance);
+
+        if (pressE != null)
+            pressE.text = "";
+
+        Destroy(this);
     }
 
     private IEnumerator ApplyKnockback()
     {
         isKnockedBack = true;
-        agent.isStopped = true;
-
-        Vector3 knockbackDir = (transform.position - policeOfficer.transform.position).normalized;
-        float timer = 0f;
-
-        while (timer < knockbackDuration)
-        {
-            transform.position += knockbackDir * knockbackForce * Time.deltaTime;
-            timer += Time.deltaTime;
-            yield return null;
-        }
-
-        agent.isStopped = false;
+        yield return EnemyUtils.Knockback(transform, agent, policeOfficer.transform.position, knockbackForce, knockbackDuration);
         isKnockedBack = false;
     }
-
-  
 }

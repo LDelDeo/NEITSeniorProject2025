@@ -2,7 +2,6 @@ using UnityEngine;
 using System.Collections;
 using UnityEngine.UI;
 using TMPro;
-using Steamworks;
 
 public class FPShooting : MonoBehaviour
 {
@@ -12,22 +11,16 @@ public class FPShooting : MonoBehaviour
     private PlayerHealth playerHealth;
     public Camera cam;
     public Animator shieldAnim;
-    public Animator gunAnim;  // Animator reference for the gun or player model
+    public Animator gunAnim;
     public Animator meleeAnim;
     public GameObject gun;
     public GameObject melee;
-    private EnterAssault enterAssault;
     private EnterDrugDeal enterDrugDeal;
-    private EnterVandalism enterVandalism;
     private EnterGraffiti enterGraffiti;
     public Animator weaponTypeAnim;
     public Button imStuckBtn;
-    private SteamAchievementsManager steamAM;
-    
 
     [Header("Shooting & Reloading")]
-    //private float timeToReload = 2.5f;
-    private bool hasAmmo;
     public TMP_Text bulletsText;
     public TMP_Text reloadText;
     public ParticleSystem muzzleFlash;
@@ -36,12 +29,10 @@ public class FPShooting : MonoBehaviour
     public AudioSource gunAudio;
     public AudioClip gunShot;
     public AudioClip reloadSound;
-    
 
     [Header("Camera Shake Settings")]
     public float shakeMagnitude = 0.1f;
     public float shakeDuration = 0.2f;
-    private Vector3 originalCamPosition;
 
     [Header("Shield Settings")]
     private Coroutine shieldCoroutine;
@@ -61,302 +52,280 @@ public class FPShooting : MonoBehaviour
     private Coroutine deathmarkerRoutine;
 
     [Header("VFX Hit")]
-    [SerializeField] private GameObject hitEffectPrimary; // Impact
+    [SerializeField] private GameObject hitEffectPrimary;   // Impact
     [SerializeField] private GameObject hitEffectSecondary; // Bullet Hole
 
-
-    [Header("SFX Settings")]
-    private float sfxVolume;
-
-    //Weapon Types
+    // Weapon Types
     public enum WeaponType { Gun, Melee, None }
     public WeaponType currentWeapon = WeaponType.Gun;
     private WeaponType lastHeldWeapon = WeaponType.Gun;
     private int noWeaponZoneCount = 0;
-     public bool isInNoWeaponZone => noWeaponZoneCount > 0;
+    public bool isInNoWeaponZone => noWeaponZoneCount > 0;
     public TMP_Text noWeaponAlert;
 
+    // Layers 14 (Player) and 16 (Cop Car) are ignored by every weapon raycast.
+    private const int PlayerLayer = 14;
+    private const int CopCarLayer = 16;
+    private static readonly int WeaponRaycastMask = ~((1 << PlayerLayer) | (1 << CopCarLayer));
+
+    private static readonly Vector3 ScreenCenter = new Vector3(0.5f, 0.5f, 0f);
+
+    private const int BaseMagazineSize = 16;
+    private const int BulletsPerAmmoLevel = 2;
+    private const int LowAmmoWarning = 3;
+
+    private static readonly float[] GunDamageLevels = { 1f, 1.5f, 2f, 2.5f };
+    private static readonly float[] BatonDamageLevels = { 1f, 2f, 3f, 4f };
+
+    private bool HasAmmo => playerStats.bullets > 0;
 
     private void Start()
     {
         SwitchWeapon(WeaponType.Melee);
-        //SwitchWeapon(WeaponType.Gun);
 
-        steamAM = FindObjectOfType<SteamAchievementsManager>();
-
-        hasAmmo = true;
-
-        int defaultBullets = GetMaxBullets();
-        playerStats.bullets = PlayerPrefs.GetInt("Bullets", defaultBullets);
-
+        playerStats.bullets = PlayerPrefs.GetInt("Bullets", GetMaxBullets());
         playerStats.playerRangedDamage = LoadRangedDamage();
         playerStats.playerMeleeDamage = LoadMeleeDamage();
 
         reloadText.text = "";
         hitmarkerImage.enabled = false;
-        
+
         shieldStatusText.text = "Shield Ready";
         shieldCooldownBar.fillAmount = 0f;
 
         fpController = FindFirstObjectByType<FPController>();
         playerHealth = FindFirstObjectByType<PlayerHealth>();
 
-        originalCamPosition = cam.transform.localPosition;
+        UpdateSFXVolumeFromPrefs();
     }
-
 
     private void Update()
     {
+        bulletsText.text = currentWeapon == WeaponType.Gun ? playerStats.bullets.ToString() : "";
 
-        if (currentWeapon == WeaponType.Gun)
-        {
-            bulletsText.text = "" + playerStats.bullets;
-        }
+        HandleWeaponSwitchInput();
+        UpdateReticle();
 
-        else
-        {
-            bulletsText.text = "";
-        }
-        
-        sfxVolume = PlayerPrefs.GetFloat("SFXVolume", 1f);
-        ApplySFXVolume();
-
-        // Button to Switch Weapons
-        if (!isInNoWeaponZone)
-        {
-            if (Input.GetKeyDown(KeyCode.Alpha1)) SwitchWeapon(WeaponType.Gun);
-            if (Input.GetKeyDown(KeyCode.Alpha2)) SwitchWeapon(WeaponType.Melee);
-
-            float scroll = Input.GetAxis("Mouse ScrollWheel");
-            if (scroll != 0f)
-            {
-                currentWeapon = currentWeapon == WeaponType.Gun ? WeaponType.Melee : WeaponType.Gun;
-                SwitchWeapon(currentWeapon);
-            }
-            imStuckBtn.interactable = true;
-
-        }
-        if (isInNoWeaponZone)
-        {
-            imStuckBtn.interactable = false;
-        }
-
-            if (enterAssault == null)
-        enterAssault = FindFirstObjectByType<EnterAssault>();
-
-        if(enterDrugDeal == null)
-        enterDrugDeal = FindFirstObjectByType<EnterDrugDeal>();
-
-        if(enterVandalism == null)
-        enterVandalism = FindFirstObjectByType<EnterVandalism>();
-        
-        if(enterGraffiti == null)
-        enterGraffiti = FindFirstObjectByType<EnterGraffiti>();
-
-
-        UpdateReticle();    
-
-        // Left Click to Shoot
+        // Left Click to Attack
         if (Input.GetMouseButtonDown(0))
         {
             Shoot();
             MeleeAttack();
-            
         }
 
         // Right Click to Shield
         if (Input.GetMouseButtonDown(1))
-        {
             Block();
-        }
 
         if (Input.GetMouseButtonUp(1))
-        {
             Unblock();
-        }
 
         // R to Reload
-        if (Input.GetKeyDown(KeyCode.R) && currentWeapon == WeaponType.Gun && playerStats.bullets < GetMaxBullets() && !isReloading)
-        {
+        if (Input.GetKeyDown(KeyCode.R))
             Reload();
-        }
 
-
-
-        if (playerStats.bullets == 0)
-        {
-            hasAmmo = false;
-        }
-
-        if (playerStats.bullets <= 3 && currentWeapon == WeaponType.Gun)
-        {
-            reloadText.text = "[R] to Reload";
-        }
-        else
-        {
-            reloadText.text = "";
-        }
-
+        reloadText.text = (playerStats.bullets <= LowAmmoWarning && currentWeapon == WeaponType.Gun) ? "[R] to Reload" : "";
     }
+
+    private void HandleWeaponSwitchInput()
+    {
+        imStuckBtn.interactable = !isInNoWeaponZone;
+
+        if (isInNoWeaponZone)
+            return;
+
+        if (Input.GetKeyDown(KeyCode.Alpha1)) SwitchWeapon(WeaponType.Gun);
+        if (Input.GetKeyDown(KeyCode.Alpha2)) SwitchWeapon(WeaponType.Melee);
+
+        if (Input.GetAxis("Mouse ScrollWheel") != 0f)
+            SwitchWeapon(currentWeapon == WeaponType.Gun ? WeaponType.Melee : WeaponType.Gun);
+    }
+
+    // Called by the options menu when the SFX slider changes
     public void UpdateSFXVolumeFromPrefs()
     {
-        sfxVolume = PlayerPrefs.GetFloat("SFXVolume", 1f);
-        ApplySFXVolume();
-    }
+        float sfxVolume = PlayerPrefs.GetFloat("SFXVolume", 1f);
 
-    private void UpdateReticle()
-    {
-        float range = currentWeapon == WeaponType.Gun 
-            ? playerStats.playerRangedRange 
-            : playerStats.playerMeleeRange;
-
-        int layerMask = ~(1 << 14) | (1 << 16); //Mask 14 is Player, 16 is Cop Car
-        Ray ray = cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0));
-        if (Physics.Raycast(ray, out RaycastHit hit, range, layerMask))
-        {
-            if (currentWeapon == WeaponType.Gun &&
-                (hit.collider.CompareTag("GoblinGraffitiEnemy") ||
-                hit.collider.CompareTag("MeleeOrcEnemy") ||
-                hit.collider.CompareTag("RangedOrcEnemy") ||
-                hit.collider.CompareTag("MeleeHumanEnemy") ||
-                hit.collider.CompareTag("RangedHumanEnemy") ||
-                hit.collider.CompareTag("Npc") ||
-                hit.collider.CompareTag("Vick")))
-            {
-                reticle.color = Color.red;
-                return;
-            }
-
-            if (currentWeapon == WeaponType.Melee &&
-                (hit.collider.CompareTag("GoblinGraffitiEnemy") ||
-                hit.collider.CompareTag("MeleeHumanEnemy") ||
-                hit.collider.CompareTag("RangedHumanEnemy") ||
-                hit.collider.CompareTag("Npc") ||
-                hit.collider.CompareTag("Vick")))
-            {
-                reticle.color = Color.red;
-                return;
-            }
-        }
-
-        // Default color when not over a valid target
-        reticle.color = Color.white;
-    }
-
-    private void ApplySFXVolume()
-    {
         if (gunAudio != null)
             gunAudio.volume = sfxVolume;
 
         if (shieldAudio != null)
             shieldAudio.volume = sfxVolume;
-
     }
+
+    private Ray CenterRay => cam.ViewportPointToRay(ScreenCenter);
+
+    private void UpdateReticle()
+    {
+        float range = currentWeapon == WeaponType.Gun ? playerStats.playerRangedRange : playerStats.playerMeleeRange;
+
+        bool onTarget = false;
+        if (currentWeapon != WeaponType.None &&
+            Physics.Raycast(CenterRay, out RaycastHit hit, range, WeaponRaycastMask))
+        {
+            onTarget = currentWeapon == WeaponType.Gun
+                ? IsGunTarget(hit.collider)
+                : IsBatonTarget(hit.collider);
+        }
+
+        reticle.color = onTarget ? Color.red : Color.white;
+    }
+
+    private static bool IsBatonTarget(Collider col)
+    {
+        // The baton can't hurt orcs
+        return col.CompareTag("GoblinGraffitiEnemy") ||
+               col.CompareTag("MeleeHumanEnemy") ||
+               col.CompareTag("RangedHumanEnemy") ||
+               col.CompareTag("Npc") ||
+               col.CompareTag("Vick");
+    }
+
+    private static bool IsGunTarget(Collider col)
+    {
+        return IsBatonTarget(col) ||
+               col.CompareTag("MeleeOrcEnemy") ||
+               col.CompareTag("RangedOrcEnemy");
+    }
+
+    private bool CanUseGun => currentWeapon == WeaponType.Gun && !playerStats.isBlocking && !fpController.isSprinting;
 
     private void Shoot()
     {
-        
-        if (playerStats.bullets == 0 && !isReloading && currentWeapon == WeaponType.Gun && !playerStats.isBlocking && !fpController.isSprinting)
+        if (!CanUseGun || isReloading)
+            return;
+
+        if (!HasAmmo)
         {
             Reload();
+            return;
         }
 
-        if (!playerStats.isBlocking && hasAmmo && currentWeapon == WeaponType.Gun && !isReloading && !fpController.isSprinting)
+        playerStats.bullets--;
+        muzzleFlash.Play();
+        StartCoroutine(ShakeCamera());
+        gunAnim.SetTrigger("ShootTrigger");
+        gunAudio.PlayOneShot(gunShot);
+
+        if (!Physics.Raycast(CenterRay, out RaycastHit hit, playerStats.playerRangedRange, WeaponRaycastMask))
+            return;
+
+        Collider col = hit.collider;
+
+        if (col.CompareTag("GoblinGraffitiEnemy"))
         {
-            //This is from the camera
-            Ray ray = cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0));
-            playerStats.bullets--;
-            muzzleFlash.Play();
-
-            // Trigger Camera Shake
-            StartCoroutine(ShakeCamera());
-
-            // Play the shooting animation
-            gunAnim.SetTrigger("ShootTrigger");
-
-            // Shoot Sound
-            gunAudio.PlayOneShot(gunShot);
-
-            int layerMask = ~(1 << 14|1<<16); //| (1 << 16); //Mask 14 is Player
-
-            if (Physics.Raycast(ray, out RaycastHit hit, playerStats.playerRangedRange, layerMask))
-            {
-                //Goblins
-                if (hit.collider.CompareTag("GoblinGraffitiEnemy"))
-                {
-                    hit.collider.GetComponent<GoblinGraffitiEnemy>().TakeDamageFromGun();
-                    enterGraffiti.crimeFoughtCorrectly = false; // You Are Not Supposed To Kill Lower Tier Threats
-                }
-
-                //Orcs
-                if (hit.collider.tag == "MeleeOrcEnemy")
-                {
-                    hit.collider.GetComponent<MeleeOrcEnemy>().TakeDamage(playerStats.playerRangedDamage);
-                }
-
-                if (hit.collider.tag == "RangedOrcEnemy")
-                {
-                    hit.collider.GetComponent<RangedOrcEnemy>().TakeDamage(playerStats.playerRangedDamage);
-                }
-
-                //Humans
-                if (hit.collider.tag == "MeleeHumanEnemy")
-                {
-                    MeleeHumanEnemy enemy = hit.collider.GetComponent<MeleeHumanEnemy>();
-                    enemy.TakeDamageFromGun();
-                    //enterAssault.crimeFoughtCorrectly = false; // You Are Not Supposed To Kill Lower Tier Threats
-                    //enterVandalism.crimeFoughtCorrectly = false; // You Are Not Supposed To Kill Lower Tier Threats
-                    //Since theres two here, we need to specifify which crime it actually is 
-                    enemy.ReportImproperKill();
-                }
-
-                if (hit.collider.tag == "RangedHumanEnemy")
-                {
-                    hit.collider.GetComponent<RangedHumanEnemy>().TakeDamageFromGun();
-                    enterDrugDeal.crimeFoughtCorrectly = false; // You Are Not Supposed To Kill Lower Tier Threats
-                }
-
-                if (hit.collider.tag == "Npc")
-                {
-                    Deathmarker();
-                    hit.collider.GetComponent<NPCRagdoll>().Die();
-                }
-
-                if (hit.collider.tag == "Vick")
-                {
-                    playerHealth.TakeDamage(1000);
-                    steamAM.UnlockAchievement("vick");
-                    SteamUserStats.StoreStats();
-                }
-
-                //This just checks what your hitting
-                Debug.Log($"Hit Object: {hit.collider.name} | Tag: {hit.collider.tag} | Layer: {hit.collider.gameObject.layer}");
-
-                if (hitEffectPrimary != null)
-                {
-                    Vector3 offsetPoint = hit.point + hit.normal * 0.4f;
-                    GameObject vfx1 = Instantiate(hitEffectPrimary, offsetPoint, Quaternion.LookRotation(hit.normal));
-                    Destroy(vfx1, 2f);
-                }
-
-                if (hitEffectSecondary != null)
-                {
-                    Vector3 forward = Vector3.ProjectOnPlane(Camera.main.transform.forward, hit.normal).normalized;
-                    Quaternion rotation = Quaternion.LookRotation(forward, hit.normal);
-
-                    Quaternion finalRotation = rotation * Quaternion.Euler(0f, 180f, 180f);
-
-                    Vector3 spawnPos = hit.point + hit.normal * 0.01f;
-                    GameObject vfx2 = Instantiate(hitEffectSecondary, spawnPos, finalRotation);
-                    Destroy(vfx2, 2f);
-                }
-
-
-
-            }
+            col.GetComponent<GoblinGraffitiEnemy>().TakeDamageFromGun();
+            MarkGraffitiFailed(); // You're not supposed to kill lower tier threats
         }
-       
+        else if (col.CompareTag("MeleeOrcEnemy"))
+        {
+            col.GetComponent<MeleeOrcEnemy>().TakeDamage(playerStats.playerRangedDamage);
+        }
+        else if (col.CompareTag("RangedOrcEnemy"))
+        {
+            col.GetComponent<RangedOrcEnemy>().TakeDamage(playerStats.playerRangedDamage);
+        }
+        else if (col.CompareTag("MeleeHumanEnemy"))
+        {
+            MeleeHumanEnemy enemy = col.GetComponent<MeleeHumanEnemy>();
+            enemy.TakeDamageFromGun();
+            enemy.ReportImproperKill(); // Assault and Vandalism both use this enemy, so it knows which crime it belongs to
+        }
+        else if (col.CompareTag("RangedHumanEnemy"))
+        {
+            col.GetComponent<RangedHumanEnemy>().TakeDamageFromGun();
+            MarkDrugDealFailed();
+        }
+        else
+        {
+            HitCivilianOrVick(col);
+        }
+
+        SpawnHitEffects(hit);
     }
+
+    private void MeleeAttack()
+    {
+        if (playerStats.isBlocking || currentWeapon != WeaponType.Melee)
+            return;
+
+        meleeAnim.SetTrigger("Melee");
+
+        if (!Physics.Raycast(CenterRay, out RaycastHit hit, playerStats.playerMeleeRange, WeaponRaycastMask))
+            return;
+
+        // Baton can't damage orcs, but can damage humans, elves & other species
+        Collider col = hit.collider;
+
+        if (col.CompareTag("GoblinGraffitiEnemy"))
+        {
+            col.GetComponent<GoblinGraffitiEnemy>().TakeDamageFromBaton(playerStats.playerMeleeDamage);
+            MarkGraffitiFailed(); // Tier 1 threats should be handcuffed, not hit
+        }
+        else if (col.CompareTag("MeleeHumanEnemy"))
+        {
+            col.GetComponent<MeleeHumanEnemy>().TakeDamageFromBaton(playerStats.playerMeleeDamage);
+        }
+        else if (col.CompareTag("RangedHumanEnemy"))
+        {
+            col.GetComponent<RangedHumanEnemy>().TakeDamageFromBaton(playerStats.playerMeleeDamage);
+        }
+        else
+        {
+            HitCivilianOrVick(col);
+        }
+    }
+
+    private void HitCivilianOrVick(Collider col)
+    {
+        if (col.CompareTag("Npc"))
+        {
+            Deathmarker();
+            col.GetComponent<NPCRagdoll>().Die();
+        }
+        else if (col.CompareTag("Vick"))
+        {
+            playerHealth.TakeDamage(1000);
+            SteamAchievementsManager.Unlock("vick");
+        }
+    }
+
+    private void MarkGraffitiFailed()
+    {
+        if (enterGraffiti == null)
+            enterGraffiti = FindFirstObjectByType<EnterGraffiti>();
+        if (enterGraffiti != null)
+            enterGraffiti.crimeFoughtCorrectly = false;
+    }
+
+    private void MarkDrugDealFailed()
+    {
+        if (enterDrugDeal == null)
+            enterDrugDeal = FindFirstObjectByType<EnterDrugDeal>();
+        if (enterDrugDeal != null)
+            enterDrugDeal.crimeFoughtCorrectly = false;
+    }
+
+    private void SpawnHitEffects(RaycastHit hit)
+    {
+        if (hitEffectPrimary != null)
+        {
+            Vector3 offsetPoint = hit.point + hit.normal * 0.4f;
+            GameObject impact = Instantiate(hitEffectPrimary, offsetPoint, Quaternion.LookRotation(hit.normal));
+            Destroy(impact, 2f);
+        }
+
+        if (hitEffectSecondary != null)
+        {
+            Vector3 forward = Vector3.ProjectOnPlane(cam.transform.forward, hit.normal).normalized;
+            Quaternion rotation = Quaternion.LookRotation(forward, hit.normal) * Quaternion.Euler(0f, 180f, 180f);
+
+            Vector3 spawnPos = hit.point + hit.normal * 0.01f;
+            GameObject bulletHole = Instantiate(hitEffectSecondary, spawnPos, rotation);
+            Destroy(bulletHole, 2f);
+        }
+    }
+
     public void CancelReload()
     {
         if (isReloading)
@@ -367,14 +336,13 @@ public class FPShooting : MonoBehaviour
         }
     }
 
+    // Called by the reload animation event (see FPReload)
     public void RefillAmmo()
     {
         int maxBullets = GetMaxBullets();
 
-        // Only refill if you're not already full
         if (playerStats.bullets < maxBullets)
         {
-            hasAmmo = true;
             playerStats.bullets = maxBullets;
             isReloading = false;
             SaveBullets();
@@ -386,80 +354,28 @@ public class FPShooting : MonoBehaviour
         PlayerPrefs.SetInt("Bullets", playerStats.bullets);
         PlayerPrefs.Save();
     }
+
     public int GetMaxBullets()
     {
         int ammoLevel = PlayerPrefs.GetInt("AmmoLevel", 0); // from UpgradeManager
-        return 16 + (ammoLevel * 2);
+        return BaseMagazineSize + ammoLevel * BulletsPerAmmoLevel;
     }
 
     private float LoadRangedDamage()
     {
         int gunLevel = PlayerPrefs.GetInt("GunLevel", 0);
-        float[] gunDamageLevels = { 1f, 1.5f, 2f, 2.5f };
-        return gunDamageLevels[Mathf.Clamp(gunLevel, 0, gunDamageLevels.Length - 1)];
+        return GunDamageLevels[Mathf.Clamp(gunLevel, 0, GunDamageLevels.Length - 1)];
     }
 
     private float LoadMeleeDamage()
     {
         int batonLevel = PlayerPrefs.GetInt("BatonLevel", 0);
-        float[] batonDamageLevels = { 1f, 2f, 3f, 4f };
-        return batonDamageLevels[Mathf.Clamp(batonLevel, 0, batonDamageLevels.Length - 1)];
-    }
-
-
-    private void MeleeAttack()
-    {
-        if (!playerStats.isBlocking && currentWeapon == WeaponType.Melee)
-        {
-            Ray ray = cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0));
-
-            // Play melee animation
-            meleeAnim.SetTrigger("Melee");
-            int layerMask = ~(1 << 14) | (1 << 16);
-
-            if (Physics.Raycast(ray, out RaycastHit hit, playerStats.playerMeleeRange, layerMask))
-            {
-                //Baton Cannot Deal Damage to Orcs
-                //Baton CAN Deal Damage to Humans, Elves & Other Species
-
-                //Goblins
-                if (hit.collider.CompareTag("GoblinGraffitiEnemy"))
-                {
-                    hit.collider.GetComponent<GoblinGraffitiEnemy>().TakeDamageFromBaton(playerStats.playerMeleeDamage);
-                    enterGraffiti.crimeFoughtCorrectly = false; // You Are Not Supposed To Use Weapons on Tier 1 Threats
-                }
-
-                //Humans
-                if (hit.collider.CompareTag("MeleeHumanEnemy"))
-                {
-                    hit.collider.GetComponent<MeleeHumanEnemy>().TakeDamageFromBaton(playerStats.playerMeleeDamage);
-                }
-                if (hit.collider.tag == "RangedHumanEnemy")
-                {
-                    hit.collider.GetComponent<RangedHumanEnemy>().TakeDamageFromBaton(playerStats.playerMeleeDamage);
-                }
-                if (hit.collider.tag == "Npc")
-                {
-                    Deathmarker();
-                    hit.collider.GetComponent<NPCRagdoll>().Die();
-                }
-                if (hit.collider.tag == "Vick")
-                {
-                    playerHealth.TakeDamage(1000);
-                    steamAM.UnlockAchievement("vick");
-                    SteamUserStats.StoreStats();
-                }
-
-
-            }
-        }
+        return BatonDamageLevels[Mathf.Clamp(batonLevel, 0, BatonDamageLevels.Length - 1)];
     }
 
     private void Reload()
     {
-        if (playerStats.bullets >= GetMaxBullets() ||
-            isReloading ||
-            currentWeapon != WeaponType.Gun)
+        if (currentWeapon != WeaponType.Gun || isReloading || playerStats.bullets >= GetMaxBullets())
             return;
 
         gunAnim.SetTrigger("ReloadTrigger");
@@ -467,33 +383,28 @@ public class FPShooting : MonoBehaviour
 
         gunAudio.clip = reloadSound;
         gunAudio.Play();
-
     }
-
-
-
-
 
     private void Block()
     {
-        if (playerStats.canBlock && !playerStats.isBlocking)
-        {
-            shieldAudio.clip = shieldOpen;
-            shieldAudio.Play();
+        if (!playerStats.canBlock || playerStats.isBlocking)
+            return;
 
-            playerStats.isBlocking = true;
-            playerStats.canBlock = false;
-            shieldAnim.SetBool("shieldUp", true);
-            shieldStatusText.text = "Shield Active";
-            shieldCoroutine = StartCoroutine(ShieldRoutine());
-        }
+        shieldAudio.clip = shieldOpen;
+        shieldAudio.Play();
+
+        playerStats.isBlocking = true;
+        playerStats.canBlock = false;
+        shieldAnim.SetBool("shieldUp", true);
+        shieldStatusText.text = "Shield Active";
+        shieldCoroutine = StartCoroutine(ShieldRoutine());
     }
 
     public void Unblock()
     {
         if (!playerStats.isBlocking)
             return;
-        
+
         shieldAudio.clip = shieldClose;
         shieldAudio.Play();
 
@@ -509,6 +420,8 @@ public class FPShooting : MonoBehaviour
 
         shieldCooldownBar.gameObject.SetActive(false);
 
+        if (shieldCooldownRoutine != null)
+            StopCoroutine(shieldCooldownRoutine);
         shieldCooldownRoutine = StartCoroutine(ShieldCooldown());
     }
 
@@ -517,56 +430,32 @@ public class FPShooting : MonoBehaviour
         if (hitmarkerRoutine != null)
             StopCoroutine(hitmarkerRoutine);
 
-        hitmarkerRoutine = StartCoroutine(ShowHitMarker());
-
+        hitmarkerRoutine = StartCoroutine(ShowMarker(hitmarkerImage, hitmarkerDuration, () => hitmarkerRoutine = null));
     }
+
     public void Deathmarker()
     {
         if (deathmarkerRoutine != null)
             StopCoroutine(deathmarkerRoutine);
 
-        deathmarkerRoutine = StartCoroutine(ShowDeathMarker());
-
+        deathmarkerRoutine = StartCoroutine(ShowMarker(DeathMarkerImage, DeathmarkerDuration, () => deathmarkerRoutine = null));
     }
 
     private void SwitchWeapon(WeaponType type)
     {
         currentWeapon = type;
-        
+
         weaponTypeAnim.SetTrigger("WeaponSwitch");
         CancelReload();
 
-        switch (type)
-        {
-            case WeaponType.Gun:
-                // Active
-                gunAnim.enabled = true;
-                gun.SetActive(true);
-                // Inactive
-                meleeAnim.enabled = false;
-                melee.SetActive(false);
-                break;
+        bool gunActive = type == WeaponType.Gun;
+        bool meleeActive = type == WeaponType.Melee;
 
-            case WeaponType.Melee:
-                // Active
-                meleeAnim.enabled = true;
-                melee.SetActive(true);
-                // Inactive
-                gunAnim.enabled = false;
-                gun.SetActive(false);
-                break;
+        gunAnim.enabled = gunActive;
+        gun.SetActive(gunActive);
 
-            case WeaponType.None:
-                // Melee
-                meleeAnim.enabled = false;
-                melee.SetActive(false);
-                // Gun
-                gun.SetActive(false);
-                gunAnim.enabled = false;
-                break;
-                
-                
-        }
+        meleeAnim.enabled = meleeActive;
+        melee.SetActive(meleeActive);
     }
 
     private IEnumerator ShakeCamera()
@@ -589,14 +478,13 @@ public class FPShooting : MonoBehaviour
             fpController.externalShakeOffset = Vector3.zero;
     }
 
-
     private IEnumerator ShieldRoutine()
     {
         float shieldTime = playerStats.shieldUpTime;
         float timer = shieldTime;
 
-        shieldCooldownBar.fillAmount = 1f; // Full when starting
-        shieldCooldownBar.gameObject.SetActive(true); // Show the image
+        shieldCooldownBar.fillAmount = 1f;
+        shieldCooldownBar.gameObject.SetActive(true);
 
         while (timer > 0f)
         {
@@ -605,14 +493,14 @@ public class FPShooting : MonoBehaviour
             yield return null;
         }
 
+        shieldCoroutine = null;
         Unblock();
     }
 
     private IEnumerator ShieldCooldown()
     {
         playerStats.isShieldCooldown = true;
-        float cooldownTime = playerStats.shieldDownTime;
-        float timer = cooldownTime;
+        float timer = playerStats.shieldDownTime;
 
         while (timer > 0f)
         {
@@ -621,6 +509,7 @@ public class FPShooting : MonoBehaviour
             yield return null;
         }
 
+        shieldCooldownRoutine = null;
         playerStats.canBlock = true;
         playerStats.isShieldCooldown = false;
         shieldStatusText.text = "Shield Ready";
@@ -639,68 +528,55 @@ public class FPShooting : MonoBehaviour
         shieldStatusText.text = "Shield Ready";
     }
 
-    private IEnumerator ShowHitMarker()
+    private static IEnumerator ShowMarker(Image marker, float duration, System.Action onFinished)
     {
-        hitmarkerImage.enabled = true;
-        yield return new WaitForSeconds(hitmarkerDuration);
-        hitmarkerImage.enabled = false;
-        hitmarkerRoutine = null;
-    } 
-    
-    private IEnumerator ShowDeathMarker()
-    {
-        DeathMarkerImage.enabled = true;
-        yield return new WaitForSeconds(hitmarkerDuration);
-        DeathMarkerImage.enabled = false;
-        deathmarkerRoutine = null;
+        marker.enabled = true;
+        yield return new WaitForSeconds(duration);
+        marker.enabled = false;
+        onFinished();
     }
+
     public void ResetWeaponState()
     {
         isReloading = false;
-        hasAmmo = true;
 
         gunAnim.ResetTrigger("ReloadTrigger");
         gunAnim.ResetTrigger("ShootTrigger");
         gunAnim.SetBool("IsSprintingBool", false);
-        gunAnim.Play("Idle", 0); 
+        gunAnim.Play("Idle", 0);
 
         gunAudio.Stop();
 
-
-        currentWeapon = WeaponType.Gun;
-        SwitchWeapon(currentWeapon);
+        SwitchWeapon(WeaponType.Gun);
     }
 
     private void OnTriggerEnter(Collider other)
     {
-        if (other.CompareTag("NoWeaponZone"))
+        if (!other.CompareTag("NoWeaponZone"))
+            return;
+
+        noWeaponZoneCount++;
+
+        if (noWeaponZoneCount == 1)
         {
-            noWeaponZoneCount++;
-
-            if (noWeaponZoneCount == 1)
-            {
-                lastHeldWeapon = currentWeapon;
-                SwitchWeapon(WeaponType.None);
-                noWeaponAlert.text = "Safe Zone";
-
-            }
+            lastHeldWeapon = currentWeapon;
+            SwitchWeapon(WeaponType.None);
+            noWeaponAlert.text = "Safe Zone";
         }
     }
 
     private void OnTriggerExit(Collider other)
     {
-        if (other.CompareTag("NoWeaponZone"))
+        if (!other.CompareTag("NoWeaponZone"))
+            return;
+
+        noWeaponZoneCount--;
+
+        if (noWeaponZoneCount <= 0)
         {
-            noWeaponZoneCount--;
-
-            if (noWeaponZoneCount <= 0)
-            {
-                noWeaponZoneCount = 0;
-                SwitchWeapon(lastHeldWeapon);
-
-                noWeaponAlert.text = "";
-            }
+            noWeaponZoneCount = 0;
+            SwitchWeapon(lastHeldWeapon);
+            noWeaponAlert.text = "";
         }
     }
-
 }

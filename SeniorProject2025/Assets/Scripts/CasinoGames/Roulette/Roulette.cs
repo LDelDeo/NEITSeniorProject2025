@@ -1,8 +1,6 @@
 using UnityEngine;
 using System.Collections;
-using UnityEngine.SceneManagement;
 using TMPro;
-using Steamworks;
 
 public class Roulette : MonoBehaviour
 {
@@ -25,12 +23,8 @@ public class Roulette : MonoBehaviour
     public AudioClip placeBetSFX;
     public AudioClip winMoneySFX;
 
-    private SteamAchievementsManager steamAM;
-
     void Start()
     {
-        steamAM = FindObjectOfType<SteamAchievementsManager>(); 
-
         gameText.text = "Place Your Bets!";
         UpdateBalanceDisplay();
         StartCoroutine(BalanceOnStart());
@@ -113,35 +107,19 @@ public class Roulette : MonoBehaviour
     {
         yield return new WaitForSeconds(3f); // Wait for the wheel spin animation
 
-        if (betBlack)
+        bool landedBlack = wheelColor == 0;
+        string landedName = landedBlack ? "Black" : "Red";
+
+        if (betBlack == landedBlack)
         {
-            if (wheelColor == 0)
-            {
-                gameText.text = "Black! You Win!";
-                audioSource.PlayOneShot(winMoneySFX);
-                audioSource.PlayOneShot(placeBetSFX);
-                steamAM.UnlockAchievement("roulette");
-                SteamUserStats.StoreStats();
-            }
-            else
-            {
-                gameText.text = "Red, You Lose";
-            }
+            gameText.text = landedName + "! You Win!";
+            audioSource.PlayOneShot(winMoneySFX);
+            audioSource.PlayOneShot(placeBetSFX);
+            SteamAchievementsManager.Unlock("roulette");
         }
         else
         {
-            if (wheelColor == 1)
-            {
-                gameText.text = "Red! You Win!";
-                audioSource.PlayOneShot(winMoneySFX);
-                audioSource.PlayOneShot(placeBetSFX);
-                steamAM.UnlockAchievement("roulette");
-                SteamUserStats.StoreStats();
-            }
-            else
-            {
-                gameText.text = "Black, You Lose";
-            }
+            gameText.text = landedName + ", You Lose";
         }
 
         UpdateBalanceDisplay();

@@ -1,9 +1,32 @@
+using System.Collections.Generic;
 using UnityEngine;
 using Steamworks;
 
 public class SteamAchievementsManager : MonoBehaviour
 {
     private static SteamAchievementsManager instance;
+
+    // Achievements already unlocked this session, so repeated calls are free.
+    private static readonly HashSet<string> unlockedThisSession = new HashSet<string>();
+
+    private const string MetaAchievement = "hundredPercent";
+
+    // Every achievement except the meta one.
+    private static readonly string[] AllAchievements =
+    {
+        "tierOneCrime",
+        "hitPerson",
+        "level15",
+        "roulette",
+        "oneMillion",
+        "paintWeapon",
+        "vick",
+        "maxLethal",
+        "truck",
+        "jackpot",
+        "tierTwoCrime",
+        "tierThreeCrime"
+    };
 
     void Awake()
     {
@@ -18,64 +41,53 @@ public class SteamAchievementsManager : MonoBehaviour
         }
     }
 
-    public void UnlockAchievement(string achievementID)
+    /// <summary>
+    /// Safe to call from anywhere, as often as you like. Does nothing if Steam isn't running
+    /// (e.g. in the editor) and skips achievements that are already unlocked.
+    /// </summary>
+    public static void Unlock(string achievementID)
     {
-        if (SteamManager.Initialized)
-        {
-            bool success = SteamUserStats.SetAchievement(achievementID);
-            if (success)
-            {
-                SteamUserStats.StoreStats();
-                Debug.Log("Achievement unlocked: " + achievementID);
+        if (unlockedThisSession.Contains(achievementID))
+            return;
 
-                // Prevent infinite loop by only checking meta if it's not the meta achievement
-                if (achievementID != "hundredPercent")
-                {
-                    CheckForMetaAchievement();
-                }
-            }
-            else
-            {
-                Debug.LogWarning("Failed to unlock achievement: " + achievementID);
-            }
-        }
-        else
+        if (!SteamManager.Initialized)
+            return;
+
+        if (SteamUserStats.GetAchievement(achievementID, out bool alreadyAchieved) && alreadyAchieved)
         {
-            Debug.LogWarning("Steam not initialized, cannot unlock achievement.");
+            unlockedThisSession.Add(achievementID);
+            return;
         }
+
+        if (!SteamUserStats.SetAchievement(achievementID))
+        {
+            Debug.LogWarning("Failed to unlock achievement: " + achievementID);
+            return;
+        }
+
+        unlockedThisSession.Add(achievementID);
+        SteamUserStats.StoreStats();
+        Debug.Log("Achievement unlocked: " + achievementID);
+
+        if (achievementID != MetaAchievement)
+            CheckForMetaAchievement();
     }
 
-
-    private void CheckForMetaAchievement()
+    // Kept so existing callers and inspector events keep working.
+    public void UnlockAchievement(string achievementID)
     {
-        // List all your achievement IDs except the meta one
-        string[] allAchievements = new string[]
-        {
-            "tierOneCrime",
-            "hitPerson",
-            "level15",
-            "roulette",
-            "oneMillion",
-            "paintWeapon",
-            "vick",
-            "maxLethal",
-            "truck",
-            "jackpot",
-            "tierTwoCrime",
-            "tierThreeCrime"
-        };
+        Unlock(achievementID);
+    }
 
-        foreach (string ach in allAchievements)
+    private static void CheckForMetaAchievement()
+    {
+        foreach (string ach in AllAchievements)
         {
-            bool achieved;
-            SteamUserStats.GetAchievement(ach, out achieved);
+            SteamUserStats.GetAchievement(ach, out bool achieved);
             if (!achieved)
-            {
                 return;
-            }
         }
 
-        UnlockAchievement("hundredPercent");
-        SteamUserStats.StoreStats();
+        Unlock(MetaAchievement);
     }
 }

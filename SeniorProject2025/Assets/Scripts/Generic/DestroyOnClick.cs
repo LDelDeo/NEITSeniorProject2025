@@ -4,22 +4,13 @@ public class DestroyOnClick : MonoBehaviour
 {
     private FPShooting fPShooting;
     private FPController fPController;
-    private EnterCarScript enterCarScript;
-    private GameObject playerHUD;
+    private CrimeCompletion crimeCompletion;
 
     void Start()
     {
         fPShooting = FindFirstObjectByType<FPShooting>();
         fPController = FindFirstObjectByType<FPController>();
-        enterCarScript = FindFirstObjectByType<EnterCarScript>();
-    }
-
-    void Update()
-    {
-        if (!enterCarScript.isInCar)
-        {
-            playerHUD = GameObject.FindWithTag("PlayerHUD");
-        }
+        crimeCompletion = FindFirstObjectByType<CrimeCompletion>();
     }
 
     public void DestroyOnButtonClick()
@@ -45,7 +36,9 @@ public class DestroyOnClick : MonoBehaviour
             fPShooting.enabled = true;
             fPController.enabled = true;
 
-            playerHUD?.SetActive(true); 
+            // Use the HUD reference from CrimeCompletion: FindWithTag can't find it while it's hidden
+            if (crimeCompletion != null && crimeCompletion.playerHUD != null)
+                crimeCompletion.playerHUD.SetActive(true);
         }
 
         Destroy(gameObject);

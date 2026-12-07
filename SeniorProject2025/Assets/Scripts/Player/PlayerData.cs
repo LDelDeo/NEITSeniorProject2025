@@ -3,7 +3,6 @@ using TMPro;
 using UnityEngine.UI;
 using System.Collections;
 using UnityEngine.SceneManagement;
-using Steamworks;
 
 public class PlayerData : MonoBehaviour
 {
@@ -25,17 +24,16 @@ public class PlayerData : MonoBehaviour
     public Slider xpBar;
     public TMP_Text levelText;
 
-    private SteamAchievementsManager steamAM;
-
+    private const int CreditsCap = 999999999; // 999 Million
+    private const int LevelAchievementLevel = 15;
+    private const int MillionaireCredits = 1000000;
 
     IEnumerator Start()
     {
-        steamAM = FindObjectOfType<SteamAchievementsManager>(); 
-
         credits = PlayerPrefs.GetInt("Credits", 0);
         xp = PlayerPrefs.GetInt("XP", 0);
         level = PlayerPrefs.GetInt("Level", 1);
-        xpToNextLevel = PlayerPrefs.GetInt("XPToNextLevel", 100);
+        xpToNextLevel = GetXPRequiredForLevel(level);
 
         yield return null;
 
@@ -54,35 +52,24 @@ public class PlayerData : MonoBehaviour
 
     void Update()
     {
-        //SaveCarPosition();
+        // Other scripts (shops, debug console) change these fields directly, so keep checking
         CheckCurrentLvl();
-        CreditsCap(999999999); //999 Million
 
-        if (level >= 15)
-        {
-            steamAM.UnlockAchievement("level15");
-            SteamUserStats.StoreStats();
-        }
+        if (credits > CreditsCap)
+            credits = CreditsCap;
 
-        if (credits >= 1000000)
-        {
-            steamAM.UnlockAchievement("oneMillion");
-            SteamUserStats.StoreStats();
-        }
-        
-    }
+        // The achievement manager ignores repeat unlocks, so this is cheap after the first time
+        if (level >= LevelAchievementLevel)
+            SteamAchievementsManager.Unlock("level15");
 
-    public void CreditsCap(int cap)
-    {
-        if (credits >= 1000000000) //1 Billion
-        {
-            credits = cap;
-        }
+        if (credits >= MillionaireCredits)
+            SteamAchievementsManager.Unlock("oneMillion");
     }
 
     public void AddCredits(int amount)
     {
-        credits += amount;
+        // Use long math so huge casino wins can't overflow into negative credits
+        credits = (int)System.Math.Min((long)credits + amount, CreditsCap);
         PlayerPrefs.SetInt("Credits", credits);
         PlayerPrefs.Save();
         UpdateUI();
@@ -112,21 +99,22 @@ public class PlayerData : MonoBehaviour
 
     public void CheckLevelUp()
     {
+        // Recalculate the requirement every loop, otherwise a big XP reward
+        // levels you up several times using the old (cheaper) requirement
+        CheckCurrentLvl();
         while (xp >= xpToNextLevel)
         {
-   
             xp -= xpToNextLevel;
             level++;
-            
-
-            PlayerPrefs.SetInt("Level", level);
-            PlayerPrefs.SetInt("XP", xp);
-            PlayerPrefs.SetInt("XPToNextLevel", xpToNextLevel);
-            PlayerPrefs.Save();
-
+            CheckCurrentLvl();
         }
+
+        PlayerPrefs.SetInt("Level", level);
+        PlayerPrefs.SetInt("XP", xp);
+        PlayerPrefs.SetInt("XPToNextLevel", xpToNextLevel);
+        PlayerPrefs.Save();
     }
-    
+
     public int GetXPRequiredForLevel(int level)
     {
         switch (level)
@@ -143,32 +131,7 @@ public class PlayerData : MonoBehaviour
 
     public void CheckCurrentLvl()
     {
-        switch (level)
-        {
-            case 1:
-                xpToNextLevel = 95;
-                break;
-            case 2:
-                xpToNextLevel = 195;
-                break;
-            case 3:
-                xpToNextLevel = 500;
-                break;
-            case 4:
-                xpToNextLevel = 600;
-                break;
-            case 5:
-                xpToNextLevel = 700;
-                break;
-            case 6:
-                xpToNextLevel = 1400;
-                break;
-            default:
-                int linearXP = 50;
-                xpToNextLevel = 1400 + (level - 6) * linearXP;
-
-                break;
-        }
+        xpToNextLevel = GetXPRequiredForLevel(level);
     }
     public void UpdateUI()
     {
@@ -213,7 +176,7 @@ public class PlayerData : MonoBehaviour
         credits = 0;
         xp = 0;
         level = 1;
-        xpToNextLevel = 100;
+        xpToNextLevel = GetXPRequiredForLevel(level);
 
         playerStats.bullets = 16;
         playerStats.playerRangedDamage = 1f;

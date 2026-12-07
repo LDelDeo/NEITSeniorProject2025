@@ -13,72 +13,76 @@ public class Weather : MonoBehaviour
     public LightingManager lightingManager;
 
     [Header("Weather Cycle")]
-    private float weatherChange = 150f; //2.5 Minutes
+    private float weatherChange = 150f; // 2.5 Minutes
     private float currentTimer = 0f;
+
+    // Fireflies/moths are looked up again every few seconds instead of every frame
+    private const float InsectRefreshInterval = 3f;
+    private float insectRefreshTimer;
+    private bool? insectsWereOut;
 
     // Weather States
     // [0] = Rain + Cloudy
     // [1] = Clear/Dusty
     // [2] = Cloudy
+    private const int RainIndex = 0;
+    private const int ClearIndex = 1;
+    private const int CloudyIndex = 2;
 
     void Start()
     {
-        int switchWeather = Random.Range(0, currentWeather.Length);
-            if (switchWeather == 0) { Rain(); }
-            if (switchWeather == 1) { Clear(); }
-            if (switchWeather == 2) { Cloudy(); }
+        PickRandomWeather();
     }
 
     void LateUpdate()
     {
+        // Rain and dust follow the player around
         if (weatherConditions == "Raining" || weatherConditions == "Clear")
         {
             Vector3 followPosition = player.position + offset;
 
             foreach (ParticleSystem weatherSystem in currentWeather)
-            {
                 weatherSystem.transform.position = followPosition;
-            } 
         }
     }
 
     public void Update()
     {
-        //Fire Flies & Moths at Night
+        // Fire Flies & Moths at Night
         FliesAndMoths();
 
-        //Random Weather Changes
+        // Random Weather Changes
         WeatherCycle();
     }
 
     private void FliesAndMoths()
     {
-        GameObject[] fireFlies = GameObject.FindGameObjectsWithTag("FireFly");
-        GameObject[] flies = GameObject.FindGameObjectsWithTag("Flies");
+        // After sunset, before sunrise
+        bool isNight = lightingManager.TimeOfDay > 0.75f || lightingManager.TimeOfDay < 0.25f;
 
-        if (lightingManager.TimeOfDay > 0.75 || lightingManager.TimeOfDay < 0.25) //After Sunset, Before Sunrise
+        insectRefreshTimer -= Time.deltaTime;
+        bool refresh = insectRefreshTimer <= 0f;
+        if (!refresh && insectsWereOut == isNight)
+            return;
+
+        insectRefreshTimer = InsectRefreshInterval;
+        insectsWereOut = isNight;
+
+        SetParticles(GameObject.FindGameObjectsWithTag("FireFly"), isNight);
+        SetParticles(GameObject.FindGameObjectsWithTag("Flies"), isNight);
+    }
+
+    private static void SetParticles(GameObject[] objects, bool play)
+    {
+        foreach (GameObject obj in objects)
         {
-            foreach (GameObject fireFly in fireFlies)
-            {
-                fireFly.GetComponent<ParticleSystem>().Play();
-            }
+            if (!obj.TryGetComponent(out ParticleSystem ps))
+                continue;
 
-            foreach (GameObject fly in flies)
-            {
-                fly.GetComponent<ParticleSystem>().Play();
-            }
-        }
-        else
-        {
-            foreach (GameObject fireFly in fireFlies)
-            {
-                fireFly.GetComponent<ParticleSystem>().Stop();
-            }
-
-            foreach (GameObject fly in flies)
-            {
-                fly.GetComponent<ParticleSystem>().Stop();
-            }
+            if (play && !ps.isPlaying)
+                ps.Play();
+            else if (!play && ps.isPlaying)
+                ps.Stop();
         }
     }
 
@@ -89,41 +93,49 @@ public class Weather : MonoBehaviour
         if (currentTimer >= weatherChange)
         {
             currentTimer = 0f;
-            int switchWeather = Random.Range(0, currentWeather.Length);
-            if (switchWeather == 0) { Rain(); }
-            if (switchWeather == 1) { Clear(); }
-            if (switchWeather == 2) { Cloudy(); }
+            PickRandomWeather();
+        }
+    }
+
+    private void PickRandomWeather()
+    {
+        switch (Random.Range(0, currentWeather.Length))
+        {
+            case RainIndex: Rain(); break;
+            case ClearIndex: Clear(); break;
+            case CloudyIndex: Cloudy(); break;
+        }
+    }
+
+    private void SetActiveWeather(int index)
+    {
+        for (int i = 0; i < currentWeather.Length; i++)
+        {
+            if (i == index)
+                currentWeather[i].Play();
+            else
+                currentWeather[i].Stop();
         }
     }
 
     private void Rain()
     {
-        currentWeather[0].Play();
-        currentWeather[1].Stop();
-        currentWeather[2].Stop();
-
+        SetActiveWeather(RainIndex);
         weatherAmbiance.Play();
         weatherConditions = "Raining";
     }
 
     private void Clear()
     {
-        currentWeather[0].Stop();
-        currentWeather[1].Play();
-        currentWeather[2].Stop();
-
+        SetActiveWeather(ClearIndex);
         weatherAmbiance.Stop();
         weatherConditions = "Clear";
     }
 
     private void Cloudy()
     {
-        currentWeather[0].Stop();
-        currentWeather[1].Stop();
-        currentWeather[2].Play();
-
+        SetActiveWeather(CloudyIndex);
         weatherAmbiance.Stop();
         weatherConditions = "Cloudy";
     }
-
 }

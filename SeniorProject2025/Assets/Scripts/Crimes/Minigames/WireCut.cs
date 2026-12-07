@@ -1,7 +1,6 @@
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
-using Steamworks;
 
 public class WireCut : MonoBehaviour
 {
@@ -11,7 +10,7 @@ public class WireCut : MonoBehaviour
     public Button yellowWireButton;
     public TMP_Text feedbackText;
 
-    private PlayerStats playerStats;    
+    private PlayerStats playerStats;
     private PlayerHealth playerHealth;
 
     public FPController fPController;
@@ -20,9 +19,10 @@ public class WireCut : MonoBehaviour
     public bool doneCorrectly;
 
     private string correctWire;
+    private bool wireChosen;
     public AudioSource explosion;
-    private SteamAchievementsManager steamAM;
 
+    private static readonly string[] Wires = { "Red", "Blue", "Yellow" };
 
     void Start()
     {
@@ -31,25 +31,21 @@ public class WireCut : MonoBehaviour
 
         if (playerStats == null)
             playerStats = FindFirstObjectByType<PlayerStats>();
-            
-        steamAM = FindObjectOfType<SteamAchievementsManager>(); 
     }
 
     private void Update()
     {
-        if (playerStats.isRespawning)
-        {
+        if (playerStats.isRespawning && wireMinigameUI.activeSelf)
             CloseMinigame();
-        }
-
-       
     }
+
     public void StartMinigame()
     {
         doneCorrectly = false;
+        wireChosen = false;
 
         wireMinigameUI.SetActive(true);
-        AssignRandomCorrectWire();
+        correctWire = Wires[Random.Range(0, Wires.Length)];
 
         feedbackText.text = $"Cut the <b><color={correctWire.ToLower()}>{correctWire}</color></b> wire!";
 
@@ -58,46 +54,41 @@ public class WireCut : MonoBehaviour
         fPController.enabled = false;
         fPShooting.enabled = false;
 
+        // Clear first so walking into the bomb twice doesn't stack duplicate listeners
+        RemoveWireListeners();
         redWireButton.onClick.AddListener(() => CutWire("Red"));
         blueWireButton.onClick.AddListener(() => CutWire("Blue"));
         yellowWireButton.onClick.AddListener(() => CutWire("Yellow"));
     }
 
-    private void AssignRandomCorrectWire()
-    {
-        string[] wires = { "Red", "Blue", "Yellow" };
-        correctWire = wires[Random.Range(0, wires.Length)];
-        Debug.Log("Correct Wire: " + correctWire);
-    }
-
     private void CutWire(string chosenWire)
     {
+        // Ignore extra clicks during the half second before the UI closes
+        if (wireChosen)
+            return;
+        wireChosen = true;
+
         if (chosenWire == correctWire)
         {
             feedbackText.text = "Success! You cut the right wire!";
-            Invoke("CloseMinigame", 0.5f);
+            doneCorrectly = true;
 
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
 
-            doneCorrectly = true;
-
-            steamAM.UnlockAchievement("tierThreeCrime");
-            SteamUserStats.StoreStats();
-            //End Game Here
+            SteamAchievementsManager.Unlock("tierThreeCrime");
         }
         else
         {
             feedbackText.text = "Wrong Wire";
-            Invoke("CloseMinigame", 0.5f);
-
             doneCorrectly = false;
 
             // Player Death/Explosion
             playerHealth.playerDied();
             explosion.Play();
         }
-        
+
+        Invoke(nameof(CloseMinigame), 0.5f);
     }
 
     private void CloseMinigame()
@@ -109,6 +100,11 @@ public class WireCut : MonoBehaviour
         fPController.enabled = false;
         fPShooting.enabled = false;
 
+        RemoveWireListeners();
+    }
+
+    private void RemoveWireListeners()
+    {
         redWireButton.onClick.RemoveAllListeners();
         blueWireButton.onClick.RemoveAllListeners();
         yellowWireButton.onClick.RemoveAllListeners();

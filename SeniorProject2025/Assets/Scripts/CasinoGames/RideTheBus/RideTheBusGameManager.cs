@@ -2,7 +2,6 @@ using UnityEngine;
 using UnityEngine.UI;
 using System.Collections;
 using System.Collections.Generic;
-using UnityEngine.SceneManagement;
 using System.Linq;
 using TMPro;
 
@@ -45,7 +44,6 @@ public class RideTheBusGameManager : MonoBehaviour
 
     private void Start()
     {
-        if (!PlayerPrefs.HasKey("Credits")) PlayerPrefs.SetInt("Credits", 1000);
         UpdateCreditsUI();
         SetGameState(GameState.WaitingForBet);
         cashOutText.gameObject.SetActive(false);
@@ -62,37 +60,41 @@ public class RideTheBusGameManager : MonoBehaviour
 
     private void UpdateInstructions()
     {
-        if (currentState == GameState.RedOrBlack)
+        switch (currentState)
         {
-            feedbackText.text = "Will the First Card be Red or Black?";
+            case GameState.RedOrBlack:
+                feedbackText.text = "Will the First Card be Red or Black?";
+                break;
+            case GameState.HigherOrLower:
+                feedbackText.text = "Will the Second Card be Higher or Lower than " + drawnCards[0].value + "?";
+                break;
+            case GameState.InsideOrOutside:
+                feedbackText.text = "Will the Third Card be inside or outside the range " + drawnCards[0].value + " - " + drawnCards[1].value + "?";
+                break;
+            case GameState.GuessSuit:
+                feedbackText.text = "What Suit will the Final Card Be?";
+                break;
         }
+    }
 
-        if (currentState == GameState.HigherOrLower)
+    private static int Credits
+    {
+        get => PlayerPrefs.GetInt("Credits", 0);
+        set
         {
-            feedbackText.text = "Will the Second Card be Higher or Lower than " + drawnCards[0].value + "?";
-        }
-
-        if (currentState == GameState.InsideOrOutside)
-        {
-            feedbackText.text = "Will the Third Card be inside or outside the range " + drawnCards[0].value + " - " + drawnCards[1].value + "?";
-        }
-
-        if (currentState == GameState.GuessSuit)
-        {
-            feedbackText.text = "What Suit will the Final Card Be?";
+            PlayerPrefs.SetInt("Credits", value);
+            PlayerPrefs.Save();
         }
     }
 
     private void UpdateCreditsUI()
     {
-        creditsText.text = "" + PlayerPrefs.GetInt("Credits");
+        creditsText.text = Credits.ToString();
     }
 
     private void SetGameState(GameState newState)
     {
         currentState = newState;    
-
-        cashOutButton.gameObject.SetActive(newState != GameState.WaitingForBet && newState != GameState.GameOver);
 
         redButton.gameObject.SetActive(newState == GameState.RedOrBlack);
         blackButton.gameObject.SetActive(newState == GameState.RedOrBlack);
@@ -133,8 +135,7 @@ public class RideTheBusGameManager : MonoBehaviour
             return;
         }
 
-        int credits = PlayerPrefs.GetInt("Credits");
-        if (betAmount > credits)
+        if (betAmount > Credits)
         {
             feedbackText.text = "Not enough credits!";
             return;
@@ -142,7 +143,7 @@ public class RideTheBusGameManager : MonoBehaviour
 
         audioSource.PlayOneShot(placeBetSFX);
 
-        PlayerPrefs.SetInt("Credits", credits - betAmount);
+        Credits -= betAmount;
         UpdateInitialBetText();
         UpdateCreditsUI();
         StartNewRound();
@@ -151,8 +152,7 @@ public class RideTheBusGameManager : MonoBehaviour
     public void OnCashOut()
     {
         int winnings = Mathf.RoundToInt(betAmount * currentMultiplier);
-        int credits = PlayerPrefs.GetInt("Credits");
-        PlayerPrefs.SetInt("Credits", credits + winnings);
+        Credits += winnings;
         cashOutButton.gameObject.SetActive(false);
         cashOutText.gameObject.SetActive(false);
         UpdateCreditsUI();
@@ -288,7 +288,7 @@ public class RideTheBusGameManager : MonoBehaviour
         if (correct)
         {
             int winnings = betAmount * 35;
-            PlayerPrefs.SetInt("Credits", PlayerPrefs.GetInt("Credits") + winnings);
+            Credits += winnings;
             UpdateCreditsUI();
             feedbackText.text = "You won! +" + winnings + " credits.";
             cashOutText.gameObject.SetActive(false);
@@ -322,14 +322,7 @@ public class RideTheBusGameManager : MonoBehaviour
         }
 
         Card card = drawnCards[index];
-        string cardValue = card.value.ToString();
-
-        if (cardValue == "1") cardValue = "A";
-        else if (cardValue == "11") cardValue = "J";
-        else if (cardValue == "12") cardValue = "Q";
-        else if (cardValue == "13") cardValue = "K";
-
-        string prefabName = "Card_" + cardValue + "_" + card.suit;
+        string prefabName = "Card_" + global::Card.FaceNameFor(card.value) + "_" + card.suit;
         GameObject cardPrefab = Resources.Load<GameObject>("Cards/Sprites/" + prefabName);
 
         if (cardPrefab == null)

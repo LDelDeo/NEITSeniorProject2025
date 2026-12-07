@@ -9,8 +9,10 @@ public class RangedHumanDamageEvent : MonoBehaviour
         enemy = GetComponentInParent<RangedHumanEnemy>();
     }
 
+    // Animation event. The enemy script is removed when it dies, so check it's still there.
     public void ShootEvent()
     {
-        enemy.ShootProjectile();
+        if (enemy != null)
+            enemy.ShootProjectile();
     }
 }

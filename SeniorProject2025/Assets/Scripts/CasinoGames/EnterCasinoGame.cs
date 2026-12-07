@@ -1,6 +1,4 @@
 using UnityEngine;
-using UnityEngine.UI;
-using UnityEngine.SceneManagement;
 using TMPro;
 
 public class EnterCasinoGame : MonoBehaviour
@@ -15,6 +13,7 @@ public class EnterCasinoGame : MonoBehaviour
 
     [Header("Booleans")]
     public bool isInGameTrigger = false;
+    private bool isLoading = false;
 
     void Start()
     {
@@ -24,14 +23,13 @@ public class EnterCasinoGame : MonoBehaviour
 
     void Update()
     {
-        if (isInGameTrigger && Input.GetKeyDown(KeyCode.E))
+        // isLoading stops a second E press from starting the scene load twice
+        if (isInGameTrigger && !isLoading && Input.GetKeyDown(KeyCode.E))
         {
+            isLoading = true;
             SceneHelper.SaveAndLoadScene(gameScene);
-            //LoadingScreenManager.Instance.LoadSceneWithLoadingScreen(gameScene);
         }
     }
-
-  
 
     private void OnTriggerEnter(Collider other)
     {

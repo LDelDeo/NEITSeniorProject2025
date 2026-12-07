@@ -1,8 +1,10 @@
-using System.Collections;
 using UnityEngine;
 
 public class BoulderProjectile : MonoBehaviour
 {
+    [Tooltip("Seconds before a boulder that missed is cleaned up")]
+    public float lifetime = 5f;
+
     private RangedOrcEnemy owner;
     private bool hasDealtDamage = false;
 
@@ -11,30 +13,22 @@ public class BoulderProjectile : MonoBehaviour
         owner = orc;
     }
 
-    public void Start()
+    private void Start()
     {
-        StartCoroutine(destroyAfterTime());
-    }
-
-    public IEnumerator destroyAfterTime()
-    {
-        yield return new WaitForSeconds(2.5f);
+        // Missed boulders used to live forever
+        Destroy(gameObject, lifetime);
     }
 
     private void OnTriggerEnter(Collider other)
     {
-        if (hasDealtDamage) return;
+        if (hasDealtDamage || !other.CompareTag("Player"))
+            return;
 
-        if (other.CompareTag("Player"))
-        {
-            hasDealtDamage = true;
+        hasDealtDamage = true;
 
-            if (owner != null)
-            {
-                owner.DealDamage();
-            }
+        if (owner != null)
+            owner.DealDamage();
 
-            Destroy(gameObject);
-        }
+        Destroy(gameObject);
     }
 }

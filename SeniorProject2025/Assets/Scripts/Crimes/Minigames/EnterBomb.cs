@@ -2,23 +2,18 @@ using UnityEngine;
 
 public class EnterBomb : MonoBehaviour
 {
-    private Minigames minigames;
-    private EnterCarScript enterCarScript;
-
-    void Update()
+    private void OnTriggerEnter(Collider other)
     {
-        enterCarScript = FindFirstObjectByType<EnterCarScript>();
+        if (!other.CompareTag("Player"))
+            return;
 
-        if (minigames == null && enterCarScript.isInCar == false)
-        {
-            minigames = GameObject.Find("Minigames").GetComponent<Minigames>();
-        }
-    }
-    private void OnTriggerEnter(Collider other) 
-    {
-        if (other.gameObject.tag == "Player")
-        {
+        // Don't pop the minigame up while driving past
+        EnterCarScript car = FindFirstObjectByType<EnterCarScript>();
+        if (car != null && car.isInCar)
+            return;
+
+        Minigames minigames = Minigames.Find();
+        if (minigames != null)
             minigames.cutWireGameStart();
-        }
     }
 }

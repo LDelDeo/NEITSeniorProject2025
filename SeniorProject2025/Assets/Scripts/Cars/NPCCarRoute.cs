@@ -37,11 +37,11 @@ public class NPCCarRoute : MonoBehaviour
 
     public WaypointNode currentNode;
     private WaypointNode previousNode;
+    private WaypointNode spawnNode;
     private bool isPulledOver = false;
     private bool isPullingOver = false;
     private bool hasCrashed = false;
     private Vector3 pullOverTarget;
-    private Quaternion originalRotation;
     private Quaternion pullOverRotation;
 
     private Rigidbody rb;
@@ -55,21 +55,15 @@ public class NPCCarRoute : MonoBehaviour
         rb.collisionDetectionMode = CollisionDetectionMode.Continuous;
 
         if (npcCarSpawner == null)
+            npcCarSpawner = FindFirstObjectByType<NPCCarSpawner>();
+
+        if (possibleMaterials.Count > 0)
         {
-            npcCarSpawner = Object.FindFirstObjectByType<NPCCarSpawner>();
+            foreach (MeshRenderer meshRenderer in GetComponentsInChildren<MeshRenderer>())
+                meshRenderer.material = possibleMaterials[Random.Range(0, possibleMaterials.Count)];
         }
 
-        MeshRenderer[] meshRenderers = GetComponentsInChildren<MeshRenderer>();
-        foreach (MeshRenderer renderer in meshRenderers)
-        {
-            if (possibleMaterials.Count > 0)
-            {
-                Material randomMat = possibleMaterials[Random.Range(0, possibleMaterials.Count)];
-                renderer.material = randomMat;
-            }
-        }
-
-        WaypointNode[] allNodes = Object.FindObjectsByType<WaypointNode>(FindObjectsSortMode.None);
+        WaypointNode[] allNodes = FindObjectsByType<WaypointNode>(FindObjectsSortMode.None);
         List<WaypointNode> availableNodes = new List<WaypointNode>();
         foreach (var node in allNodes)
         {
@@ -86,13 +80,20 @@ public class NPCCarRoute : MonoBehaviour
 
         currentNode = availableNodes[Random.Range(0, availableNodes.Count)];
         currentNode.isOccupied = true;
+        spawnNode = currentNode;
         transform.position = currentNode.transform.position;
 
         if (enterCarScript == null)
-            enterCarScript = Object.FindFirstObjectByType<EnterCarScript>();
-
+            enterCarScript = FindFirstObjectByType<EnterCarScript>();
 
         PickNextNode();
+    }
+
+    private void OnDestroy()
+    {
+        // Free the spawn point so a replacement car can use it
+        if (spawnNode != null)
+            spawnNode.isOccupied = false;
     }
 
      void FixedUpdate()
@@ -121,6 +122,7 @@ public class NPCCarRoute : MonoBehaviour
         Vector3 direction = (targetPos - rb.position).normalized;
         float angleToTarget = Vector3.Angle(transform.forward, direction);
 
+        // Slow down for corners
         float adjustedSpeed = moveSpeed;
         if (angleToTarget > 70f)
             adjustedSpeed = moveSpeed * 0.3f;
@@ -152,6 +154,10 @@ public class NPCCarRoute : MonoBehaviour
     {
         yield return new WaitForSeconds(delay);
 
+        // Replace the wrecked car so traffic doesn't slowly disappear over a long session
+        if (npcCarSpawner != null)
+            npcCarSpawner.SpawnOneMoreCar();
+
         Destroy(gameObject);
     }
 
@@ -181,8 +187,7 @@ public class NPCCarRoute : MonoBehaviour
             pullOverTarget = transform.position + rightOffset;
             pullOverTarget.y = transform.position.y;
 
-            originalRotation = transform.rotation;
-            pullOverRotation = originalRotation * Quaternion.Euler(0, pullOverTurnAngle, 0);
+            pullOverRotation = transform.rotation * Quaternion.Euler(0, pullOverTurnAngle, 0);
 
             isPullingOver = true;
         }
@@ -199,25 +204,27 @@ public class NPCCarRoute : MonoBehaviour
 
     void OnCollisionEnter(Collision collision)
     {
-        if (collision.gameObject.CompareTag("NPCCar") || collision.gameObject.CompareTag("Cop"))
-        {
+        // Only crash once (the old code could stack several respawn timers)
+        if (hasCrashed)
+            return;
 
-                moveSpeed = 0;
-                hasCrashed = true;
+        if (!collision.gameObject.CompareTag("NPCCar") && !collision.gameObject.CompareTag("Cop"))
+            return;
 
-                if (crashSFX != null)
-                    crashSFX.Play();
+        moveSpeed = 0;
+        hasCrashed = true;
 
-                if (smoke != null && smokePosition != null)
-                    Instantiate(smoke, smokePosition.position, Quaternion.Euler(-90f, 0f, 0f), transform);
+        if (crashSFX != null)
+            crashSFX.Play();
 
-                rb.linearVelocity = Vector3.zero;
-                rb.angularVelocity = Vector3.zero;
-                rb.isKinematic = true;
+        if (smoke != null && smokePosition != null)
+            Instantiate(smoke, smokePosition.position, Quaternion.Euler(-90f, 0f, 0f), transform);
 
-                StartCoroutine(RespawnAfterCrash(15f));
-            
-        }
+        rb.linearVelocity = Vector3.zero;
+        rb.angularVelocity = Vector3.zero;
+        rb.isKinematic = true;
+
+        StartCoroutine(RespawnAfterCrash(15f));
     }
 
 

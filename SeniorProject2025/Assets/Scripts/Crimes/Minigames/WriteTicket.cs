@@ -1,6 +1,5 @@
 using UnityEngine;
 using UnityEngine.UI;
-using Steamworks;
 
 public class WriteTicket : MonoBehaviour
 {
@@ -10,94 +9,101 @@ public class WriteTicket : MonoBehaviour
 
     private Texture2D texture;
     private RectTransform drawRect;
-    private GameObject parkedCar;
+    private Color[] blankPixels;
+    private Vector2Int? lastBrushPos;
 
     public FPController fPController;
     public FPShooting fPShooting;
     public GameObject ticketPanel;
 
-    [Header("Script Grabs")]
-    private CrimeCompletion crimeCompletion;
-    private IllegallyParkedCar illegallyParkedCar;
-    private SteamAchievementsManager steamAM;
+    private const int TextureSize = 512;
 
     void Start()
     {
         drawRect = drawArea.rectTransform;
 
         // Create a blank white texture
-        texture = new Texture2D(512, 512, TextureFormat.RGBA32, false);
-        Color[] fillColor = new Color[texture.width * texture.height];
-        for (int i = 0; i < fillColor.Length; i++) fillColor[i] = Color.white;
-        texture.SetPixels(fillColor);
-        texture.Apply();
+        texture = new Texture2D(TextureSize, TextureSize, TextureFormat.RGBA32, false);
+        blankPixels = new Color[TextureSize * TextureSize];
+        for (int i = 0; i < blankPixels.Length; i++)
+            blankPixels[i] = Color.white;
 
-        drawArea.texture = texture;  
-
-        steamAM = FindObjectOfType<SteamAchievementsManager>(); 
+        ClearCanvas();
+        drawArea.texture = texture;
     }
-    
+
+    void OnEnable()
+    {
+        lastBrushPos = null;
+    }
 
     void Update()
     {
-        crimeCompletion = FindFirstObjectByType<CrimeCompletion>();
-        illegallyParkedCar = FindFirstObjectByType<IllegallyParkedCar>();
-        
-
-        if (Input.GetMouseButton(0))
-        {
-            Vector2 localPos;
-            RectTransformUtility.ScreenPointToLocalPointInRectangle(drawRect, Input.mousePosition, null, out localPos);
-
-            // Convert to texture space
-            float x = localPos.x + drawRect.rect.width / 2;
-            float y = localPos.y + drawRect.rect.height / 2;
-
-            int texX = Mathf.RoundToInt((x / drawRect.rect.width) * texture.width);
-            int texY = Mathf.RoundToInt((y / drawRect.rect.height) * texture.height);
-
-            DrawCircle(texX, texY);
-            texture.Apply();
-        }
-
+        // Keep the player frozen and the cursor free while the ticket is open
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
         fPController.enabled = false;
         fPShooting.enabled = false;
 
-        if (parkedCar == null)
-        parkedCar = GameObject.Find("IllegallyParkedCar");
+        if (!Input.GetMouseButton(0))
+        {
+            lastBrushPos = null;
+            return;
+        }
+
+        RectTransformUtility.ScreenPointToLocalPointInRectangle(drawRect, Input.mousePosition, null, out Vector2 localPos);
+
+        // Convert to texture space
+        Rect rect = drawRect.rect;
+        int texX = Mathf.RoundToInt((localPos.x + rect.width / 2f) / rect.width * texture.width);
+        int texY = Mathf.RoundToInt((localPos.y + rect.height / 2f) / rect.height * texture.height);
+        Vector2Int current = new Vector2Int(texX, texY);
+
+        // Fill the gap from last frame so fast strokes draw a line instead of dots
+        if (lastBrushPos.HasValue)
+            DrawLine(lastBrushPos.Value, current);
+        else
+            DrawCircle(texX, texY);
+
+        lastBrushPos = current;
+        texture.Apply();
+    }
+
+    void DrawLine(Vector2Int from, Vector2Int to)
+    {
+        float distance = Vector2Int.Distance(from, to);
+        int steps = Mathf.Max(1, Mathf.CeilToInt(distance / Mathf.Max(1, brushSize * 0.5f)));
+        for (int i = 1; i <= steps; i++)
+        {
+            Vector2 p = Vector2.Lerp(from, to, i / (float)steps);
+            DrawCircle(Mathf.RoundToInt(p.x), Mathf.RoundToInt(p.y));
+        }
     }
 
     void DrawCircle(int x, int y)
     {
+        int radiusSq = brushSize * brushSize;
         for (int i = -brushSize; i <= brushSize; i++)
         {
             for (int j = -brushSize; j <= brushSize; j++)
             {
-                if (i * i + j * j <= brushSize * brushSize)
-                {
-                    int px = x + i;
-                    int py = y + j;
-                    if (px >= 0 && px < texture.width && py >= 0 && py < texture.height)
-                    {
-                        texture.SetPixel(px, py, brushColor);
-                    }
-                }
+                if (i * i + j * j > radiusSq)
+                    continue;
+
+                int px = x + i;
+                int py = y + j;
+                if (px >= 0 && px < texture.width && py >= 0 && py < texture.height)
+                    texture.SetPixel(px, py, brushColor);
             }
         }
     }
 
     public void ClearCanvas()
     {
-        Color[] clearColor = new Color[texture.width * texture.height];
-        for (int i = 0; i < clearColor.Length; i++)
-            clearColor[i] = Color.white; // or transparent if you prefer
-
-        texture.SetPixels(clearColor);
+        texture.SetPixels(blankPixels);
         texture.Apply();
+        lastBrushPos = null;
     }
-
 
     public void TicketWrote()
     {
@@ -107,21 +113,16 @@ public class WriteTicket : MonoBehaviour
         fPShooting.enabled = true;
 
         ClearCanvas();
-
         ticketPanel.SetActive(false);
-        
+
+        CrimeCompletion crimeCompletion = FindFirstObjectByType<CrimeCompletion>();
         crimeCompletion.CrimeStopped(crimeCompletion.tierOneXP, crimeCompletion.tierOneCredits, false, 1);
 
-        steamAM.UnlockAchievement("tierOneCrime");
-        SteamUserStats.StoreStats();
-        //steamAM.UnlockAchievement("ACH_WIN_ONE_GAME");
+        SteamAchievementsManager.Unlock("tierOneCrime");
+        CrimeUtils.IncrementTier1Completed();
 
-
-
-        int current = PlayerPrefs.GetInt("Tier1CrimesCompleted", 0);
-        PlayerPrefs.SetInt("Tier1CrimesCompleted", current + 1);
-
-
-        illegallyParkedCar.ParkedCarGone();
+        IllegallyParkedCar parkedCar = FindFirstObjectByType<IllegallyParkedCar>();
+        if (parkedCar != null)
+            parkedCar.ParkedCarGone();
     }
 }

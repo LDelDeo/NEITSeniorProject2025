@@ -1,5 +1,6 @@
 using UnityEngine;
 
+// Receives animation events from the gun's reload animation
 public class FPReload : MonoBehaviour
 {
     public FPShooting fpShooting;
@@ -11,7 +12,6 @@ public class FPReload : MonoBehaviour
     public void eventReload()
     {
         fpShooting.RefillAmmo();
-
     }
 
     public void ClipEjectSound()

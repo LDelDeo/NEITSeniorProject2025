@@ -23,6 +23,9 @@ public class NPCVoiceLines : MonoBehaviour
 
     private void PlayVoice()
     {
+        if (voiceClips == null || voiceClips.Length == 0)
+            return;
+
         int randomNumber = Random.Range(0, voiceClips.Length);
         voiceSource.clip = voiceClips[randomNumber];
         voiceSource.Play();

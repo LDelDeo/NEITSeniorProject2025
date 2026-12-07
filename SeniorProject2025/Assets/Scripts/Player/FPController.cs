@@ -16,8 +16,7 @@ public class FPController : MonoBehaviour
     public float jumpHeight = 1.5f;
     public bool isMoving;
     public bool isSprinting = false;
-    private bool hasJumped = false;
-    private bool wasGrounded = false;
+    private float walkSpeed;
 
 
     [Header("Camera Settings")]
@@ -47,7 +46,6 @@ public class FPController : MonoBehaviour
     private float xRotation = 0f;
     public bool isGrounded;
 
-    private Vector3 lastPosition;
     public Vector3 moveDirection;
 
     [Header("Offsets")]
@@ -62,10 +60,10 @@ public class FPController : MonoBehaviour
 
         mouseSensitivity = PlayerPrefs.GetFloat("Sensitivity", 2f);
 
+        walkSpeed = moveSpeed;
+
         if (cameraTransform != null)
             cameraStartPos = cameraTransform.localPosition;
-
-        lastPosition = transform.position;
     }
 
     void Update()
@@ -75,7 +73,6 @@ public class FPController : MonoBehaviour
         HandleMovement();
         HandleCameraEffects();
         HandleSprint();
-
     }
     public void UpdateSensitivityFromPrefs()
     {
@@ -85,13 +82,7 @@ public class FPController : MonoBehaviour
 
     void GroundCheck()
     {
-        wasGrounded = isGrounded;
         isGrounded = Physics.CheckSphere(groundCheck.position, groundDistance, groundMask);
-
-        if (isGrounded && !wasGrounded)
-        {
-            hasJumped = false;
-        }
     }
 
 
@@ -123,59 +114,33 @@ public class FPController : MonoBehaviour
         if (controller.isGrounded)
         {
             if (verticalVelocity < 0f)
-            {
-                verticalVelocity = -2f; 
-            }
+                verticalVelocity = -2f; // Keeps the controller pressed onto the ground
 
-            if (Input.GetButtonDown("Jump") && !hasJumped)
-            {
+            if (Input.GetButtonDown("Jump"))
                 verticalVelocity = Mathf.Sqrt(jumpHeight * -2f * gravity);
-                hasJumped = true;
-            }
         }
 
         Vector3 velocity = moveDirection * moveSpeed;
         velocity.y = verticalVelocity;
 
         controller.Move(velocity * Time.deltaTime);
-
-        if (controller.isGrounded)
-        {
-            hasJumped = false;
-
-            if (moveX == 0 && moveZ == 0)
-            {
-                moveDirection = Vector3.zero;
-            }
-        }
     }
 
 
     void HandleCameraEffects()
     {
-        Vector3 targetPosition = cameraStartPos;
-        bobAndSwayOffset = Vector3.zero;
-
         isMoving = moveDirection.magnitude > 0.1f && isGrounded;
 
         if (isMoving)
         {
             bobTimer = Mathf.Repeat(bobTimer + Time.deltaTime * currentBobSpeed, Mathf.PI * 2f);
-
-            float bobOffset = Mathf.Sin(bobTimer) * bobAmount;
-            float swayOffset = Mathf.Sin(bobTimer) * swayAmount;
-
-            bobAndSwayOffset = new Vector3(swayOffset, bobOffset, 0f);
+            float wave = Mathf.Sin(bobTimer);
+            bobAndSwayOffset = new Vector3(wave * swayAmount, wave * bobAmount, 0f);
         }
         else
         {
             bobTimer = 0f;
-            cameraTransform.localPosition = Vector3.Lerp(
-                cameraTransform.localPosition,
-                cameraStartPos + externalShakeOffset,
-                Time.deltaTime * currentSwaySpeed
-            );
-            return;
+            bobAndSwayOffset = Vector3.zero;
         }
 
         cameraTransform.localPosition = Vector3.Lerp(
@@ -189,70 +154,60 @@ public class FPController : MonoBehaviour
 
     void HandleSprint()
     {
-        fpShooting.gunAnim.applyRootMotion = false;
-        if (fpShooting.gunAnim.GetCurrentAnimatorStateInfo(0).IsTag("Sprinting"))
-            return;
-        if (!isSprinting && fpShooting.gunAnim.GetBool("IsSprintingBool"))
-        {
-            fpShooting.gunAnim.SetBool("IsSprintingBool", false);
-        }
+        Animator gunAnim = fpShooting.gunAnim;
+        gunAnim.applyRootMotion = false;
+
+        if (!isSprinting && gunAnim.GetBool("IsSprintingBool"))
+            gunAnim.SetBool("IsSprintingBool", false);
 
         if (Input.GetKeyDown(KeyCode.LeftShift) && !isSprinting)
         {
-            isSprinting = true;
-            currentBobSpeed = sprintBobSpeed;
-            currentSwaySpeed = sprintSwaySpeed;
+            SetSprintValues(true);
 
-            moveSpeed = sprintSpeed;
-
-            if (!fpShooting.gunAnim.GetCurrentAnimatorStateInfo(0).IsName("Sprinting"))
-            {
-                fpShooting.gunAnim.SetBool("IsSprintingBool", true);
-            }
+            if (!gunAnim.GetCurrentAnimatorStateInfo(0).IsName("Sprinting"))
+                gunAnim.SetBool("IsSprintingBool", true);
         }
         else if (Input.GetKeyUp(KeyCode.LeftShift) && isSprinting)
         {
-            isSprinting = false;
-            currentBobSpeed = bobSpeed;
-            currentSwaySpeed = swaySpeed;
-
-            moveSpeed = 5f; 
-
-            if (fpShooting.gunAnim.GetCurrentAnimatorStateInfo(0).IsName("SprintPose") || fpShooting.gunAnim.GetCurrentAnimatorStateInfo(0).IsName("Sprinting"))
-            {
-                fpShooting.gunAnim.SetBool("IsSprintingBool", false);
-            }
+            SetSprintValues(false);
+            // The animator bool is cleared by the check above on the next frame
         }
-        
+    }
+
+    private void SetSprintValues(bool sprinting)
+    {
+        isSprinting = sprinting;
+        currentBobSpeed = sprinting ? sprintBobSpeed : bobSpeed;
+        currentSwaySpeed = sprinting ? sprintSwaySpeed : swaySpeed;
+        moveSpeed = sprinting ? sprintSpeed : walkSpeed;
     }
 
     public void ResetSprint()
     {
-        isSprinting = false;
-        currentBobSpeed = bobSpeed;
-        currentSwaySpeed = swaySpeed;
-        moveSpeed = 5f;
+        // OnDisable can run before Start, so fall back to the inspector walk speed
+        if (walkSpeed <= 0f)
+            walkSpeed = moveSpeed;
+
+        SetSprintValues(false);
 
         if (fpShooting != null && fpShooting.gunAnim != null)
-        {
             fpShooting.gunAnim.SetBool("IsSprintingBool", false);
-        }
     }
 
     void OnEnable()
     {
-        if (this.GetComponent<CharacterController>() != null)
-        {
-            this.GetComponent<CharacterController>().enabled = true;
-        }
+        CharacterController cc = GetComponent<CharacterController>();
+        if (cc != null)
+            cc.enabled = true;
     }
+
     void OnDisable()
     {
-        if (this.GetComponent<CharacterController>() != null)
+        CharacterController cc = GetComponent<CharacterController>();
+        if (cc != null)
         {
             ResetSprint();
-            this.GetComponent<CharacterController>().enabled = false;
-            
+            cc.enabled = false;
         }
     }
 }

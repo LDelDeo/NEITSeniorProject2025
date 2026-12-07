@@ -1,9 +1,5 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using TMPro;
-using Unity.VisualScripting;
-using Steamworks;
 
 public class CarController : MonoBehaviour
 {
@@ -53,14 +49,14 @@ public class CarController : MonoBehaviour
     private float targetSidewaysStiffness = 2.5f;
     private float frictionLerpSpeed = 3f;
 
-    // Distance Tracking
+    // Distance Tracking (used by the car shop "drive X meters" unlock)
     private Vector3 lastPosition;
-    private SteamAchievementsManager steamAM;
+    private float unsavedDriveDistance;
+    private const float MaxDistancePerStep = 5f; // Anything bigger is a teleport (respawn, reset), not driving
+    private const float DriveDistanceSaveThreshold = 10f;
 
     private void Start()
     {
-        steamAM = FindObjectOfType<SteamAchievementsManager>();
-
         enterCarScript = GetComponent<EnterCarScript>();
         rb = GetComponent<Rigidbody>();
         rb.centerOfMass = new Vector3(0, -.05f, 0);
@@ -90,6 +86,17 @@ public class CarController : MonoBehaviour
         rb.angularDamping = 0.05f;
     }
 
+    private void OnEnable()
+    {
+        // The car can be moved while this script is off (respawn), so don't count that as driving
+        lastPosition = transform.position;
+    }
+
+    private void OnDisable()
+    {
+        FlushDriveDistance();
+    }
+
     private void FixedUpdate()
     {
         GetInput();
@@ -106,21 +113,31 @@ public class CarController : MonoBehaviour
         TrackDriveDistance();
         UpdateEngineSound();
         UpdateSkidTrails();
+        ReduceSideSlip();
     }
-   
+
     private void TrackDriveDistance()
     {
-        float distanceThisFrame = Vector3.Distance(transform.position, lastPosition);
+        float distanceThisStep = Vector3.Distance(transform.position, lastPosition);
         lastPosition = transform.position;
 
-        float currentDistance = PlayerPrefs.GetFloat("TotalDriveDistance", 0f);
-        currentDistance += distanceThisFrame;
-        PlayerPrefs.SetFloat("TotalDriveDistance", currentDistance);
+        if (distanceThisStep > MaxDistancePerStep)
+            return;
+
+        // Batch the PlayerPrefs writes instead of doing one every physics step
+        unsavedDriveDistance += distanceThisStep;
+        if (unsavedDriveDistance >= DriveDistanceSaveThreshold)
+            FlushDriveDistance();
     }
 
-    private void LateUpdate()
+    private void FlushDriveDistance()
     {
-        ReduceSideSlip();
+        if (unsavedDriveDistance <= 0f)
+            return;
+
+        float total = PlayerPrefs.GetFloat("TotalDriveDistance", 0f) + unsavedDriveDistance;
+        PlayerPrefs.SetFloat("TotalDriveDistance", total);
+        unsavedDriveDistance = 0f;
     }
 
     private void GetInput()
@@ -134,7 +151,7 @@ public class CarController : MonoBehaviour
     private void HandleMotor()
     {
 
-        float input = verticalInput * -1; 
+        float input = -verticalInput; // The car model faces backwards
         float velZ = Vector3.Dot(rb.linearVelocity, transform.forward);
 
         bool switchingDirection = Mathf.Abs(velZ) > 0.2f && Mathf.Sign(input) != Mathf.Sign(velZ);
@@ -150,13 +167,7 @@ public class CarController : MonoBehaviour
             currentbreakForce = isBreaking ? breakForce : 0f;
         }
 
-        // Drive type 
-
-        // FWD
-        //frontLeftWheelCollider.motorTorque = torque;
-        //frontRightWheelCollider.motorTorque = torque;
-
-        // RWD 
+        // Rear wheel drive
         rearLeftWheelCollider.motorTorque = torque;
         rearRightWheelCollider.motorTorque = torque;
 
@@ -172,20 +183,6 @@ public class CarController : MonoBehaviour
         rearLeftWheelCollider.brakeTorque = currentbreakForce;
         rearRightWheelCollider.brakeTorque = currentbreakForce;
     }
-
-    private void ApplyDeceleration()
-    {
-        frontLeftWheelCollider.motorTorque = 0f;
-        frontRightWheelCollider.motorTorque = 0f;
-
-        // Apply mild braking to simulate natural deceleration
-        float decelBrake = breakForce * 0.4f; // You can tweak 0.4f for stronger/weaker coasting drag
-        frontLeftWheelCollider.brakeTorque = decelBrake;
-        frontRightWheelCollider.brakeTorque = decelBrake;
-        rearLeftWheelCollider.brakeTorque = decelBrake;
-        rearRightWheelCollider.brakeTorque = decelBrake;
-    }
-
 
     private void HandleSteering()
     {
@@ -277,17 +274,17 @@ public class CarController : MonoBehaviour
         StopEngineSound();
         engineWasPlaying = false;
         foreach (ParticleSystem smoke in exhaustSmokes)
-            {
-                if (smoke.isPlaying)
-                    smoke.Stop();
-            }
+        {
+            if (smoke != null && smoke.isPlaying)
+                smoke.Stop();
+        }
     }
 
     private void DisplaySpeed()
     {
         float speed = rb.linearVelocity.magnitude * 2.23694f;
         speed = Mathf.Min(speed, 50f);
-        speedText.text = Mathf.Round(speed) + "";
+        speedText.text = Mathf.RoundToInt(speed).ToString();
     }
 
     private void CapMaxSpeedWithFriction()
@@ -306,10 +303,12 @@ public class CarController : MonoBehaviour
         rb.AddForce(-transform.up * downforce * rb.linearVelocity.magnitude);
     }
 
+    // Used to run once per rendered frame, so the car gripped harder at high FPS.
+    // Now it runs per physics step, scaled to match how it felt at 60 FPS.
     private void ReduceSideSlip()
     {
         Vector3 localVelocity = transform.InverseTransformDirection(rb.linearVelocity);
-        localVelocity.x *= 0.95f;
+        localVelocity.x *= Mathf.Pow(0.95f, Time.fixedDeltaTime * 60f);
         rb.linearVelocity = transform.TransformDirection(localVelocity);
     }
 
@@ -394,23 +393,22 @@ public class CarController : MonoBehaviour
 
     void OnCollisionEnter(Collision collision)
     {
-        if (collision.gameObject.CompareTag("Npc"))
+        if (!collision.gameObject.CompareTag("Npc"))
+            return;
+
+        SteamAchievementsManager.Unlock("hitPerson");
+
+        NPCRagdoll npc = collision.collider.GetComponent<NPCRagdoll>();
+        if (npc == null)
+            return;
+
+        npc.Die();
+
+        Rigidbody hitBody = npc.GetMainRagdollBody();
+        if (hitBody != null)
         {
-            steamAM.UnlockAchievement("hitPerson");
-            SteamUserStats.StoreStats();
-            NPCRagdoll npc = collision.collider.GetComponent<NPCRagdoll>();
-            if (npc != null)
-            {
-                npc.Die();
-
-                Rigidbody hitBody = npc.GetMainRagdollBody(); 
-
-                if (hitBody != null)
-                {
-                    Vector3 forceDir = collision.contacts[0].normal * -1f; 
-                    hitBody.AddForce(forceDir * 500f, ForceMode.Impulse); 
-                }
-            }
+            Vector3 forceDir = -collision.GetContact(0).normal;
+            hitBody.AddForce(forceDir * 500f, ForceMode.Impulse);
         }
     }
 }

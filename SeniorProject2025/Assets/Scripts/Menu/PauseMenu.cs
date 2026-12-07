@@ -1,6 +1,5 @@
 using UnityEngine;
 using UnityEngine.UI;
-using UnityEngine.SceneManagement;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.InputSystem;
 
@@ -20,6 +19,13 @@ public class PauseMenu : MonoBehaviour
 
     private bool isPaused = false;
     private InputSystemUIInputModule inputModule;
+
+    // What was going on before pausing, so resuming puts it back exactly
+    // (e.g. don't re-enable the player while a crime screen or minigame is open)
+    private bool shootingWasEnabled;
+    private bool movementWasEnabled;
+    private CursorLockMode previousLockMode;
+    private bool previousCursorVisible;
 
     void Start()
     {
@@ -44,7 +50,7 @@ public class PauseMenu : MonoBehaviour
 
     void Update()
     {
-        if (Keyboard.current.escapeKey.wasPressedThisFrame)
+        if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
         {
             if (isPaused) Resume();
             else Pause();
@@ -58,18 +64,26 @@ public class PauseMenu : MonoBehaviour
 
     public void Resume()
     {
+        if (!isPaused)
+            return;
+
         pauseMenu.SetActive(false);
         Time.timeScale = 1f;
         isPaused = false;
-        Cursor.visible = false;
-        Cursor.lockState = CursorLockMode.Locked;
+        Cursor.visible = previousCursorVisible;
+        Cursor.lockState = previousLockMode;
 
-        fPShooting.enabled = true;
-        fPMovement.enabled = true;
+        fPShooting.enabled = shootingWasEnabled;
+        fPMovement.enabled = movementWasEnabled;
     }
 
     void Pause()
     {
+        shootingWasEnabled = fPShooting.enabled;
+        movementWasEnabled = fPMovement.enabled;
+        previousLockMode = Cursor.lockState;
+        previousCursorVisible = Cursor.visible;
+
         pauseMenu.SetActive(true);
         Time.timeScale = 0f;
         isPaused = true;

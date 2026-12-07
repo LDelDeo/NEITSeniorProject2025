@@ -1,36 +1,38 @@
 using UnityEngine;
 
+// Proximity trigger around a graffiti goblin: shows the handcuff prompt when the player is close
 public class GoblinTrigger : MonoBehaviour
 {
     public GoblinGraffitiEnemy goblinGraffitiEnemy;
+
     private void Start()
     {
-        this.GetComponent<BoxCollider>().enabled = true;
+        GetComponent<BoxCollider>().enabled = true;
     }
+
     private void OnTriggerEnter(Collider other)
     {
-            if (goblinGraffitiEnemy.hasBeenCaught) return; // Prevent showing prompt after already caught
+        // Goblin was shot (script removed) or already caught
+        if (goblinGraffitiEnemy == null || goblinGraffitiEnemy.hasBeenCaught)
+            return;
 
-            if (other.CompareTag("Player"))
-            {
-                Debug.Log("Player is in it");
-                goblinGraffitiEnemy.canBeCuffed = true;
+        if (other.CompareTag("Player"))
+        {
+            goblinGraffitiEnemy.canBeCuffed = true;
 
-                if (goblinGraffitiEnemy.pressE != null)
-                    goblinGraffitiEnemy.pressE.text = "Press [E] to Handcuff";
-            }
+            if (goblinGraffitiEnemy.pressE != null)
+                goblinGraffitiEnemy.pressE.text = "Press [E] to Handcuff";
+        }
     }
-
 
     private void OnTriggerExit(Collider other)
     {
-        if (other.CompareTag("Player"))
-        {
-            Debug.Log("Player out");
-            if (goblinGraffitiEnemy.pressE != null)
-                goblinGraffitiEnemy. pressE.text = "";
+        if (goblinGraffitiEnemy == null || !other.CompareTag("Player"))
+            return;
 
-            goblinGraffitiEnemy.canBeCuffed = false;
-        }
+        if (goblinGraffitiEnemy.pressE != null)
+            goblinGraffitiEnemy.pressE.text = "";
+
+        goblinGraffitiEnemy.canBeCuffed = false;
     }
 }

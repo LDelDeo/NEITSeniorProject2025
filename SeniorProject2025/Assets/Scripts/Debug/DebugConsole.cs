@@ -29,14 +29,10 @@ public class DebugConsole : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.F3) && !enterCarScript.isInCar && canYouUseConsole)
         {
             if (consoleOpen)
-            {
                 CloseDebugConsole();
-            }
-            else if (!consoleOpen)
-            {
+            else
                 OpenDebugConsole();
-            }
-        } 
+        }
     }
 
     //Open and Close Console 
@@ -117,14 +113,7 @@ public class DebugConsole : MonoBehaviour
 
     public void ResetCrimes()
     {
-        playerHealth.DestroyCrime("crimeOne");
-        playerHealth.DestroyCrime("crimeTwo");
-        playerHealth.DestroyCrime("crimeThree");
-        playerHealth.DestroyCrime("crimeFour");
-        playerHealth.DestroyCrime("crimeFive");
-        playerHealth.DestroyCrime("crimeSix");
-        playerHealth.DestroyCrime("crimeSeven");
-        playerHealth.DestroyCrime("crimeEight");
+        playerHealth.DestroyAllCrimes();
     }
 
     public void ResetProgress()

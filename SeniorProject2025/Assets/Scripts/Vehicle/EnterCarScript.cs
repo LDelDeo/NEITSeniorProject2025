@@ -1,7 +1,4 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.InputSystem.XR;
 using TMPro;
 
 public class EnterCarScript : MonoBehaviour
@@ -28,30 +25,25 @@ public class EnterCarScript : MonoBehaviour
     public Vector3 boxSize = new Vector3(2, 1, 2); 
     public LayerMask obstructionMask;
     public Transform lookForwardTransform;
-   public FPController playerMovement;
-   public FPShooting fpShooting;
-   public DebugConsole debugConsole;
+    public FPController playerMovement;
+    public FPShooting fpShooting;
+    public DebugConsole debugConsole;
     public AudioSource sirenAudioSource;
     public AudioClip siren;
     public Animator gunAnim;
     public Animator exitCarText;
-    private float currentWhyRotation;
+    private float carYaw;
+    private Rigidbody playerRigidbody;
 
     void Start()
     {
+        playerRigidbody = player.GetComponent<Rigidbody>();
         isInCar = PlayerPrefs.GetInt("IsInCar", 0) == 1;
 
         if (isInCar)
         {
             EnterCar();
-
-            // Setup and play looping siren
-            if (sirenAudioSource != null && siren != null)
-            {
-                sirenAudioSource.clip = siren;
-                sirenAudioSource.loop = true;
-                sirenAudioSource.Play();
-            }
+            PlaySiren();
 
             Cursor.visible = false;
             Cursor.lockState = CursorLockMode.Locked;
@@ -79,7 +71,7 @@ public class EnterCarScript : MonoBehaviour
             player.transform.position = playerInCarTransform.position;
             player.transform.rotation = car.transform.rotation * Quaternion.Euler(0, 180, 0);
 
-            currentWhyRotation = car.transform.eulerAngles.y;
+            carYaw = car.transform.eulerAngles.y;
 
             if (Input.GetKeyDown(KeyCode.Escape))
             {
@@ -100,42 +92,44 @@ public class EnterCarScript : MonoBehaviour
             }
         }
 
-        if (carLights.activeSelf)
-        {
-            areLightsOn = true;
-        }
-        else
-        {
-            areLightsOn = false;
-        }
+        areLightsOn = carLights.activeSelf;
 
         CarLights();
     }
 
     private void CarLights()
     {
-        if (isInCar && Input.GetKeyDown(KeyCode.Q))
-        {
-            carLights.SetActive(!carLights.activeSelf);
-            areLightsOn = carLights.activeSelf;
+        if (!isInCar || !Input.GetKeyDown(KeyCode.Q))
+            return;
 
-            if (areLightsOn)
-            {
-                if (sirenAudioSource != null && siren != null)
-                {
-                    sirenAudioSource.clip = siren;
-                    sirenAudioSource.loop = true;
-                    sirenAudioSource.Play();
-                }
-            }
-            else
-            {
-                if (sirenAudioSource != null && sirenAudioSource.isPlaying)
-                {
-                    sirenAudioSource.Stop();
-                }
-            }
+        carLights.SetActive(!carLights.activeSelf);
+        areLightsOn = carLights.activeSelf;
+        UpdateSiren();
+    }
+
+    private void PlaySiren()
+    {
+        if (sirenAudioSource != null && siren != null)
+        {
+            sirenAudioSource.clip = siren;
+            sirenAudioSource.loop = true;
+            sirenAudioSource.Play();
         }
+    }
+
+    private void StopSiren()
+    {
+        if (sirenAudioSource != null && sirenAudioSource.isPlaying)
+            sirenAudioSource.Stop();
+    }
+
+    // Siren follows the light bar
+    private void UpdateSiren()
+    {
+        if (areLightsOn)
+            PlaySiren();
+        else
+            StopSiren();
     }
 
 
@@ -143,7 +137,7 @@ public class EnterCarScript : MonoBehaviour
     {
         playerMovement.enabled = false;
         player.transform.position = playerInCarTransform.position;
-        player.GetComponent<Rigidbody>().useGravity = false;
+        playerRigidbody.useGravity = false;
 
         playerCamera.gameObject.SetActive(false);
         playerCanvas.gameObject.SetActive(false);
@@ -161,34 +155,14 @@ public class EnterCarScript : MonoBehaviour
         enterText.SetActive(false);
         PlayerPrefs.SetInt("IsInCar", 1);
 
-        if (areLightsOn)
-        {
-            if (sirenAudioSource != null && siren != null)
-            {
-                sirenAudioSource.clip = siren;
-                sirenAudioSource.loop = true;
-                sirenAudioSource.Play();
-            }
-        }
-        else
-        {
-            if (sirenAudioSource != null && sirenAudioSource.isPlaying)
-            {
-                sirenAudioSource.Stop();
-            }
-        }
+        UpdateSiren();
     }
 
     public void ExitCar()
     {
-        if (sirenAudioSource != null && sirenAudioSource.isPlaying)
-        {
-            sirenAudioSource.Stop();
-        }
+        StopSiren();
 
         exitCarText.GetComponent<TMP_Text>().color = new Color32(230,0,0,0);
-
-        //gunAnim.SetTrigger("enterCar");
 
         carControllerScript.OnExitCar();
 
@@ -199,7 +173,8 @@ public class EnterCarScript : MonoBehaviour
         
         // Enable Player Shoot Script
         fpShooting.enabled = true;
-        car.transform.rotation = Quaternion.Euler(0, currentWhyRotation,0);
+        // Keep the car's heading but level it out
+        car.transform.rotation = Quaternion.Euler(0, carYaw, 0);
         player.transform.rotation = Quaternion.identity;
 
 
@@ -207,7 +182,7 @@ public class EnterCarScript : MonoBehaviour
         carCamera.gameObject.SetActive(false); // Disable the car's camera
         carCanvas.gameObject.SetActive(false); // Disable the car's UI canvas
 
-        player.GetComponent<Rigidbody>().useGravity = true;
+        playerRigidbody.useGravity = true;
 
         // Disable the car's controller script when the player is out of the car
         if (carControllerScript != null)
@@ -218,33 +193,30 @@ public class EnterCarScript : MonoBehaviour
         isInCar = false; // Player is now out of the car
         enterText.SetActive(true); // Show the 'Enter' text again
 
-        // Check if any colliders are overlapping with the trigger box
-        // Decide where to spawn (priority order)
+        // Pick the first exit spot that isn't blocked (priority order)
         Transform[] exits =
         {
-    exitCarTransform,
-    exitCarTransformRight,
-    exitCarTransformBack,
-    exitCarTransformFront
-};
+            exitCarTransform,
+            exitCarTransformRight,
+            exitCarTransformBack,
+            exitCarTransformFront
+        };
 
-        Transform finalExit = null;
-        foreach (var t in exits)
+        Transform chosenExit = null;
+        foreach (Transform t in exits)
         {
-            // use each exit's own rotation
-            if (!CheckIfTransformIsBlocked(t.position, t.rotation))
+            if (t != null && !CheckIfTransformIsBlocked(t.position, t.rotation))
             {
-                finalExit = t;
+                chosenExit = t;
                 break;
             }
         }
 
         // Fallback if somehow all are blocked
-        if (finalExit == null)
-            finalExit = exitCarTransformBack ?? exitCarTransform;
+        if (chosenExit == null)
+            chosenExit = exitCarTransformBack != null ? exitCarTransformBack : exitCarTransform;
 
-        // Move player
-        player.transform.position = finalExit.position;
+        player.transform.position = chosenExit.position;
 
 
         // Make Player look Forward
