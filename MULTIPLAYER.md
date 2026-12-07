@@ -1,0 +1,103 @@
+# Online co-op, Phase 1: lobby and players
+
+Branch: `claude/project-thread-0e619c` (based on `PostNEITRemastered`). `main` and `PostNEITRemastered` are untouched.
+
+## What Phase 1 does
+
+- **Rooms with codes.** On the main menu, an **ONLINE CO-OP** button (bottom right) opens a panel. You type your name, then either **Host a Room** or type a code and **Join**. The host sees the room code (with a Copy button) and the list of officers in the room, and presses **Start Patrol** to take everyone into the city. Up to 4 players. It runs on Unity Relay, so nobody has to port-forward.
+- **Players in the city.** Everyone spawns side by side outside the police station. You keep your normal first-person view and arms. Everyone else sees you as the police officer model, with idle, walk and run animations driven by how fast you move.
+- **Nameplates.** Above each teammate: their name (in their colour), a health bar and their money.
+- **Map.** Each teammate gets a coloured arrow on the minimap and the big map.
+- **Leaving.** Pause > Main Menu leaves the room. If the host leaves, everyone else goes back to the menu with a message.
+- **"The player" lookups.** Scripts that searched the scene for the player now ask `LocalPlayer`, which always means *your* rig and never a teammate. See the code notes below.
+
+## Setup in the Unity editor (one time, about 10 minutes)
+
+1. **Open the project** in Unity 6000.0.44f1 on this branch. Unity downloads two new packages: **Netcode for GameObjects 2.9.1** and **Multiplayer Services 2.2.1**.
+   - If the Package Manager reports that a version can't be found, open *Window > Package Manager > Unity Registry*. Install the newest 2.x **Netcode for GameObjects** and the newest **Multiplayer Services** it offers.
+2. **Link the project to Unity Cloud**, so Relay and Lobby work.
+   - Open *Edit > Project Settings > Services*. Sign in, then link an existing cloud project or create one. The free tier is plenty for 4 players.
+   - On [cloud.unity.com](https://cloud.unity.com), open that project and check that **Relay** and **Lobby** are turned on under Products. They're free up to generous limits.
+3. **Run the setup tool:** *Clocked In > Multiplayer > Set Up Multiplayer*. It builds the following and shows a report when it's done:
+   - Humanoid copies of `PoliceOfficer.fbx` and `HumanAnim.fbx`. The originals stay Generic, because NPCs use them.
+   - The officer's Idle, Walk and Run animator.
+   - The `NetworkPlayer` and `NetworkManager` prefabs in `Assets/Resources/Multiplayer`.
+
+   If the report says Humanoid failed: select `Assets/Multiplayer/OfficerBody.fbx` (or `OfficerAnimations.fbx`), go to *Rig > Configure...*, fix any red bones, click Apply, then run the tool again.
+4. **Check the body once.** Open `Assets/Resources/Multiplayer/NetworkPlayer.prefab`.
+   - The officer should stand on the ground at the origin and face the blue (forward) arrow.
+   - If it faces backwards, set the **Body** child's Y rotation to 180 and save.
+5. **Commit** the generated files in `Assets/Multiplayer` and `Assets/Resources/Multiplayer`, plus the `.meta` files Unity created, so every build has them.
+
+Nothing in the scenes needs wiring. The menu, nameplates and map arrows are built in code.
+
+## Testing with one PC
+
+You need two copies of the game running. Either:
+
+- **Multiplayer Play Mode** (easiest). Install `com.unity.multiplayer.playmode` from the Package Manager. Open *Window > Multiplayer > Multiplayer Play Mode* and tick Player 2. Pressing Play starts both.
+- **Or make a build** (File > Build And Run), and run it alongside the editor.
+
+Each copy signs in as its own anonymous player, so two copies on one PC can join each other.
+
+## Test checklist
+
+- [ ] The main menu shows **ONLINE CO-OP** in the bottom right. It hides on the Options, Credits and Play screens.
+- [ ] Host a room. A short room code appears, and **Copy** puts it on the clipboard.
+- [ ] Second copy: type the code and Join. Both copies list 2 officers, with "(you)" and "host" marked.
+- [ ] A wrong code shows an error under the Join button and nothing breaks. A 5th player can't get in.
+- [ ] Host presses **Start Patrol**. Both copies load the city, side by side at the station.
+- [ ] Each copy sees the other officer's body, not their own. Your own body only shows as a shadow.
+- [ ] Walk, then sprint. The teammate goes idle, then walk, then run, and moves smoothly.
+- [ ] The teammate's nameplate shows their name, a health bar and their money.
+  - [ ] Get hurt: their health bar on the other screen drops.
+  - [ ] Earn money: the amount updates.
+- [ ] Both maps (minimap, and Tab for the big map) show a coloured arrow for the teammate that moves and turns with them.
+- [ ] Get in your car. Your body disappears for the other player, but your map arrow keeps moving. Get out: the body is back.
+- [ ] Die and respawn. The body snaps to the respawn point instead of sliding across the map.
+- [ ] Walk into a casino, shop or upgrade trigger and press E. It shows "Not available in online co-op yet" and nothing loads.
+- [ ] Pause: the game keeps running (online only). Pause > Main Menu leaves the room.
+- [ ] Host quits to the menu. The other copy returns to the menu with "Disconnected from the room".
+- [ ] **Single-player still works exactly as before:** Continue and New Game, crimes, the car, the casino, shops and saving.
+
+## Not in Phase 1 (on purpose)
+
+These are the next phases:
+
+- **Shooting and combat** aren't synced yet (Phase 2). Teammates have a solid body you can't shoot yet.
+- **Crimes, enemies, NPCs and traffic** still run separately on each machine (Phase 3). Each player sees their own crimes and enemies.
+- **Cars** aren't shared yet (Phase 4). You only see your own car, so a teammate who is driving shows as a map arrow only.
+- **Money, XP and upgrades** still use the single-player save (Phase 4 splits them per player). Your co-op earnings go into your normal save. Your saved position and car spot aren't overwritten by co-op.
+- **Casino, shops and upgrades** are blocked online, because they're separate scenes (Phase 4 turns them into overlays).
+
+## Code notes
+
+All new code is in `Assets/Scripts/Multiplayer/`.
+
+| File | What it does |
+|---|---|
+| `LocalPlayer.cs` | The single place to get your own rig: `LocalPlayer.Health`, `.Shooting`, `.Controller`, `.Car`, `.Data`, `.Stats`, `.Map`, `.GameObject`. The rig scripts register in `Awake`, so lookups are free. |
+| `MultiplayerSession.cs` | Host, join and leave through the Multiplayer Services Sessions API (Lobby + Relay). Starts the game for everyone, detects disconnects, and blocks other scenes while online. |
+| `MultiplayerMenu.cs` | The online panel on the main menu, built in code. |
+| `NetworkPlayer.cs` | The networked body. The owner copies its first-person rig's position and syncs it with an owner-authority NetworkTransform. Name, health, money and in-car state are NetworkVariables. |
+| `PlayerNameplate.cs` | The floating name, health bar and money. |
+| `RemoteMapMarker.cs` | Teammate map arrows, which are tinted copies of your own marker. |
+| `MultiplayerToast.cs`, `RuntimeUI.cs` | A small on-screen message, and helpers for building UI in code. |
+| `Editor/MultiplayerSetup.cs` | The *Clocked In > Multiplayer > Set Up Multiplayer* tool. |
+
+### How "find the player" was replaced
+
+The first-person rig stays a normal local object in MainScene, and each machine has its own copy. Teammates are separate `NetworkPlayer` objects that are never tagged "Player" and have none of the rig's components.
+
+- **Changed to use `LocalPlayer`:** the 16 scripts that searched the scene for the player:
+  - all 5 enemies
+  - bomb, wire and parked-car crimes
+  - `FPShooting`, `FPController` and `WeaponSway`
+  - options, `DestroyOnClick`, NPC cars and `SceneHelper`
+- **Unchanged on purpose:** the ~15 trigger scripts that check `CompareTag("Player")`, such as crime zones, the car door, the casino and upgrades. They now only react to you, never to a teammate walking in.
+
+Phase 3 will make enemies target the nearest player through `NetworkPlayer.All`.
+
+### Single-player safety
+
+Every online-only behaviour checks `MultiplayerSession.IsOnline`, which is false unless you're in a room. Single-player code paths are unchanged.

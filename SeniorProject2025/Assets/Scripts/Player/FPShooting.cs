@@ -79,6 +79,11 @@ public class FPShooting : MonoBehaviour
 
     private bool HasAmmo => playerStats.bullets > 0;
 
+    void Awake()
+    {
+        LocalPlayer.Register(this);
+    }
+
     private void Start()
     {
         SwitchWeapon(WeaponType.Melee);
@@ -93,8 +98,8 @@ public class FPShooting : MonoBehaviour
         shieldStatusText.text = "Shield Ready";
         shieldCooldownBar.fillAmount = 0f;
 
-        fpController = FindFirstObjectByType<FPController>();
-        playerHealth = FindFirstObjectByType<PlayerHealth>();
+        fpController = LocalPlayer.Controller;
+        playerHealth = LocalPlayer.Health;
 
         UpdateSFXVolumeFromPrefs();
     }

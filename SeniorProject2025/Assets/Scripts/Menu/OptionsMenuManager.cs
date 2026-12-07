@@ -54,7 +54,7 @@ public class OptionsMenuManager : MonoBehaviour
             if (fpControllerSearchTimer <= 0f)
             {
                 fpControllerSearchTimer = 1f;
-                fpController = FindFirstObjectByType<FPController>();
+                fpController = LocalPlayer.Controller;
             }
         }
 
@@ -97,7 +97,7 @@ public class OptionsMenuManager : MonoBehaviour
         PlayerPrefs.SetFloat("SFXVolume", value);
 
         if (fpsShooting == null)
-            fpsShooting = FindFirstObjectByType<FPShooting>();
+            fpsShooting = LocalPlayer.Shooting;
         if (fpsShooting != null)
             fpsShooting.UpdateSFXVolumeFromPrefs();
 

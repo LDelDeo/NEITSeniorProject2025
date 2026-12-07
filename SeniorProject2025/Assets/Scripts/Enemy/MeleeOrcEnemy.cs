@@ -43,9 +43,9 @@ public class MeleeOrcEnemy : MonoBehaviour
         health = maxHealth;
         animator = GetComponentInChildren<Animator>();
         agent = GetComponent<NavMeshAgent>();
-        playerTransform = GameObject.FindWithTag("Player");
-        playerHealth = FindFirstObjectByType<PlayerHealth>();
-        fpShooting = FindFirstObjectByType<FPShooting>();
+        playerTransform = LocalPlayer.GameObject;
+        playerHealth = LocalPlayer.Health;
+        fpShooting = LocalPlayer.Shooting;
 
         agent.stoppingDistance = attackRange * 0.85f;
     }

@@ -44,9 +44,9 @@ public class MeleeHumanEnemy : MonoBehaviour
         health = maxHealth;
         agent = GetComponent<NavMeshAgent>();
         animator = GetComponentInChildren<Animator>();
-        playerTransform = GameObject.FindWithTag("Player");
-        playerHealth = FindFirstObjectByType<PlayerHealth>();
-        fpShooting = FindFirstObjectByType<FPShooting>();
+        playerTransform = LocalPlayer.GameObject;
+        playerHealth = LocalPlayer.Health;
+        fpShooting = LocalPlayer.Shooting;
 
         agent.stoppingDistance = attackRange * 0.85f;
     }

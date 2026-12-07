@@ -1,0 +1,295 @@
+using System;
+using System.Collections.Generic;
+using Unity.Collections;
+using Unity.Netcode;
+using Unity.Netcode.Components;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+/// <summary>
+/// One per connected player: the body other people see.
+///
+/// The owner doesn't drive this with input. It copies the position and facing of its local
+/// first-person rig (see <see cref="LocalPlayer"/>) every frame, and an owner-authority
+/// NetworkTransform sends that to everyone else. Name, health, money and "in car" are owner-written
+/// NetworkVariables, read by the nameplate.
+///
+/// On your own machine your body only casts a shadow (you still see your first-person arms).
+/// Everyone else's body is fully visible, animated from how fast it's moving, and has a
+/// nameplate and a map marker.
+/// </summary>
+[RequireComponent(typeof(NetworkObject))]
+public class NetworkPlayer : NetworkBehaviour
+{
+    /// <summary>Every spawned player, including yours. Order is spawn order.</summary>
+    public static readonly List<NetworkPlayer> All = new List<NetworkPlayer>();
+
+    /// <summary>Your own player object, once spawned.</summary>
+    public static NetworkPlayer Local { get; private set; }
+
+    public static event Action RosterChanged;
+
+    // One colour per slot, used for the map marker and the name
+    public static readonly Color[] SlotColors =
+    {
+        new Color(0.30f, 0.62f, 1.00f), // blue (host)
+        new Color(0.35f, 0.90f, 0.40f), // green
+        new Color(1.00f, 0.65f, 0.20f), // orange
+        new Color(0.85f, 0.45f, 1.00f), // purple
+    };
+
+    [Header("Body")]
+    [Tooltip("The officer model (child object). Hidden for the owner except for its shadow.")]
+    [SerializeField] private Transform body;
+    [SerializeField] private Animator bodyAnimator;
+
+    [Header("Animation")]
+    [Tooltip("Speed (m/s) is smoothed so network jitter doesn't flicker between idle and walk")]
+    [SerializeField] private float speedSmoothing = 10f;
+
+    [Header("Nameplate")]
+    [SerializeField] private float nameplateHeight = 2.25f;
+
+    // Owner writes, everyone reads
+    public readonly NetworkVariable<FixedString32Bytes> PlayerName = new NetworkVariable<FixedString32Bytes>(
+        default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+    public readonly NetworkVariable<int> Health = new NetworkVariable<int>(
+        200, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+    public readonly NetworkVariable<int> MaxHealth = new NetworkVariable<int>(
+        200, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+    public readonly NetworkVariable<int> Credits = new NetworkVariable<int>(
+        0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+    public readonly NetworkVariable<bool> InCity = new NetworkVariable<bool>(
+        false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+    public readonly NetworkVariable<bool> InCar = new NetworkVariable<bool>(
+        false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+
+    private static readonly int SpeedHash = Animator.StringToHash("Speed");
+
+    // Jumps bigger than this (respawn, leaving the car) snap instead of sliding across the map
+    private const float TeleportDistance = 8f;
+
+    private Renderer[] bodyRenderers;
+    private Collider[] colliders;
+    private NetworkTransform networkTransform;
+    private CharacterController rigController;
+    private PlayerNameplate nameplate;
+    private RemoteMapMarker mapMarker;
+
+    private Vector3 lastPosition;
+    private float smoothedSpeed;
+    private bool bodyVisible;
+    private ShadowCastingMode currentShadowMode = (ShadowCastingMode)(-1);
+
+    public string DisplayName
+    {
+        get
+        {
+            string n = PlayerName.Value.ToString();
+            return string.IsNullOrEmpty(n) ? "Officer " + (OwnerClientId + 1) : n;
+        }
+    }
+
+    public int Slot => (int)(OwnerClientId % (ulong)SlotColors.Length);
+    public Color SlotColor => SlotColors[Slot];
+
+    void Awake()
+    {
+        networkTransform = GetComponent<NetworkTransform>();
+        if (body == null && transform.childCount > 0)
+            body = transform.GetChild(0);
+        if (bodyAnimator == null)
+            bodyAnimator = GetComponentInChildren<Animator>();
+
+        bodyRenderers = body != null ? body.GetComponentsInChildren<Renderer>(true) : new Renderer[0];
+        colliders = GetComponents<Collider>();
+
+        // Start hidden; UpdateVisibility shows the body once this player is in the city
+        bodyVisible = false;
+        foreach (Renderer r in bodyRenderers)
+            r.enabled = false;
+        foreach (Collider col in colliders)
+            col.enabled = false;
+    }
+
+    public override void OnNetworkSpawn()
+    {
+        All.Add(this);
+        gameObject.name = "NetworkPlayer " + OwnerClientId;
+
+        if (IsOwner)
+        {
+            // Your own collider stays off: it would block your own first-person CharacterController
+            Local = this;
+        }
+        else
+        {
+            // Others are not "the Player": crime triggers, car doors etc. only react to your own rig
+            gameObject.tag = "Untagged";
+        }
+
+        PlayerName.OnValueChanged += OnNameChanged;
+        lastPosition = transform.position;
+        RosterChanged?.Invoke();
+    }
+
+    public override void OnNetworkDespawn()
+    {
+        All.Remove(this);
+        if (Local == this)
+            Local = null;
+
+        PlayerName.OnValueChanged -= OnNameChanged;
+
+        if (nameplate != null)
+            Destroy(nameplate.gameObject);
+        if (mapMarker != null)
+            Destroy(mapMarker.gameObject);
+
+        RosterChanged?.Invoke();
+    }
+
+    private void OnNameChanged(FixedString32Bytes previous, FixedString32Bytes current)
+    {
+        RosterChanged?.Invoke();
+    }
+
+    void Update()
+    {
+        if (!IsSpawned)
+            return;
+
+        if (IsOwner)
+            FollowLocalRig();
+
+        UpdateVisibility();
+        UpdateAnimation();
+        UpdateMapMarker();
+    }
+
+    // ---------------------------------------------------------------- Owner
+
+    private void FollowLocalRig()
+    {
+        // Name (cheap to check; only sent when it changes)
+        string wanted = MultiplayerSession.PlayerName;
+        if (PlayerName.Value.ToString() != wanted)
+            PlayerName.Value = new FixedString32Bytes(wanted);
+
+        Transform rig = LocalPlayer.Transform;
+        SetIfChanged(InCity, rig != null);
+        if (rig == null)
+            return;
+
+        // The rig's pivot is in the middle of its capsule; the body's pivot is at its feet
+        if (rigController == null || rigController.transform != rig)
+            rigController = rig.GetComponent<CharacterController>();
+
+        Vector3 feet = rig.position;
+        if (rigController != null)
+            feet = rig.TransformPoint(rigController.center - Vector3.up * (rigController.height * 0.5f));
+
+        Quaternion facing = Quaternion.Euler(0f, rig.eulerAngles.y, 0f);
+
+        if ((feet - transform.position).sqrMagnitude > TeleportDistance * TeleportDistance && networkTransform != null)
+        {
+            networkTransform.Teleport(feet, facing, transform.localScale);
+            lastPosition = feet;
+        }
+        else
+        {
+            transform.SetPositionAndRotation(feet, facing);
+        }
+
+        PlayerStats stats = LocalPlayer.Stats;
+        if (stats != null)
+        {
+            SetIfChanged(Health, Mathf.CeilToInt(Mathf.Max(0f, stats.health)));
+            SetIfChanged(MaxHealth, Mathf.CeilToInt(stats.maxHealth));
+        }
+
+        PlayerData data = LocalPlayer.Data;
+        if (data != null)
+            SetIfChanged(Credits, data.credits);
+
+        SetIfChanged(InCar, LocalPlayer.IsInCar);
+    }
+
+    private static void SetIfChanged<T>(NetworkVariable<T> variable, T value) where T : IEquatable<T>
+    {
+        if (!variable.Value.Equals(value))
+            variable.Value = value;
+    }
+
+    // ---------------------------------------------------------------- Everyone
+
+    private void UpdateVisibility()
+    {
+        // Hidden in the menu (players spawn as soon as they join the room) and while driving,
+        // since the cop car itself isn't shared until a later phase
+        // and while we're not in the city ourselves.
+        bool show = InCity.Value && !InCar.Value && (IsOwner || LocalPlayer.Transform != null);
+
+        if (show != bodyVisible)
+        {
+            bodyVisible = show;
+            foreach (Renderer r in bodyRenderers)
+                if (r != null) r.enabled = show;
+
+            if (!IsOwner)
+                foreach (Collider col in colliders)
+                    col.enabled = show;
+        }
+
+        // Owner: shadow only, so you don't see the inside of your own head
+        ShadowCastingMode mode = IsOwner ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;
+        if (mode != currentShadowMode)
+        {
+            currentShadowMode = mode;
+            foreach (Renderer r in bodyRenderers)
+                if (r != null) r.shadowCastingMode = mode;
+        }
+
+        // Created lazily: the nameplate lives in the current scene, so it goes away on a scene change
+        if (!IsOwner && show && nameplate == null)
+            nameplate = PlayerNameplate.Create(this, nameplateHeight);
+        if (nameplate != null && nameplate.gameObject.activeSelf != show)
+            nameplate.gameObject.SetActive(show);
+    }
+
+    private void UpdateAnimation()
+    {
+        Vector3 pos = transform.position;
+        float dt = Time.deltaTime;
+        if (dt > 0f)
+        {
+            Vector3 delta = pos - lastPosition;
+            delta.y = 0f;
+            float speed = delta.magnitude / dt;
+            if (speed > 20f) speed = 0f; // a teleport, not running
+            smoothedSpeed = Mathf.Lerp(smoothedSpeed, speed, 1f - Mathf.Exp(-speedSmoothing * dt));
+        }
+        lastPosition = pos;
+
+        if (bodyAnimator != null && bodyAnimator.isActiveAndEnabled && bodyAnimator.runtimeAnimatorController != null)
+            bodyAnimator.SetFloat(SpeedHash, smoothedSpeed);
+    }
+
+    private void UpdateMapMarker()
+    {
+        if (IsOwner)
+            return; // your own marker is the original one in the scene
+
+        if (!InCity.Value || LocalPlayer.Map == null)
+        {
+            if (mapMarker != null)
+                mapMarker.gameObject.SetActive(false);
+            return;
+        }
+
+        if (mapMarker == null)
+            mapMarker = RemoteMapMarker.Create(this);
+        else if (!mapMarker.gameObject.activeSelf)
+            mapMarker.gameObject.SetActive(true);
+    }
+}

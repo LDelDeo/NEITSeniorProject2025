@@ -32,4 +32,8 @@ public class PlayerStats : MonoBehaviour
     [Header("Upgrades")]
     public int UpgradesAvailable = 0;
 
+    void Awake()
+    {
+        LocalPlayer.Register(this);
+    }
 }

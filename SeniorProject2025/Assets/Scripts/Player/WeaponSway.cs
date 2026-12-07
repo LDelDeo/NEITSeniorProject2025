@@ -16,7 +16,7 @@ public class WeaponSway : MonoBehaviour
     void Start()
     {
         initialRotation = transform.localRotation;
-        player = FindFirstObjectByType<FPController>();
+        player = LocalPlayer.Controller;
     }
 
     void Update()

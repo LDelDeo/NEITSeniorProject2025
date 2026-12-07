@@ -35,6 +35,11 @@ public class EnterCarScript : MonoBehaviour
     private float carYaw;
     private Rigidbody playerRigidbody;
 
+    void Awake()
+    {
+        LocalPlayer.Register(this);
+    }
+
     void Start()
     {
         playerRigidbody = player.GetComponent<Rigidbody>();

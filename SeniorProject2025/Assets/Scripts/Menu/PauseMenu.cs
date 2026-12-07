@@ -85,7 +85,9 @@ public class PauseMenu : MonoBehaviour
         previousCursorVisible = Cursor.visible;
 
         pauseMenu.SetActive(true);
-        Time.timeScale = 0f;
+        // Online, the world keeps running for everyone else, so pausing only opens the menu
+        if (!MultiplayerSession.IsOnline)
+            Time.timeScale = 0f;
         isPaused = true;
         Cursor.visible = true;
         Cursor.lockState = CursorLockMode.None;
@@ -119,6 +121,12 @@ public class PauseMenu : MonoBehaviour
     public void MainMenu()
     {
         Time.timeScale = 1f;
+        if (MultiplayerSession.IsOnline)
+        {
+            // Leave the room first, otherwise the menu would load while still connected
+            MultiplayerSession.Instance.LeaveToMenu();
+            return;
+        }
         LoadingScreenManager.Instance.LoadSceneWithLoadingScreen("MainMenu");
     }
 

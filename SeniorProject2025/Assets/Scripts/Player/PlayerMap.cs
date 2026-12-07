@@ -21,6 +21,11 @@ public class PlayerMap : MonoBehaviour
     private Animator markerAnimator;
     private SpriteRenderer markerSprite;
 
+    void Awake()
+    {
+        LocalPlayer.Register(this);
+    }
+
     void Start()
     {
         map.SetActive(false);

@@ -52,9 +52,14 @@ public class FPController : MonoBehaviour
     public Vector3 bobAndSwayOffset = Vector3.zero;
     public Vector3 externalShakeOffset = Vector3.zero;
 
+    void Awake()
+    {
+        LocalPlayer.Register(this);
+    }
+
     void Start()
     {
-        fpShooting = FindFirstObjectByType<FPShooting>();
+        fpShooting = LocalPlayer.Shooting;
         controller = GetComponent<CharacterController>();
         Cursor.lockState = CursorLockMode.Locked;
 

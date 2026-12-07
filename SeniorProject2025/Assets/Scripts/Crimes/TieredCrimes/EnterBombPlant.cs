@@ -23,7 +23,7 @@ public class EnterBombPlant : MonoBehaviour
 
         crimeCompletion = FindFirstObjectByType<CrimeCompletion>();
         wireCut = FindFirstObjectByType<WireCut>();
-        playerHealth = FindFirstObjectByType<PlayerHealth>();
+        playerHealth = LocalPlayer.Health;
     }
 
     private int shownSeconds = int.MinValue;

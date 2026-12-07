@@ -122,7 +122,7 @@ public class NPCCarRoute : MonoBehaviour
         }
 
         if (enterCarScript == null)
-            enterCarScript = FindFirstObjectByType<EnterCarScript>();
+            enterCarScript = LocalPlayer.Car;
 
         PickNextNode();
     }

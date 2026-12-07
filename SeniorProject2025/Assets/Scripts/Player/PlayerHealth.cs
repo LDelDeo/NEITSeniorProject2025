@@ -63,6 +63,11 @@ public class PlayerHealth : MonoBehaviour
 
     private static readonly Vector3 CarRespawnPosition = new Vector3(2.5f, 1f, -3f);
 
+    void Awake()
+    {
+        LocalPlayer.Register(this);
+    }
+
     void Start()
     {
         //Health

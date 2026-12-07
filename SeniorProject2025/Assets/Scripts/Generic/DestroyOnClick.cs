@@ -8,8 +8,8 @@ public class DestroyOnClick : MonoBehaviour
 
     void Start()
     {
-        fPShooting = FindFirstObjectByType<FPShooting>();
-        fPController = FindFirstObjectByType<FPController>();
+        fPShooting = LocalPlayer.Shooting;
+        fPController = LocalPlayer.Controller;
         crimeCompletion = FindFirstObjectByType<CrimeCompletion>();
     }
 

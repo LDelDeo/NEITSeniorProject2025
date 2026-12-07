@@ -27,10 +27,10 @@ public class WireCut : MonoBehaviour
     void Start()
     {
         if (playerHealth == null)
-            playerHealth = FindFirstObjectByType<PlayerHealth>();
+            playerHealth = LocalPlayer.Health;
 
         if (playerStats == null)
-            playerStats = FindFirstObjectByType<PlayerStats>();
+            playerStats = LocalPlayer.Stats;
     }
 
     private void Update()

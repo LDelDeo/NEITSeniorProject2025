@@ -3,10 +3,14 @@ using UnityEngine.SceneManagement;
 
 public static class SceneHelper
 {
-    public static void SaveAndLoadScene(string sceneName)
+    /// <summary>Saves, then loads the scene. Returns false if it was blocked (online co-op).</summary>
+    public static bool SaveAndLoadScene(string sceneName)
     {
+        if (MultiplayerSession.BlockSceneLoadIfOnline(sceneName))
+            return false;
+
         // Save player and car position
-        PlayerData data = GameObject.FindFirstObjectByType<PlayerData>();
+        PlayerData data = LocalPlayer.Data;
         if (data != null)
         {
             data.SavePlayerPosition();
@@ -32,6 +36,7 @@ public static class SceneHelper
             Debug.LogWarning("LoadingScreenManager.Instance is null. Falling back to SceneManager.LoadScene.");
             SceneManager.LoadScene(sceneName);
         }
+        return true;
     }
 }
 

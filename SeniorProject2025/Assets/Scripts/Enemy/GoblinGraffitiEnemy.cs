@@ -44,9 +44,9 @@ public class GoblinGraffitiEnemy : MonoBehaviour
     void Start()
     {
         agent = GetComponent<NavMeshAgent>();
-        enterCarScript = FindFirstObjectByType<EnterCarScript>();
-        fpShooting = FindFirstObjectByType<FPShooting>();
-        policeOfficer = GameObject.FindGameObjectWithTag("Player");
+        enterCarScript = LocalPlayer.Car;
+        fpShooting = LocalPlayer.Shooting;
+        policeOfficer = LocalPlayer.GameObject;
         FindPrompt();
 
         health = maxHealth;

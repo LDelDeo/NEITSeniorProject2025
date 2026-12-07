@@ -8,7 +8,7 @@ public class EnterBomb : MonoBehaviour
             return;
 
         // Don't pop the minigame up while driving past
-        EnterCarScript car = FindFirstObjectByType<EnterCarScript>();
+        EnterCarScript car = LocalPlayer.Car;
         if (car != null && car.isInCar)
             return;
 

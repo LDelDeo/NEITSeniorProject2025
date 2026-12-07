@@ -57,9 +57,9 @@ public class RangedHumanEnemy : MonoBehaviour
 
     private void CacheReferences()
     {
-        if (playerTransform == null) playerTransform = GameObject.FindWithTag("Player");
-        if (playerHealth == null) playerHealth = FindFirstObjectByType<PlayerHealth>();
-        if (fpShooting == null) fpShooting = FindFirstObjectByType<FPShooting>();
+        if (playerTransform == null) playerTransform = LocalPlayer.GameObject;
+        if (playerHealth == null) playerHealth = LocalPlayer.Health;
+        if (fpShooting == null) fpShooting = LocalPlayer.Shooting;
     }
 
     private void Update()

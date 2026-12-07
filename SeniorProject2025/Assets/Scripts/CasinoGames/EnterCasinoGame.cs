@@ -26,8 +26,8 @@ public class EnterCasinoGame : MonoBehaviour
         // isLoading stops a second E press from starting the scene load twice
         if (isInGameTrigger && !isLoading && Input.GetKeyDown(KeyCode.E))
         {
-            isLoading = true;
-            SceneHelper.SaveAndLoadScene(gameScene);
+            // Stays false if the load was blocked (online co-op), so E works again later
+            isLoading = SceneHelper.SaveAndLoadScene(gameScene);
         }
     }
 

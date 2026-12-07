@@ -28,6 +28,16 @@ public class PlayerData : MonoBehaviour
     private const int LevelAchievementLevel = 15;
     private const int MillionaireCredits = 1000000;
 
+    // New-game spawn outside the station; online co-op spreads players out from here
+    private static readonly Vector3 DefaultSpawn = new Vector3(-0.53f, 0.13f, -11.45f);
+    private const float OnlineSpawnSpacing = 1.5f;
+    private static readonly Vector3 DefaultCarSpawn = new Vector3(2.5f, -1f, -3f);
+
+    void Awake()
+    {
+        LocalPlayer.Register(this);
+    }
+
     IEnumerator Start()
     {
         credits = PlayerPrefs.GetInt("Credits", 0);
@@ -44,6 +54,10 @@ public class PlayerData : MonoBehaviour
 
     private void OnApplicationQuit()
     {
+        // Co-op starts everyone at the station, so don't overwrite the single-player save spot
+        if (MultiplayerSession.IsOnline)
+            return;
+
         SavePlayerPosition();
         SaveCarPosition();
         PlayerPrefs.Save();
@@ -150,6 +164,13 @@ public class PlayerData : MonoBehaviour
 
     public void ResetData()
     {
+        // Reloads the scene on this machine only, which would split us from the room
+        if (MultiplayerSession.IsOnline)
+        {
+            MultiplayerToast.Show("Can't reset your save during online co-op");
+            return;
+        }
+
         PlayerPrefs.DeleteKey("Credits");
         PlayerPrefs.DeleteKey("XP");
         PlayerPrefs.DeleteKey("Level");
@@ -203,11 +224,18 @@ public class PlayerData : MonoBehaviour
 
     public void LoadPlayerPosition()
     {
+        if (playerTransform != null && MultiplayerSession.IsOnline)
+        {
+            // Everyone starts together at the station, side by side
+            playerTransform.position = new Vector3(DefaultSpawn.x + MultiplayerSession.LocalSlot * OnlineSpawnSpacing, DefaultSpawn.y, DefaultSpawn.z);
+            return;
+        }
+
         if (playerTransform != null)
         {
-            float posX = PlayerPrefs.GetFloat("PlayerPosX", -0.53f);
-            float posY = PlayerPrefs.GetFloat("PlayerPosY", 0.13f);
-            float posZ = PlayerPrefs.GetFloat("PlayerPosZ", -11.45f);
+            float posX = PlayerPrefs.GetFloat("PlayerPosX", DefaultSpawn.x);
+            float posY = PlayerPrefs.GetFloat("PlayerPosY", DefaultSpawn.y);
+            float posZ = PlayerPrefs.GetFloat("PlayerPosZ", DefaultSpawn.z);
             Vector3 loadedPos = new Vector3(posX, posY, posZ);
             playerTransform.position = loadedPos;
         }
@@ -233,11 +261,18 @@ public class PlayerData : MonoBehaviour
 
     public void LoadCarPosition()
     {
+        if (carTransform != null && MultiplayerSession.IsOnline)
+        {
+            // Your car waits at the station too (only you see it until cars are shared in a later phase)
+            carTransform.SetPositionAndRotation(DefaultCarSpawn, Quaternion.identity);
+            return;
+        }
+
         if (carTransform != null)
         {
-            float posX1 = PlayerPrefs.GetFloat("CarPosX", 2.5f);
-            float posY1 = PlayerPrefs.GetFloat("CarPosY", -1f);
-            float posZ1 = PlayerPrefs.GetFloat("CarPosZ", -3f);
+            float posX1 = PlayerPrefs.GetFloat("CarPosX", DefaultCarSpawn.x);
+            float posY1 = PlayerPrefs.GetFloat("CarPosY", DefaultCarSpawn.y);
+            float posZ1 = PlayerPrefs.GetFloat("CarPosZ", DefaultCarSpawn.z);
             Vector3 loadedPosCar = new Vector3(posX1, posY1, posZ1);
             carTransform.position = loadedPosCar;
 

@@ -1,0 +1,149 @@
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+/// <summary>
+/// Small helpers for building uGUI from code, so the multiplayer menu, toasts and nameplates
+/// don't need hand-wired scene objects.
+/// </summary>
+public static class RuntimeUI
+{
+    public static readonly Color PanelColor = new Color(0.05f, 0.07f, 0.12f, 0.94f);
+    public static readonly Color ButtonColor = new Color(0.11f, 0.27f, 0.62f, 1f);
+    public static readonly Color ButtonHover = new Color(0.17f, 0.37f, 0.80f, 1f);
+    public static readonly Color FieldColor = new Color(1f, 1f, 1f, 0.1f);
+
+    private static Sprite whiteSprite;
+
+    /// <summary>A plain white sprite, for coloured rectangles (bars, panels).</summary>
+    public static Sprite WhiteSprite
+    {
+        get
+        {
+            if (whiteSprite == null)
+            {
+                Texture2D tex = Texture2D.whiteTexture;
+                whiteSprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0f, 0.5f), tex.width);
+                whiteSprite.name = "RuntimeWhite";
+            }
+            return whiteSprite;
+        }
+    }
+
+    public static Canvas CreateOverlayCanvas(string name, int sortingOrder)
+    {
+        GameObject go = new GameObject(name, typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+        Canvas canvas = go.GetComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = sortingOrder;
+
+        CanvasScaler scaler = go.GetComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920, 1080);
+        scaler.matchWidthOrHeight = 0.5f;
+        return canvas;
+    }
+
+    public static void EnsureEventSystem()
+    {
+        if (Object.FindFirstObjectByType<EventSystem>() != null)
+            return;
+
+        GameObject es = new GameObject("EventSystem", typeof(EventSystem));
+        es.AddComponent<UnityEngine.InputSystem.UI.InputSystemUIInputModule>();
+    }
+
+    public static RectTransform Rect(string name, Transform parent, Vector2 anchor, Vector2 pos, Vector2 size)
+    {
+        GameObject go = new GameObject(name, typeof(RectTransform));
+        RectTransform rt = go.GetComponent<RectTransform>();
+        rt.SetParent(parent, false);
+        rt.anchorMin = anchor;
+        rt.anchorMax = anchor;
+        rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = pos;
+        rt.sizeDelta = size;
+        return rt;
+    }
+
+    public static void Stretch(RectTransform rt, float padding = 0f)
+    {
+        rt.anchorMin = Vector2.zero;
+        rt.anchorMax = Vector2.one;
+        rt.offsetMin = new Vector2(padding, padding);
+        rt.offsetMax = new Vector2(-padding, -padding);
+    }
+
+    public static Image Panel(string name, Transform parent, Vector2 anchor, Vector2 pos, Vector2 size, Color color)
+    {
+        RectTransform rt = Rect(name, parent, anchor, pos, size);
+        Image img = rt.gameObject.AddComponent<Image>();
+        img.color = color;
+        return img;
+    }
+
+    public static TextMeshProUGUI Text(string name, Transform parent, string text, float fontSize, Vector2 anchor, Vector2 pos, Vector2 size,
+        TextAlignmentOptions align = TextAlignmentOptions.Center)
+    {
+        RectTransform rt = Rect(name, parent, anchor, pos, size);
+        TextMeshProUGUI tmp = rt.gameObject.AddComponent<TextMeshProUGUI>();
+        tmp.text = text;
+        tmp.fontSize = fontSize;
+        tmp.alignment = align;
+        tmp.color = Color.white;
+        tmp.textWrappingMode = TextWrappingModes.Normal;
+        tmp.raycastTarget = false;
+        return tmp;
+    }
+
+    public static Button Button(string name, Transform parent, string label, Vector2 anchor, Vector2 pos, Vector2 size,
+        UnityEngine.Events.UnityAction onClick)
+    {
+        Image img = Panel(name, parent, anchor, pos, size, Color.white);
+        Button button = img.gameObject.AddComponent<Button>();
+        ColorBlock colors = button.colors;
+        colors.normalColor = ButtonColor;
+        colors.highlightedColor = ButtonHover;
+        colors.selectedColor = ButtonColor;
+        colors.pressedColor = ButtonColor * 0.8f;
+        colors.disabledColor = new Color(0.3f, 0.3f, 0.3f, 0.8f);
+        button.colors = colors;
+        if (onClick != null)
+            button.onClick.AddListener(onClick);
+
+        TextMeshProUGUI text = Text("Label", img.transform, label, 30, new Vector2(0.5f, 0.5f), Vector2.zero, size);
+        Stretch(text.rectTransform);
+        text.fontStyle = FontStyles.Bold;
+        return button;
+    }
+
+    public static TMP_InputField InputField(string name, Transform parent, string placeholder, Vector2 anchor, Vector2 pos, Vector2 size, int characterLimit)
+    {
+        Image bg = Panel(name, parent, anchor, pos, size, FieldColor);
+
+        RectTransform area = Rect("Text Area", bg.transform, new Vector2(0.5f, 0.5f), Vector2.zero, size);
+        Stretch(area, 10f);
+        area.gameObject.AddComponent<RectMask2D>();
+
+        TextMeshProUGUI placeholderText = Text("Placeholder", area, placeholder, 30, new Vector2(0.5f, 0.5f), Vector2.zero, size, TextAlignmentOptions.Left);
+        Stretch(placeholderText.rectTransform);
+        placeholderText.color = new Color(1f, 1f, 1f, 0.4f);
+        placeholderText.fontStyle = FontStyles.Italic;
+        placeholderText.textWrappingMode = TextWrappingModes.NoWrap;
+
+        TextMeshProUGUI text = Text("Text", area, "", 30, new Vector2(0.5f, 0.5f), Vector2.zero, size, TextAlignmentOptions.Left);
+        Stretch(text.rectTransform);
+        text.textWrappingMode = TextWrappingModes.NoWrap;
+        text.raycastTarget = true;
+
+        TMP_InputField field = bg.gameObject.AddComponent<TMP_InputField>();
+        field.textViewport = area;
+        field.textComponent = text;
+        field.placeholder = placeholderText;
+        field.characterLimit = characterLimit;
+        field.targetGraphic = bg;
+        field.pointSize = 30;
+        return field;
+    }
+}
