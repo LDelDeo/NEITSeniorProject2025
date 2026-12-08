@@ -29,7 +29,7 @@ public static class EnemyTargets
 
         foreach (NetworkPlayer p in NetworkPlayer.All)
         {
-            if (p == null || p.IsOwner || !p.InCity.Value || p.InCar.Value || p.IsDead.Value)
+            if (p == null || p.IsOwner || !p.InCity.Value || p.InCar.Value || p.IsDead.Value || p.InShop.Value)
                 continue;
             Consider(p.gameObject, from, current, ref best, ref bestDistance, ref currentDistance);
         }

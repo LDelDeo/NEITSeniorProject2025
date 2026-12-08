@@ -118,7 +118,7 @@ The host's game picks when and where crimes spawn, and every player gets the sam
 ## Phase 4: cars, shops and money
 
 - **Shared cop cars.** Everyone sees everyone's car, parked or driving, with the right model, paint and light bar. A teammate's car is solid and has a name tag above it ("Luke's car"). You can only drive your own car. Online, the cars start parked side by side at the station (4 m apart, `OnlineCarSpacing` in PlayerData).
-- **Casino, upgrade store and shops work online.** They open on top of the city instead of loading a new scene, so you stay in the room. The city keeps going underneath. While you're inside, teammates don't see you and enemies ignore you. When you leave, your money, XP, upgrades, car, paint and camo are picked up straight away.
+- **Casino, upgrade store and shops work online.** They open on top of the city instead of loading a new scene, so you stay in the room. The city keeps going underneath. While you're inside, your character stays standing where you went in (at the table, the store counter...), still visible to everyone, but immune to all damage: teammates' shots, enemies and bombs. Enemies ignore you. When you leave, your money, XP, upgrades, car, paint and camo are picked up straight away.
 - **A crime reward that comes in while you're in a shop** (a teammate cleared a crime you helped with) shows when you come out.
 - **Separate co-op save.** Co-op has its own save (money, XP, level, upgrades, cars, paint, camos, stats), kept in `coop_save.json` in the game's data folder. It carries over from one co-op game to the next and never touches the single-player save, which works exactly as before (PlayerPrefs). A single-player New Game doesn't wipe it. Settings (volume, sensitivity, fullscreen, online name) are shared. All game code now saves through `GameSave` instead of PlayerPrefs.
 
@@ -130,7 +130,7 @@ The host's game picks when and where crimes spawn, and every player gets the sam
 3. Buy a different car and a paint job in the car shop (online). Back in the city, the teammate should see the new car and colour within a second or two.
 4. Open each casino game, the upgrade store, the car shop and the camo shop while online. Each should open, work and return you to where you were, with the city as you left it (HUD, map, controls, lights).
 5. Buy a max health or damage upgrade online. Back in the city it should apply right away (no restart).
-6. While one of you is in a shop, the other should not see them, and enemies should go for the other player only.
+6. While one of you is in a shop or casino game, the other should still see them standing where they went in. Shooting them should do nothing, and enemies should go for the other player only.
 7. Have the host stay in a shop for a minute. Crimes and enemies should keep running for the teammate.
 
 ## Not in Phase 4 (on purpose)

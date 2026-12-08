@@ -64,6 +64,8 @@ public partial class NetworkPlayer : NetworkBehaviour
         200, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
     public readonly NetworkVariable<int> Credits = new NetworkVariable<int>(
         0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+    public readonly NetworkVariable<bool> InShop = new NetworkVariable<bool>(
+        false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
     public readonly NetworkVariable<int> Level = new NetworkVariable<int>(
         1, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
     public readonly NetworkVariable<bool> InCity = new NetworkVariable<bool>(
@@ -341,7 +343,8 @@ public partial class NetworkPlayer : NetworkBehaviour
             PlayerName.Value = new FixedString32Bytes(wanted);
 
         Transform rig = LocalPlayer.Transform;
-        SetIfChanged(InCity, rig != null && !OnlineOverlay.IsOpen); // in a shop or casino game: "inside"
+        SetIfChanged(InCity, rig != null);
+        SetIfChanged(InShop, OnlineOverlay.IsOpen); // in a shop or casino game: still visible, but can't be hurt
         if (rig == null)
             return;
 
@@ -458,8 +461,8 @@ public partial class NetworkPlayer : NetworkBehaviour
         if (!IsTeammate(col))
             return false;
         NetworkPlayer target = col.GetComponentInParent<NetworkPlayer>();
-        if (target.IsDead.Value || target.Combat == null)
-            return true; // still counts as hitting them, so the bullet doesn't pass through
+        if (target.IsDead.Value || target.InShop.Value || target.Combat == null)
+            return true; // still counts as hitting them, so the bullet doesn't pass through (in a shop: immune)
         target.Combat.HitRpc(damage);
         return true;
     }

@@ -184,6 +184,10 @@ public class PlayerHealth : MonoBehaviour
         if (playerStats.isRespawning)
             return;
 
+        // Online, while a shop or casino game is open you're standing outside it, immune to everything
+        if (OnlineOverlay.IsOpen)
+            return;
+
         if (playerStats.isBlocking)
         {
             if (blockSound != null && ShieldAudioSource != null)
@@ -231,6 +235,10 @@ public class PlayerHealth : MonoBehaviour
     {
         // Bomb, wrong wire and enemies can all call this; only respawn once
         if (playerStats.isRespawning)
+            return;
+
+        // Online, in a shop or casino game: immune (e.g. a teammate's bomb going off)
+        if (OnlineOverlay.IsOpen)
             return;
 
         playerStats.isRespawning = true;
