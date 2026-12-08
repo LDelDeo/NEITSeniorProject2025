@@ -52,6 +52,8 @@ scripts against stand-in Unity libraries, so the test list below is the real che
   for any of your cars; hover to preview; Factory puts the original paint back. Colours already on a
   car from the old paint shop count as bought.
 - Upgrade screen: title and upgrade rows moved down so nothing overlaps.
+- MY OFFICER (character creator) redone like the shops: SKIN / SHIRT / PANTS tabs at the top, a
+  named colour list with Select buttons (all free), and a live turning 3D preview of your officer.
 
 ### Online co-op (up to 4 players, room codes)
 

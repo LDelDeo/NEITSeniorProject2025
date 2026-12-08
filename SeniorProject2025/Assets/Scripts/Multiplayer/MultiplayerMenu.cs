@@ -37,7 +37,6 @@ public class MultiplayerMenu : MonoBehaviour
     private Canvas canvas;
     // Character customiser (Phase 6)
     private GameObject lookPanel;
-    private readonly List<(Image swatch, int row, int index)> swatches = new List<(Image, int, int)>();
     private RectTransform coopButton;
     private RectTransform newGameRect;
     private RectTransform continueRect;
@@ -203,52 +202,141 @@ public class MultiplayerMenu : MonoBehaviour
         connectPanel.SetActive(false);
         lookPanel.SetActive(true);
         lookOpen = true;
-        RefreshSwatches();
+        if (preview == null)
+        {
+            preview = OfficerPreview.Create(PreviewWidth, PreviewHeight);
+            if (preview != null)
+            {
+                previewImage.texture = preview.Texture;
+                previewImage.color = Color.white;
+            }
+        }
+        ShowLookTab(lookTab);
     }
 
     private void CloseLook()
     {
         lookPanel.SetActive(false);
         lookOpen = false;
+        if (preview != null)
+        {
+            Destroy(preview.gameObject);
+            preview = null;
+        }
+        if (previewImage != null)
+        {
+            previewImage.texture = null;
+            previewImage.color = new Color(0f, 0f, 0f, 0f);
+        }
     }
+
+    // Layout: like the shops. Tabs (Skin / Shirt / Pants) across the top, the colours as a list with
+    // Select buttons on the left (everything's free), and a turning preview of your officer on the right.
+    private const int PreviewWidth = 512, PreviewHeight = 640;
+    private const float LookRowHeight = 64f, LookRowStep = 72f, LookListWidth = 560f;
+
+    private OfficerPreview preview;
+    private RawImage previewImage;
+    private int lookTab;
+    private readonly List<Button> lookTabButtons = new List<Button>();
+    private readonly List<GameObject> lookLists = new List<GameObject>();
+    private readonly List<(int tab, int index, Button select, TextMeshProUGUI label)> lookRows =
+        new List<(int, int, Button, TextMeshProUGUI)>();
 
     private void BuildLookPanel(Transform root)
     {
         Vector2 center = new Vector2(0.5f, 0.5f);
-        lookPanel = RuntimeUI.Panel("LookPanel", root, center, Vector2.zero, new Vector2(1000, 780), RuntimeUI.PanelColor).gameObject;
+        lookPanel = RuntimeUI.Panel("LookPanel", root, center, Vector2.zero, new Vector2(1240, 900), RuntimeUI.PanelColor).gameObject;
         Transform p = lookPanel.transform;
-        TextMeshProUGUI title = RuntimeUI.Text("Title", p, "YOUR OFFICER", 72, center, new Vector2(0, 305), new Vector2(940, 90));
+        TextMeshProUGUI title = RuntimeUI.Text("Title", p, "YOUR OFFICER", 72, center, new Vector2(0, 385), new Vector2(1100, 90));
         if (MultiplayerUIStyle.Current.titleFont != null)
             title.font = MultiplayerUIStyle.Current.titleFont;
         title.color = MultiplayerUIStyle.Current.accentColor;
-        RuntimeUI.Text("Subtitle", p, "How teammates see you in co-op", 30, center, new Vector2(0, 240), new Vector2(940, 45));
+        RuntimeUI.Text("Subtitle", p, "How teammates see you in co-op. Everything here is free.", 28, center, new Vector2(0, 325), new Vector2(1100, 40));
 
-        AddSwatchRow(p, "Skin", 0, OfficerLook.Skins, 140);
-        AddSwatchRow(p, "Shirt", 1, OfficerLook.Shirts, 20);
-        AddSwatchRow(p, "Pants", 2, OfficerLook.Pants, -100);
+        // Tabs
+        string[] tabs = { "SKIN", "SHIRT", "PANTS" };
+        for (int i = 0; i < tabs.Length; i++)
+        {
+            int tab = i;
+            Button b = RuntimeUI.Button("Tab " + tabs[i], p, tabs[i], center, new Vector2((i - 1) * 250f, 250f), new Vector2(230f, 70f), () => ShowLookTab(tab));
+            lookTabButtons.Add(b);
+        }
 
-        RuntimeUI.Text("Hint", p, "First swatch = the standard uniform", 24, center, new Vector2(0, -190), new Vector2(940, 40));
-        RuntimeUI.Button("DoneButton", p, "DONE", center, new Vector2(0, -300), new Vector2(300, 90), CloseLook);
+        // One list per tab, in the same spot
+        Vector2 listPos = new Vector2(-290f, -40f);
+        Vector2 listSize = new Vector2(LookListWidth + 20f, 500f);
+        lookLists.Add(BuildLookList(p, 0, OfficerLook.SkinNames, OfficerLook.Skins, listPos, listSize));
+        lookLists.Add(BuildLookList(p, 1, OfficerLook.ShirtNames, OfficerLook.Shirts, listPos, listSize));
+        lookLists.Add(BuildLookList(p, 2, OfficerLook.PantsNames, OfficerLook.Pants, listPos, listSize));
+
+        // Preview
+        RuntimeUI.Panel("PreviewBack", p, center, new Vector2(300f, -40f), new Vector2(440f, 520f), new Color(0f, 0f, 0f, 0.35f));
+        RectTransform previewRect = RuntimeUI.Rect("Preview", p, center, new Vector2(300f, -40f), new Vector2(416f, 520f));
+        previewImage = previewRect.gameObject.AddComponent<RawImage>();
+        previewImage.raycastTarget = false;
+        previewImage.color = new Color(0f, 0f, 0f, 0f);
+
+        RuntimeUI.Button("DoneButton", p, "DONE", center, new Vector2(0, -370), new Vector2(300, 80), CloseLook);
         lookPanel.SetActive(false);
     }
 
-    private void AddSwatchRow(Transform parent, string label, int row, Color[] colours, float y)
+    private GameObject BuildLookList(Transform parent, int tab, string[] names, Color[] colours, Vector2 pos, Vector2 size)
     {
         Vector2 center = new Vector2(0.5f, 0.5f);
-        RuntimeUI.Text(label + "Label", parent, label, 36, center, new Vector2(-400, y), new Vector2(160, 70), TextAlignmentOptions.Left);
-        const float size = 58f, gap = 66f;
-        float x0 = -290f;
+        RectTransform view = RuntimeUI.Rect("List" + tab, parent, center, pos, size);
+        Image catcher = view.gameObject.AddComponent<Image>();
+        catcher.color = new Color(0f, 0f, 0f, 0f); // catches the scroll wheel
+        view.gameObject.AddComponent<RectMask2D>();
+        ScrollRect scroll = view.gameObject.AddComponent<ScrollRect>();
+
+        RectTransform content = RuntimeUI.Rect("Content", view, new Vector2(0.5f, 1f), Vector2.zero, new Vector2(size.x, colours.Length * LookRowStep + 8f));
+        content.pivot = new Vector2(0.5f, 1f);
+        content.anchoredPosition = Vector2.zero;
+        scroll.content = content;
+        scroll.viewport = view;
+        scroll.horizontal = false;
+        scroll.movementType = ScrollRect.MovementType.Clamped;
+        scroll.scrollSensitivity = 30f;
+
+        Vector2 top = new Vector2(0.5f, 1f);
         for (int i = 0; i < colours.Length; i++)
         {
             int index = i;
-            Color c = i == 0 ? new Color(0.35f, 0.35f, 0.38f) : colours[i];
-            Image img = RuntimeUI.Panel(label + i, parent, center, new Vector2(x0 + i * gap, y), new Vector2(size, size), c);
-            Button b = img.gameObject.AddComponent<Button>();
-            b.onClick.AddListener(() => PickLook(row, index));
+            float y = -LookRowHeight * 0.5f - 4f - i * LookRowStep;
+            Image row = RuntimeUI.Panel("Row" + i, content, top, new Vector2(0f, y), new Vector2(LookListWidth, LookRowHeight), new Color(1f, 1f, 1f, 0.08f));
+
+            Color chip = i == 0 ? new Color(0.35f, 0.35f, 0.38f) : colours[i];
+            Image swatch = RuntimeUI.Panel("Swatch", row.transform, center, new Vector2(-LookListWidth * 0.5f + 40f, 0f), new Vector2(42f, 42f), chip);
+            swatch.raycastTarget = false;
             if (i == 0)
-                RuntimeUI.Text("Std", img.transform, "STD", 20, center, Vector2.zero, new Vector2(size, size));
-            swatches.Add((img, row, i));
+                RuntimeUI.Text("Std", swatch.transform, "STD", 16, center, Vector2.zero, new Vector2(42f, 42f));
+
+            string label = i < names.Length ? names[i] : "Colour " + i;
+            RuntimeUI.Text("Name", row.transform, label, 30, center, new Vector2(-40f, 0f), new Vector2(300f, LookRowHeight), TextAlignmentOptions.Left);
+
+            Button select = RuntimeUI.Button("Select", row.transform, "Select", center, new Vector2(LookListWidth * 0.5f - 95f, 0f), new Vector2(170f, 48f), () => PickLook(tab, index));
+            TextMeshProUGUI selectText = select.GetComponentInChildren<TextMeshProUGUI>();
+            if (selectText != null)
+                selectText.fontSize = 26;
+            lookRows.Add((tab, index, select, selectText));
         }
+        view.gameObject.SetActive(false);
+        return view.gameObject;
+    }
+
+    private void ShowLookTab(int tab)
+    {
+        lookTab = tab;
+        for (int i = 0; i < lookLists.Count; i++)
+            lookLists[i].SetActive(i == tab);
+        for (int i = 0; i < lookTabButtons.Count; i++)
+        {
+            // The open tab is drawn bigger, like the picked swatch used to be
+            lookTabButtons[i].transform.localScale = Vector3.one * (i == tab ? 1.08f : 0.95f);
+            lookTabButtons[i].interactable = i != tab;
+        }
+        RefreshLookRows();
     }
 
     private void PickLook(int row, int index)
@@ -256,16 +344,21 @@ public class MultiplayerMenu : MonoBehaviour
         if (row == 0) OfficerLook.Skin = index;
         else if (row == 1) OfficerLook.Shirt = index;
         else OfficerLook.PantsChoice = index;
-        RefreshSwatches();
+        RefreshLookRows();
+        if (preview != null)
+            preview.Refresh();
     }
 
-    // The chosen swatch in each row is drawn bigger
-    private void RefreshSwatches()
+    private void RefreshLookRows()
     {
         int[] chosen = { OfficerLook.Skin, OfficerLook.Shirt, OfficerLook.PantsChoice };
-        foreach (var s in swatches)
-            if (s.swatch != null)
-                s.swatch.rectTransform.localScale = Vector3.one * (s.index == chosen[s.row] ? 1.3f : 1f);
+        foreach (var r in lookRows)
+        {
+            bool selected = r.index == chosen[r.tab];
+            r.select.interactable = !selected;
+            if (r.label != null)
+                r.label.text = selected ? "Selected" : "Select";
+        }
     }
 
     // Back: return to the Play screen (or the main menu if we came from somewhere else)

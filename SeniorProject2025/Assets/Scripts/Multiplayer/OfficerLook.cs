@@ -32,6 +32,14 @@ public static class OfficerLook
         new Color(0.85f, 0.85f, 0.82f),
     };
 
+    // Names for the customiser list (same order as the colours above)
+    public static readonly string[] SkinNames =
+        { "Standard", "Fair", "Light", "Medium", "Tan", "Brown", "Dark" };
+    public static readonly string[] ShirtNames =
+        { "Standard", "Navy", "Sky Blue", "Black", "White", "Grey", "Red", "Forest Green", "Khaki", "Orange", "Purple" };
+    public static readonly string[] PantsNames =
+        { "Standard", "Navy", "Black", "Grey", "Khaki", "Olive", "Denim", "Off White" };
+
     public const string SkinKey = "LookSkin";
     public const string ShirtKey = "LookShirt";
     public const string PantsKey = "LookPants";
