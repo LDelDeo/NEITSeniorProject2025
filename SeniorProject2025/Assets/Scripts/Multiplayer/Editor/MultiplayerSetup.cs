@@ -334,8 +334,9 @@ public static class MultiplayerSetup
             nt.SyncScaleY = false;
             nt.SyncScaleZ = false;
             nt.Interpolate = true;
-            // Smoother, more responsive than the default "legacy" lerp for walking characters
-            nt.PositionInterpolationType = NetworkTransform.InterpolationTypes.SmoothDampening;
+            // Lerp, not SmoothDampening: smooth dampening could get stuck overshooting back and
+            // forth on a player who'd stopped, so they bobbed up and down while standing still
+            nt.PositionInterpolationType = NetworkTransform.InterpolationTypes.Lerp;
             nt.RotationInterpolationType = NetworkTransform.InterpolationTypes.Lerp;
             nt.PositionMaxInterpolationTime = 0.1f;
             nt.RotationMaxInterpolationTime = 0.1f;
