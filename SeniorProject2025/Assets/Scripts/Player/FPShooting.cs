@@ -55,6 +55,10 @@ public class FPShooting : MonoBehaviour
     [SerializeField] private GameObject hitEffectPrimary;   // Impact
     [SerializeField] private GameObject hitEffectSecondary; // Bullet Hole
 
+    // Online co-op shows teammates' shots with the same effects
+    public GameObject HitEffect => hitEffectPrimary;
+    public GameObject BulletHoleEffect => hitEffectSecondary;
+
     // Weapon Types
     public enum WeaponType { Gun, Melee, None }
     public WeaponType currentWeapon = WeaponType.Gun;
@@ -178,9 +182,10 @@ public class FPShooting : MonoBehaviour
         if (currentWeapon != WeaponType.None &&
             Physics.Raycast(CenterRay, out RaycastHit hit, range, WeaponRaycastMask))
         {
-            onTarget = currentWeapon == WeaponType.Gun
-                ? IsGunTarget(hit.collider)
-                : IsBatonTarget(hit.collider);
+            onTarget = NetworkPlayer.IsTeammate(hit.collider) ||
+                       (currentWeapon == WeaponType.Gun
+                           ? IsGunTarget(hit.collider)
+                           : IsBatonTarget(hit.collider));
         }
 
         reticle.color = onTarget ? Color.red : Color.white;
@@ -222,10 +227,23 @@ public class FPShooting : MonoBehaviour
         gunAnim.SetTrigger("ShootTrigger");
         gunAudio.PlayOneShot(gunShot);
 
-        if (!Physics.Raycast(CenterRay, out RaycastHit hit, playerStats.playerRangedRange, WeaponRaycastMask))
+        bool hitSomething = Physics.Raycast(CenterRay, out RaycastHit hit, playerStats.playerRangedRange, WeaponRaycastMask);
+
+        // Online: everyone else sees and hears the shot
+        NetworkPlayer.ReportLocalShot(hitSomething, hit.point, hit.normal,
+            cam.transform.position + cam.transform.forward * playerStats.playerRangedRange);
+
+        if (!hitSomething)
             return;
 
         Collider col = hit.collider;
+
+        // Friendly fire
+        if (NetworkPlayer.TryHitTeammate(col, NetworkPlayer.FriendlyGunDamage * playerStats.playerRangedDamage))
+        {
+            Hitmarker();
+            return;
+        }
 
         if (col.CompareTag("GoblinGraffitiEnemy"))
         {
@@ -265,12 +283,20 @@ public class FPShooting : MonoBehaviour
             return;
 
         meleeAnim.SetTrigger("Melee");
+        NetworkPlayer.ReportLocalMelee();
 
         if (!Physics.Raycast(CenterRay, out RaycastHit hit, playerStats.playerMeleeRange, WeaponRaycastMask))
             return;
 
         // Baton can't damage orcs, but can damage humans, elves & other species
         Collider col = hit.collider;
+
+        // Friendly fire
+        if (NetworkPlayer.TryHitTeammate(col, NetworkPlayer.FriendlyBatonDamage * playerStats.playerMeleeDamage))
+        {
+            Hitmarker();
+            return;
+        }
 
         if (col.CompareTag("GoblinGraffitiEnemy"))
         {

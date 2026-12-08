@@ -42,6 +42,17 @@ public static class MultiplayerSetup
     private const string IdleClip = "HumanIdle_FBX";
     private const string WalkClip = "HumanWalk_0_FBX";
     private const string RunClip = "HumanRun_FBX";
+    private const string ShootClip = "HumanShooting1h_FBX";
+    private const string SwingClip = "HumanPullingOut1h_002_FBX";
+    private const string DeathClip = "HumanDeath_FBX";
+
+    private const string MaskPath = GeneratedFolder + "/OfficerUpperBody.mask";
+    private const string PistolPath = "Assets/3D Models/PlayerWeapons/Pistol.fbx";
+    private const string BatonPath = "Assets/3D Models/PlayerWeapons/Baton.fbx";
+    private const string GunHoldName = "WeaponHold_Gun";
+    private const string BatonHoldName = "WeaponHold_Baton";
+    private const float PistolLength = 0.22f;
+    private const float BatonLength = 0.55f;
 
     // FPController: walk 5 m/s, sprint 10 m/s. Blend points a little under those.
     private const float WalkBlendSpeed = 4.5f;
@@ -196,9 +207,109 @@ public static class MultiplayerSetup
         if (walk != null) tree.AddChild(walk, WalkBlendSpeed);
         if (run != null) tree.AddChild(run, RunBlendSpeed);
 
-        controller.layers[0].stateMachine.defaultState = locomotion;
+        AnimatorStateMachine baseSm = controller.layers[0].stateMachine;
+        baseSm.defaultState = locomotion;
+
+        // Phase 2 parameters (set by NetworkPlayerCombat)
+        controller.AddParameter("Weapon", AnimatorControllerParameterType.Int); // 0 gun, 1 baton, 2 none
+        controller.AddParameter("Shoot", AnimatorControllerParameterType.Trigger);
+        controller.AddParameter("Melee", AnimatorControllerParameterType.Trigger);
+        controller.AddParameter("Dead", AnimatorControllerParameterType.Bool);
+        controller.AddParameter("AimHold", AnimatorControllerParameterType.Float); // always 0: freezes the aim pose
+
+        AnimationClip shoot = FindClip(clips, ShootClip, warnings);
+        AnimationClip swing = FindClip(clips, SwingClip, warnings);
+        AnimationClip death = FindClip(clips, DeathClip, warnings);
+
+        // Death on the whole body
+        if (death != null)
+        {
+            AnimatorState dead = baseSm.AddState("Death");
+            dead.motion = death;
+            AnimatorStateTransition toDead = baseSm.AddAnyStateTransition(dead);
+            toDead.AddCondition(AnimatorConditionMode.If, 0, "Dead");
+            toDead.canTransitionToSelf = false;
+            toDead.duration = 0.1f;
+            AnimatorStateTransition revive = dead.AddTransition(locomotion);
+            revive.AddCondition(AnimatorConditionMode.IfNot, 0, "Dead");
+            revive.duration = 0.1f;
+        }
+
+        // Upper body: aim the pistol, shoot, swing the baton. Legs keep walking underneath.
+        controller.AddLayer("UpperBody");
+        AnimatorControllerLayer[] layers = controller.layers;
+        layers[1].defaultWeight = 1f;
+        layers[1].avatarMask = BuildUpperBodyMask();
+        controller.layers = layers;
+        AnimatorStateMachine upper = controller.layers[1].stateMachine;
+
+        AnimatorState empty = upper.AddState("Empty");
+        empty.writeDefaultValues = false; // no motion: let the walking arms show through
+        upper.defaultState = empty;
+
+        if (shoot != null)
+        {
+            // Holding the gun: the first frame of the shooting clip, frozen
+            AnimatorState aim = upper.AddState("GunAim");
+            aim.motion = shoot;
+            aim.timeParameterActive = true;
+            aim.timeParameter = "AimHold";
+
+            AnimatorState fire = upper.AddState("GunShoot");
+            fire.motion = shoot;
+
+            AnimatorStateTransition draw = empty.AddTransition(aim);
+            draw.AddCondition(AnimatorConditionMode.Equals, 0, "Weapon");
+            draw.duration = 0.15f;
+            AnimatorStateTransition holster = aim.AddTransition(empty);
+            holster.AddCondition(AnimatorConditionMode.NotEqual, 0, "Weapon");
+            holster.duration = 0.15f;
+            AnimatorStateTransition pull = aim.AddTransition(fire);
+            pull.AddCondition(AnimatorConditionMode.If, 0, "Shoot");
+            pull.duration = 0.05f;
+            AnimatorStateTransition refire = fire.AddTransition(fire);
+            refire.AddCondition(AnimatorConditionMode.If, 0, "Shoot");
+            refire.duration = 0.05f;
+            AnimatorStateTransition back = fire.AddTransition(aim);
+            back.hasExitTime = true;
+            back.exitTime = 0.9f;
+            back.duration = 0.1f;
+        }
+
+        if (swing != null)
+        {
+            AnimatorState melee = upper.AddState("BatonSwing");
+            melee.motion = swing;
+            melee.speed = 1.5f;
+            AnimatorStateTransition start = empty.AddTransition(melee);
+            start.AddCondition(AnimatorConditionMode.If, 0, "Melee");
+            start.duration = 0.05f;
+            AnimatorStateTransition done = melee.AddTransition(empty);
+            done.hasExitTime = true;
+            done.exitTime = 0.9f;
+            done.duration = 0.1f;
+        }
+
         EditorUtility.SetDirty(controller);
         return controller;
+    }
+
+    private static AvatarMask BuildUpperBodyMask()
+    {
+        if (AssetDatabase.LoadAssetAtPath<Object>(MaskPath) != null)
+            AssetDatabase.DeleteAsset(MaskPath);
+
+        var mask = new AvatarMask();
+        for (int i = 0; i < (int)AvatarMaskBodyPart.LastBodyPart; i++)
+            mask.SetHumanoidBodyPartActive((AvatarMaskBodyPart)i, false);
+        mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.Body, true); // spine, so the torso turns with the arms
+        mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.Head, true);
+        mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.LeftArm, true);
+        mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.RightArm, true);
+        mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.LeftFingers, true);
+        mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.RightFingers, true);
+        AssetDatabase.CreateAsset(mask, MaskPath);
+        return mask;
     }
 
     private static AnimationClip FindClip(AnimationClip[] clips, string name, List<string> warnings)
@@ -220,6 +331,10 @@ public static class MultiplayerSetup
             warnings.Add("No officer body model, so the player prefab wasn't built.");
             return null;
         }
+
+        // Keep any hand-tuned weapon grip from the previous prefab
+        HoldPose gunPose = ReadHoldPose(GunHoldName);
+        HoldPose batonPose = ReadHoldPose(BatonHoldName);
 
         var root = new GameObject("NetworkPlayer");
         try
@@ -276,12 +391,102 @@ public static class MultiplayerSetup
             so.FindProperty("bodyAnimator").objectReferenceValue = animator;
             so.ApplyModifiedPropertiesWithoutUndo();
 
+            // Weapons in the right hand (Phase 2)
+            Transform hand = animator.isHuman ? animator.GetBoneTransform(HumanBodyBones.RightHand) : null;
+            GameObject gunHold = null, batonHold = null;
+            if (hand == null)
+            {
+                warnings.Add("No right hand bone found, so teammates won't show a weapon in hand.");
+            }
+            else
+            {
+                gunHold = BuildHold(hand, GunHoldName, PistolPath, PistolLength, gunPose, warnings);
+                batonHold = BuildHold(hand, BatonHoldName, BatonPath, BatonLength, batonPose, warnings);
+            }
+
+            NetworkPlayerCombat combat = root.AddComponent<NetworkPlayerCombat>();
+            var combatSo = new SerializedObject(combat);
+            combatSo.FindProperty("gunInHand").objectReferenceValue = gunHold;
+            combatSo.FindProperty("batonInHand").objectReferenceValue = batonHold;
+            combatSo.ApplyModifiedPropertiesWithoutUndo();
+
             return PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefabPath);
         }
         finally
         {
             Object.DestroyImmediate(root);
         }
+    }
+
+    // ---------------------------------------------------------------- Weapons in hand
+
+    private struct HoldPose
+    {
+        public bool Found;
+        public Vector3 Position;
+        public Quaternion Rotation;
+    }
+
+    private static HoldPose ReadHoldPose(string holdName)
+    {
+        GameObject existing = AssetDatabase.LoadAssetAtPath<GameObject>(PlayerPrefabPath);
+        if (existing == null)
+            return default;
+        Transform t = existing.GetComponentsInChildren<Transform>(true).FirstOrDefault(x => x.name == holdName);
+        if (t == null)
+            return default;
+        return new HoldPose { Found = true, Position = t.localPosition, Rotation = t.localRotation };
+    }
+
+    /// <summary>
+    /// An empty "hold" object on the hand with the weapon model inside, scaled to a real-world size.
+    /// Adjust the hold's position/rotation in the prefab to fix the grip; setup keeps your changes.
+    /// </summary>
+    private static GameObject BuildHold(Transform hand, string holdName, string modelPath, float length, HoldPose pose, List<string> warnings)
+    {
+        GameObject model = AssetDatabase.LoadAssetAtPath<GameObject>(modelPath);
+        if (model == null)
+        {
+            warnings.Add("Couldn't find " + modelPath);
+            return null;
+        }
+
+        var hold = new GameObject(holdName);
+        hold.transform.SetParent(hand, false);
+        hold.transform.localPosition = pose.Found ? pose.Position : Vector3.zero;
+        hold.transform.localRotation = pose.Found ? pose.Rotation : Quaternion.identity;
+
+        var weapon = (GameObject)PrefabUtility.InstantiatePrefab(model);
+        PrefabUtility.UnpackPrefabInstance(weapon, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+        weapon.name = "Model";
+        foreach (Collider c in weapon.GetComponentsInChildren<Collider>(true))
+            Object.DestroyImmediate(c);
+
+        // Measure at world scale 1, then scale the longest side to the wanted length
+        weapon.transform.position = Vector3.zero;
+        weapon.transform.rotation = Quaternion.identity;
+        weapon.transform.localScale = Vector3.one;
+        Renderer[] renderers = weapon.GetComponentsInChildren<Renderer>(true);
+        if (renderers.Length > 0)
+        {
+            Bounds b = renderers[0].bounds;
+            foreach (Renderer r in renderers)
+                b.Encapsulate(r.bounds);
+            float longest = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
+            if (longest > 0.0001f)
+                weapon.transform.localScale = Vector3.one * (length / longest);
+        }
+
+        // Into the hold, keeping its world size (the hand bone has its own scale)
+        weapon.transform.SetParent(hold.transform, true);
+        weapon.transform.localPosition = Vector3.zero;
+        weapon.transform.localRotation = Quaternion.identity;
+
+        foreach (Renderer r in weapon.GetComponentsInChildren<Renderer>(true))
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+
+        hold.SetActive(false);
+        return hold;
     }
 
     private static bool BuildManagerPrefab(GameObject playerPrefab)

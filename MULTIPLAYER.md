@@ -1,4 +1,4 @@
-# Online co-op, Phase 1: lobby and players
+# Online co-op, Phases 1 and 2: lobby, players and combat
 
 Branch: `claude/project-thread-0e619c` (based on `PostNEITRemastered`). `main` and `PostNEITRemastered` are untouched.
 
@@ -68,11 +68,33 @@ Each copy signs in as its own anonymous player, so two copies on one PC can join
 - [ ] Host quits to the menu. The other copy returns to the menu with "Disconnected from the room".
 - [ ] **Single-player still works exactly as before:** Continue and New Game, crimes, the car, the casino, shops and saving.
 
-## Not in Phase 1 (on purpose)
+## Phase 2: combat
+
+**What it adds**
+
+- Teammates see the weapon you're holding (pistol or baton) in your avatar's right hand, and it swaps when you swap.
+- Your shots play on everyone's screen, with an aiming pose, a recoil animation, the gunshot sound (3D, so you hear where it came from), a muzzle flash and bullet impacts. Baton swings play a swing animation.
+- **Friendly fire.** The reticle turns red over a teammate. A pistol hit does 20 damage and a baton hit does 15, scaled by the shooter's damage upgrades and capped at 80 per hit. You get a hitmarker on a teammate hit.
+- **Per-player death and respawn.** Each player dies and respawns on their own, using the normal death screen. Teammates see your death animation, and your body can't be hit while you're dead. Online, players respawn about 1.5 m apart so you don't spawn inside each other.
+- A kill feed toast shows who died, and who got the kill if a teammate hit them in the last 5 seconds.
+
+**After pulling, rerun the setup.** Choose *Clocked In > Multiplayer > Set Up Multiplayer* again. It rebuilds the player animator (adds an upper-body layer for aiming and swinging, and a death state) and puts the pistol and baton in the avatar's right hand.
+
+**Tuning the grip.** If the gun or baton sits wrong in the hand, open the `NetworkPlayer` prefab and move or rotate `WeaponHold_Gun` and `WeaponHold_Baton` (under the RightHand bone). Rerunning the setup keeps your changes.
+
+**Phase 2 test checklist**
+
+1. Swap weapons and check that your teammate sees the gun or baton in your hand change.
+2. Shoot at a wall. Your teammate should see the aim pose, hear the shot from your direction and see the impact.
+3. Aim at a teammate. The reticle should turn red. Shoot them and check that their health drops by about 20 and you get a hitmarker.
+4. Hit a teammate with the baton and check that it does about 15 damage.
+5. Kill a teammate. They should get the death screen, everyone should see the death animation and a kill feed toast, and they should respawn and be shootable again.
+6. Shoot at a dead teammate's body. Bullets should pass through.
+
+## Not in Phase 2 (on purpose)
 
 These are the next phases:
 
-- **Shooting and combat** aren't synced yet (Phase 2). Teammates have a solid body you can't shoot yet.
 - **Crimes, enemies, NPCs and traffic** still run separately on each machine (Phase 3). Each player sees their own crimes and enemies.
 - **Cars** aren't shared yet (Phase 4). You only see your own car, so a teammate who is driving shows as a map arrow only.
 - **Money, XP and upgrades** still use the single-player save (Phase 4 splits them per player). Your co-op earnings go into your normal save. Your saved position and car spot aren't overwritten by co-op.

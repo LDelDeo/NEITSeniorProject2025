@@ -73,6 +73,17 @@ public class NetworkPlayer : NetworkBehaviour
     public readonly NetworkVariable<float> MoveSpeed = new NetworkVariable<float>(
         0f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
 
+    // Weapon in hand (FPShooting.WeaponType as a byte) and whether the player is dead / respawning
+    public readonly NetworkVariable<byte> Weapon = new NetworkVariable<byte>(
+        (byte)FPShooting.WeaponType.None, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+    public readonly NetworkVariable<bool> IsDead = new NetworkVariable<bool>(
+        false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+
+    // Friendly fire damage per hit, multiplied by the shooter's weapon upgrade level (1x - 4x).
+    // Players have 200 HP: 4-10 gunshots or 4-14 baton hits to take a teammate down.
+    public const float FriendlyGunDamage = 20f;
+    public const float FriendlyBatonDamage = 15f;
+
     // Only resend the speed when it changes this much
     private const float SpeedSendStep = 0.25f;
 
@@ -105,6 +116,10 @@ public class NetworkPlayer : NetworkBehaviour
     private float smoothedSpeed;
     private bool bodyVisible;
     private ShadowCastingMode currentShadowMode = (ShadowCastingMode)(-1);
+
+    public Animator BodyAnimator => bodyAnimator;
+    public bool IsBodyVisible => bodyVisible;
+    public NetworkPlayerCombat Combat { get; private set; }
 
     public string DisplayName
     {
@@ -139,6 +154,7 @@ public class NetworkPlayer : NetworkBehaviour
 
         bodyRenderers = body != null ? body.GetComponentsInChildren<Renderer>(true) : new Renderer[0];
         colliders = GetComponents<Collider>();
+        Combat = GetComponent<NetworkPlayerCombat>();
         bodyHeight = 2f;
         if (bodyAnimator != null && bodyAnimator.isHuman)
         {
@@ -274,6 +290,12 @@ public class NetworkPlayer : NetworkBehaviour
 
         SetIfChanged(InCar, LocalPlayer.IsInCar);
 
+        FPShooting shooting = LocalPlayer.Shooting;
+        if (shooting != null)
+            SetIfChanged(Weapon, (byte)shooting.currentWeapon);
+        if (stats != null)
+            SetIfChanged(IsDead, stats.isRespawning);
+
         // Real movement speed from the CharacterController (not the camera bob or network smoothing)
         float speed = 0f;
         if (rigController != null && rigController.enabled && !LocalPlayer.IsInCar)
@@ -313,6 +335,41 @@ public class NetworkPlayer : NetworkBehaviour
             bottom.y = hit.point.y;
 
         return bottom;
+    }
+
+    // ---------------------------------------------------------------- Combat helpers (called by FPShooting)
+
+    /// <summary>True if this collider belongs to another player's body.</summary>
+    public static bool IsTeammate(Collider col)
+    {
+        if (col == null || !MultiplayerSession.IsOnline)
+            return false;
+        NetworkPlayer p = col.GetComponentInParent<NetworkPlayer>();
+        return p != null && !p.IsOwner;
+    }
+
+    /// <summary>Your shot or baton hit a teammate: damage them on their machine. Returns true if it did.</summary>
+    public static bool TryHitTeammate(Collider col, float damage)
+    {
+        if (!IsTeammate(col))
+            return false;
+        NetworkPlayer target = col.GetComponentInParent<NetworkPlayer>();
+        if (target.IsDead.Value || target.Combat == null)
+            return true; // still counts as hitting them, so the bullet doesn't pass through
+        target.Combat.HitRpc(damage);
+        return true;
+    }
+
+    public static void ReportLocalShot(bool hit, Vector3 point, Vector3 normal, Vector3 missEnd)
+    {
+        if (Local != null && Local.Combat != null && Local.IsSpawned)
+            Local.Combat.ShotRpc(hit ? point : missEnd, hit, normal);
+    }
+
+    public static void ReportLocalMelee()
+    {
+        if (Local != null && Local.Combat != null && Local.IsSpawned)
+            Local.Combat.MeleeRpc();
     }
 
     // ---------------------------------------------------------------- Everyone
@@ -389,9 +446,15 @@ public class NetworkPlayer : NetworkBehaviour
             foreach (Renderer r in bodyRenderers)
                 if (r != null) r.enabled = show;
 
-            if (!IsOwner)
-                foreach (Collider col in colliders)
-                    col.enabled = show;
+        }
+
+        // Teammates are solid and can be shot, except while dead
+        if (!IsOwner)
+        {
+            bool solid = show && !IsDead.Value;
+            foreach (Collider col in colliders)
+                if (col.enabled != solid)
+                    col.enabled = solid;
         }
 
         // Owner: shadow only, so you don't see the inside of your own head

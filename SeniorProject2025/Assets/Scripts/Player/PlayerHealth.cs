@@ -62,6 +62,7 @@ public class PlayerHealth : MonoBehaviour
     };
 
     private static readonly Vector3 CarRespawnPosition = new Vector3(2.5f, 1f, -3f);
+    private const float OnlineRespawnSpacing = 1.5f;
 
     void Awake()
     {
@@ -324,7 +325,10 @@ public class PlayerHealth : MonoBehaviour
         // Disable movement & respawn
         CharacterController controller = GetComponent<CharacterController>();
         controller.enabled = false;
-        transform.position = Vector3.zero;
+        // Online, respawn side by side instead of everyone on the same spot
+        transform.position = MultiplayerSession.IsOnline
+            ? new Vector3(MultiplayerSession.LocalSlot * OnlineRespawnSpacing, 0f, 0f)
+            : Vector3.zero;
         controller.enabled = true;
 
         // Stop any heal in progress so it can't push health past max after the reset
