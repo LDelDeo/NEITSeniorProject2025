@@ -210,6 +210,7 @@ public partial class NetworkPlayer : NetworkBehaviour
         }
 
         PlayerName.OnValueChanged += OnNameChanged;
+        Blocking.OnValueChanged += OnBlockingChanged;
         RosterChanged?.Invoke();
     }
 
@@ -220,6 +221,8 @@ public partial class NetworkPlayer : NetworkBehaviour
             Local = null;
 
         PlayerName.OnValueChanged -= OnNameChanged;
+        Blocking.OnValueChanged -= OnBlockingChanged;
+        DestroyShieldVisual();
 
         if (nameplate != null)
             Destroy(nameplate.gameObject);
@@ -300,6 +303,7 @@ public partial class NetworkPlayer : NetworkBehaviour
                 EnemySync.HostTick(); // host: send the shared enemies' positions
             SyncOwnCar();
             SyncOwnLook();
+            SyncOwnShield();
         }
         else
         {
@@ -310,6 +314,7 @@ public partial class NetworkPlayer : NetworkBehaviour
 
         UpdateVisibility();
         UpdateLook();
+        UpdateShield();
         UpdateAnimation();
         UpdateMapMarker();
     }

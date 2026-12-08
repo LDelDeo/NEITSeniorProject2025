@@ -83,6 +83,7 @@ scripts against stand-in Unity libraries, so the test list below is the real che
   x1.4... up to x2, with the game adding the extra.
 - Character customiser (skin, shirt, pants), seen by everyone. On the co-op menu: MY OFFICER.
 - Teammates' guns show their real camo.
+- Teammates' riot shields show in front of them while up, with the open and close sounds.
 - CO-OP moved onto the Play screen under New Game and Continue, sliding in with them.
 - Easier-to-read font for the co-op UI.
 
@@ -103,6 +104,8 @@ Highest risk first.
 6. **Character customiser**: shirt and pants split at the waist in the right place on the model.
 7. **Co-op button on the Play screen**: position, slide-in animation, Back returns to the Play screen.
 7b. **Bounty**: label, banner, tie-break, payout, streak reset on death.
+7c. **Teammate shields**: shield shows in front of the officer (right size, facing forward, not
+    inside the body), hides when lowered, in a car or dead; open and close sounds play.
 8. **Join in progress / kick / host leaving** messages.
 9. **Idle bobbing** on teammates (not yet confirmed fixed).
 10. **Single-player regression pass**: new game, continue, every crime, casino, shops, upgrades,

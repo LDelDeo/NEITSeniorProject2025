@@ -103,6 +103,17 @@ public class NetworkPlayerCombat : NetworkBehaviour
             go.SetActive(active);
     }
 
+    /// <summary>A teammate raised or lowered their riot shield: play its sound where they are.</summary>
+    public void PlayShieldSound(bool up)
+    {
+        FPShooting local = LocalPlayer.Shooting;
+        AudioClip clip = local == null ? null : up ? local.shieldOpen : local.shieldClose;
+        if (clip == null)
+            return;
+        audioSource.volume = GameSave.GetFloat("SFXVolume", 1f);
+        audioSource.PlayOneShot(clip);
+    }
+
     // ---------------------------------------------------------------- Shots and swings
 
     /// <summary>Sent by the shooter to everyone else.</summary>
