@@ -48,6 +48,11 @@ public class FPController : MonoBehaviour
 
     public Vector3 moveDirection;
 
+    /// <summary>Ignore mouse and keyboard but keep gravity and ground contact (online pause menu).</summary>
+    public static bool InputBlocked;
+
+    private Rigidbody body;
+
     [Header("Offsets")]
     public Vector3 bobAndSwayOffset = Vector3.zero;
     public Vector3 externalShakeOffset = Vector3.zero;
@@ -61,6 +66,8 @@ public class FPController : MonoBehaviour
     {
         fpShooting = LocalPlayer.Shooting;
         controller = GetComponent<CharacterController>();
+        body = GetComponent<Rigidbody>();
+        InputBlocked = false; // a static, so don't carry a paused state into a newly loaded scene
         Cursor.lockState = CursorLockMode.Locked;
 
         mouseSensitivity = PlayerPrefs.GetFloat("Sensitivity", 2f);
@@ -93,6 +100,9 @@ public class FPController : MonoBehaviour
 
     void HandleMouseLook()
     {
+        if (InputBlocked)
+            return;
+
         float mouseX = Input.GetAxis("Mouse X") * mouseSensitivity;
         float mouseY = Input.GetAxis("Mouse Y") * mouseSensitivity;
 
@@ -105,8 +115,8 @@ public class FPController : MonoBehaviour
 
     void HandleMovement()
     {
-        float moveX = Input.GetAxisRaw("Horizontal"); 
-        float moveZ = Input.GetAxisRaw("Vertical");
+        float moveX = InputBlocked ? 0f : Input.GetAxisRaw("Horizontal");
+        float moveZ = InputBlocked ? 0f : Input.GetAxisRaw("Vertical");
 
         Vector3 inputDirection = new Vector3(moveX, 0f, moveZ).normalized;
         Vector3 worldDirection = transform.TransformDirection(inputDirection);
@@ -121,7 +131,7 @@ public class FPController : MonoBehaviour
             if (verticalVelocity < 0f)
                 verticalVelocity = -2f; // Keeps the controller pressed onto the ground
 
-            if (Input.GetButtonDown("Jump"))
+            if (!InputBlocked && Input.GetButtonDown("Jump"))
                 verticalVelocity = Mathf.Sqrt(jumpHeight * -2f * gravity);
         }
 
@@ -161,7 +171,12 @@ public class FPController : MonoBehaviour
 
     void HandleSprint()
     {
-        if (Input.GetKeyDown(KeyCode.LeftShift) && !isSprinting)
+        if (InputBlocked)
+        {
+            if (isSprinting)
+                SetSprintValues(false);
+        }
+        else if (Input.GetKeyDown(KeyCode.LeftShift) && !isSprinting)
             SetSprintValues(true);
         else if (Input.GetKeyUp(KeyCode.LeftShift) && isSprinting)
             SetSprintValues(false);
@@ -213,6 +228,16 @@ public class FPController : MonoBehaviour
         {
             ResetSprint();
             cc.enabled = false;
+        }
+
+        // Without the CharacterController the Rigidbody takes over; drop any leftover speed so the
+        // player doesn't drift while a crime screen or minigame has movement turned off
+        if (body == null)
+            body = GetComponent<Rigidbody>();
+        if (body != null && !body.isKinematic)
+        {
+            body.linearVelocity = Vector3.zero;
+            body.angularVelocity = Vector3.zero;
         }
     }
 }

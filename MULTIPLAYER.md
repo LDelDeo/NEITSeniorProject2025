@@ -33,7 +33,7 @@ Branch: `claude/project-thread-0e619c` (based on `PostNEITRemastered`). `main` a
 
 ### Tuning
 
-- **Body size.** The body is sized at runtime so its eyes match the first-person camera height. To make it bigger or smaller, change **Height Multiplier** on the `NetworkPlayer` prefab (1 = default).
+- **Body size.** The body is sized at runtime to the player's 2 m capsule. That's about as tall as the city's human NPCs. To make it bigger or smaller, change **Height Multiplier** on the `NetworkPlayer` prefab (default 1.02).
 - **Skin and clothes colours.** These come from the original Maya colours (`Assets/Editor/HumanMaterialColorFix.cs`). Human_02's skin uses the editable materials in `Humans/Materials`.
 - **Co-op UI look.** `Assets/Resources/Multiplayer/MultiplayerUIStyle.asset` points at the main menu's button sprite and the `crimesyndicate` and `PoliceFont` fonts. Change it in the Inspector to restyle the menu, toasts and nameplates.
 
@@ -64,7 +64,7 @@ Each copy signs in as its own anonymous player, so two copies on one PC can join
 - [ ] Get in your car. Your body disappears for the other player, but your map arrow keeps moving. Get out: the body is back.
 - [ ] Die and respawn. The body snaps to the respawn point instead of sliding across the map.
 - [ ] Walk into a casino, shop or upgrade trigger and press E. It shows "Not available in online co-op yet" and nothing loads.
-- [ ] Pause: the game keeps running (online only). Pause > Main Menu leaves the room.
+- [ ] Pause: the game keeps running (online only) and you stay put, without sliding. Pause > Main Menu leaves the room.
 - [ ] Host quits to the menu. The other copy returns to the menu with "Disconnected from the room".
 - [ ] **Single-player still works exactly as before:** Continue and New Game, crimes, the car, the casino, shops and saving.
 

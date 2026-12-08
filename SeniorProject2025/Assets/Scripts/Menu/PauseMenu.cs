@@ -75,6 +75,7 @@ public class PauseMenu : MonoBehaviour
 
         fPShooting.enabled = shootingWasEnabled;
         fPMovement.enabled = movementWasEnabled;
+        FPController.InputBlocked = false;
     }
 
     void Pause()
@@ -93,7 +94,17 @@ public class PauseMenu : MonoBehaviour
         Cursor.lockState = CursorLockMode.None;
 
         fPShooting.enabled = false;
-        fPMovement.enabled = false;
+
+        if (MultiplayerSession.IsOnline)
+        {
+            // Time keeps running online. Turning movement off would hand the player over to its
+            // Rigidbody, which slides it along the ground, so just ignore input instead.
+            FPController.InputBlocked = true;
+        }
+        else
+        {
+            fPMovement.enabled = false;
+        }
     }
 
     void Options()

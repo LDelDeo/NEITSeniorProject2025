@@ -50,10 +50,8 @@ public class NetworkPlayer : NetworkBehaviour
     [Header("Size")]
     [Tooltip("Height the setup tool scaled the body to. Used to work out the in-game scale.")]
     [SerializeField] private float designHeight = 1.8f;
-    [Tooltip("Fine-tune the body size: 1 = as tall as the first-person camera implies")]
-    [SerializeField] private float heightMultiplier = 1f;
-    [Tooltip("Where the eyes are, as a fraction of body height")]
-    [SerializeField] private float eyeHeightFraction = 0.93f;
+    [Tooltip("Body height as a multiple of the player's capsule height (2 m). 1.02 matches the city NPCs (~2.05 m).")]
+    [SerializeField] private float heightMultiplier = 1.02f;
 
     [Header("Nameplate")]
     [Tooltip("Gap between the top of the head and the nameplate")]
@@ -254,27 +252,25 @@ public class NetworkPlayer : NetworkBehaviour
     // ---------------------------------------------------------------- Everyone
 
     /// <summary>
-    /// Scales the body to match the first-person player. Every machine runs the same rig, so each
-    /// one can work this out from its own camera height: the body's eyes end up where the camera is.
+    /// Scales the body to the first-person player's capsule (2 m tall), which is also about the size
+    /// of the city's human NPCs. Every machine runs the same rig, so each one works this out locally.
     /// </summary>
     private void ApplySize()
     {
         FPController controller = LocalPlayer.Controller;
-        if (controller == null || controller.cameraTransform == null || body == null)
+        if (controller == null || body == null)
             return;
 
-        Transform rig = controller.transform;
         CharacterController cc = controller.GetComponent<CharacterController>();
-        Vector3 feet = cc != null
-            ? rig.TransformPoint(cc.center - Vector3.up * (cc.height * 0.5f))
-            : rig.position;
+        if (cc == null)
+            return;
 
-        float eyeHeight = controller.cameraTransform.position.y - feet.y;
-        if (eyeHeight < 0.5f)
-            return; // rig not placed yet; try again next frame
+        float capsuleHeight = cc.height * controller.transform.lossyScale.y;
+        if (capsuleHeight < 0.5f)
+            return;
 
         sizeApplied = true;
-        bodyHeight = Mathf.Clamp(eyeHeight / eyeHeightFraction * heightMultiplier, 1.2f, 4f);
+        bodyHeight = Mathf.Clamp(capsuleHeight * heightMultiplier, 1.2f, 4f);
         float scale = bodyHeight / designHeight;
 
         body.localScale *= scale;
