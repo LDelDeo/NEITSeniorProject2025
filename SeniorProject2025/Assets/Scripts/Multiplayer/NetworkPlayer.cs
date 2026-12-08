@@ -108,6 +108,12 @@ public class NetworkPlayer : NetworkBehaviour
     private bool sizeApplied;
     private int animatedFrames;
 
+    // Smoothing reset after spawning in / teleporting (see NetworkPlayerReset)
+    private const float ResetDelay = 0.5f;
+    private float resetAt = -1f;
+    private Vector3 lastPosition;
+    private bool hasLastPosition;
+
     // Feet kept on the ground locally (see KeepFeetOnGround)
     private float bodyBaseY;
     private bool bodyBaseSet;
@@ -283,9 +289,34 @@ public class NetworkPlayer : NetworkBehaviour
         if (IsOwner)
             FollowLocalRig();
 
+        WatchForTeleport();
+
         UpdateVisibility();
         UpdateAnimation();
         UpdateMapMarker();
+    }
+
+    // A spawn or a long jump (entering the city, respawning) could leave Netcode's smoothing in a
+    // state that kept nudging the height up and down. Turning the object off and on for a frame
+    // clears it, so do that shortly after each jump, on every machine.
+    private void WatchForTeleport()
+    {
+        Vector3 position = transform.position;
+        if (hasLastPosition && (position - lastPosition).sqrMagnitude > TeleportDistance * TeleportDistance)
+            ScheduleReset();
+        lastPosition = position;
+        hasLastPosition = true;
+
+        if (resetAt >= 0f && Time.time >= resetAt)
+        {
+            resetAt = -1f;
+            NetworkPlayerReset.Toggle(gameObject);
+        }
+    }
+
+    private void ScheduleReset()
+    {
+        resetAt = Time.time + ResetDelay;
     }
 
     // ---------------------------------------------------------------- Owner
@@ -501,6 +532,8 @@ public class NetworkPlayer : NetworkBehaviour
         if (show != bodyVisible)
         {
             bodyVisible = show;
+            if (show)
+                ScheduleReset(); // just arrived in the city
             foreach (Renderer r in bodyRenderers)
                 if (r != null) r.enabled = show;
 
