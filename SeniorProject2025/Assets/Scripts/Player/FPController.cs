@@ -49,7 +49,13 @@ public class FPController : MonoBehaviour
     public Vector3 moveDirection;
 
     /// <summary>Ignore mouse and keyboard but keep gravity and ground contact (online pause menu).</summary>
-    public static bool InputBlocked;
+    private static bool pauseBlocked;
+    /// <summary>Movement and look keys ignored (paused, or typing in the co-op chat).</summary>
+    public static bool InputBlocked
+    {
+        get => pauseBlocked || ChatBox.IsTyping;
+        set => pauseBlocked = value;
+    }
 
     private Rigidbody body;
 

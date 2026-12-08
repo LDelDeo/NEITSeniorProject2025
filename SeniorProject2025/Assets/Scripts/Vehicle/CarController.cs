@@ -141,6 +141,14 @@ public class CarController : MonoBehaviour
 
     private void GetInput()
     {
+        if (ChatBox.IsTyping)
+        {
+            // Typing in the co-op chat: let go of the controls
+            horizontalInput = 0f;
+            verticalInput = 0f;
+            isBreaking = false;
+            return;
+        }
         horizontalInput = Input.GetAxisRaw("Horizontal");
         verticalInput = Input.GetAxisRaw("Vertical");   
         isBreaking = Input.GetKey(KeyCode.Space);

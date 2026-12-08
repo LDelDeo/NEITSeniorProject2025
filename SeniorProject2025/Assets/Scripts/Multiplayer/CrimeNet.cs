@@ -164,9 +164,11 @@ public static class CrimeNet
 
         // Rogue cops: you only get paid if you helped (hit one of its enemies)
         bool helped = false;
+        Vector3? scene = null;
         if (active.TryGetValue(id, out CrimeInstance crime) && crime != null)
         {
             helped = crime.LocalHelped;
+            scene = crime.transform.position;
             crime.RemoveQuietly();
         }
         active.Remove(id);
@@ -188,6 +190,7 @@ public static class CrimeNet
             OnlineOverlay.WhenClosed(() =>
             {
                 CrimeCompletion completion = Object.FindFirstObjectByType<CrimeCompletion>();
+                CashBags.NextDropPoint = scene; // your cut drops at the crime
                 if (completion != null && LocalPlayer.Transform != null)
                     completion.CrimeStopped(xp, credits, incorrect, tier);
                 CrimeCompletion.TryGetRecentStop(out _); // that payout was ours, not a crime ending here

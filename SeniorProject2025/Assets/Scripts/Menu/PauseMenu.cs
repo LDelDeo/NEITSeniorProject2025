@@ -19,6 +19,12 @@ public class PauseMenu : MonoBehaviour
 
     private bool isPaused = false;
     public bool IsPaused => isPaused;
+
+    private static PauseMenu current;
+    /// <summary>Is the game paused right now (for things that don't hold a reference to the menu).</summary>
+    public static bool IsPausedNow => current != null && current.isPaused;
+
+    void OnEnable() => current = this;
     private InputSystemUIInputModule inputModule;
 
     // What was going on before pausing, so resuming puts it back exactly
@@ -51,7 +57,8 @@ public class PauseMenu : MonoBehaviour
 
     void Update()
     {
-        if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+        // (Escape while typing in the chat just closes the chat)
+        if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame && !ChatBox.BlocksKeys)
         {
             if (isPaused) Resume();
             else Pause();

@@ -1,0 +1,209 @@
+using System.Collections.Generic;
+using System.Text;
+using TMPro;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
+
+/// <summary>
+/// Co-op text chat. Press T (or Enter) to type, Enter to send, Escape to cancel. Messages show in
+/// the bottom-left corner in the sender's colour and fade after a while. While typing, your keys
+/// don't move or control your officer.
+/// </summary>
+public class ChatBox : MonoBehaviour
+{
+    private const int MaxLines = 7;
+    private const float LineSeconds = 12f;
+    private const float FadeSeconds = 1f;
+    private const int MaxChars = 100;
+
+    private static ChatBox instance;
+    private static int closedFrame = -1;
+
+    /// <summary>True while the chat box is open.</summary>
+    public static bool IsTyping => instance != null && instance.typing;
+
+    /// <summary>Other key shortcuts should ignore keys now (typing, or the key that just closed the chat).</summary>
+    public static bool BlocksKeys => IsTyping || closedFrame == Time.frameCount;
+
+    private Canvas canvas;
+    private TMP_InputField field;
+    private RectTransform linesRoot;
+    private bool typing;
+    private int openedFrame;
+    private bool openedWithT;
+
+    private class Line { public TextMeshProUGUI text; public float time; }
+    private readonly List<Line> lines = new List<Line>();
+
+    public static void Ensure()
+    {
+        if (instance != null)
+            return;
+        var go = new GameObject("ChatBox");
+        DontDestroyOnLoad(go);
+        instance = go.AddComponent<ChatBox>();
+    }
+
+    void Awake()
+    {
+        canvas = RuntimeUI.CreateOverlayCanvas("ChatCanvas", 880);
+        canvas.transform.SetParent(transform, false);
+        RuntimeUI.EnsureEventSystem();
+
+        Vector2 bottomLeft = new Vector2(0f, 0f);
+        linesRoot = RuntimeUI.Rect("Lines", canvas.transform, bottomLeft, new Vector2(340f, 330f), new Vector2(640f, 300f));
+        linesRoot.pivot = new Vector2(0.5f, 0f);
+
+        field = RuntimeUI.InputField("ChatInput", canvas.transform, "Say something... (Enter to send)", bottomLeft,
+            new Vector2(340f, 290f), new Vector2(640f, 54f), MaxChars);
+        field.gameObject.SetActive(false);
+    }
+
+    void Update()
+    {
+        if (!MultiplayerSession.IsOnline)
+        {
+            if (typing)
+                Close();
+            return;
+        }
+
+        Keyboard kb = Keyboard.current;
+        if (kb != null)
+        {
+            if (!typing)
+            {
+                bool open = kb.tKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame;
+                if (open && CanOpen())
+                {
+                    openedWithT = kb.tKey.wasPressedThisFrame;
+                    Open();
+                }
+            }
+            else if (Time.frameCount != openedFrame)
+            {
+                if (kb.escapeKey.wasPressedThisFrame)
+                    Close();
+                else if (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame)
+                {
+                    Send(field.text);
+                    Close();
+                }
+            }
+        }
+
+        FadeLines();
+    }
+
+    // The T that opened the chat can land in the box a frame later: take it back out
+    void LateUpdate()
+    {
+        if (typing && openedWithT && Time.frameCount - openedFrame <= 3 && (field.text == "t" || field.text == "T"))
+        {
+            field.text = "";
+            openedWithT = false;
+        }
+    }
+
+    private static bool CanOpen()
+    {
+        return LocalPlayer.Transform != null && !PauseMenu.IsPausedNow && !OnlineOverlay.IsOpen;
+    }
+
+    private void Open()
+    {
+        typing = true;
+        openedFrame = Time.frameCount;
+        field.gameObject.SetActive(true);
+        field.text = "";
+        field.Select();
+        field.ActivateInputField();
+    }
+
+    private void Close()
+    {
+        typing = false;
+        closedFrame = Time.frameCount;
+        field.DeactivateInputField();
+        field.gameObject.SetActive(false);
+    }
+
+    private static void Send(string message)
+    {
+        message = Clean(message);
+        if (message.Length == 0 || NetworkPlayer.Local == null)
+            return;
+        NetworkPlayer.Local.ChatRpc(new Unity.Collections.FixedString128Bytes(message));
+    }
+
+    // One line, no formatting tricks, and short enough to send (128 bytes)
+    private static string Clean(string message)
+    {
+        if (string.IsNullOrEmpty(message))
+            return "";
+        message = message.Replace('\n', ' ').Replace('\r', ' ').Trim();
+        message = message.Replace("<", "‹").Replace(">", "›"); // look-alikes, so no rich-text tags
+        if (message.Length > MaxChars)
+            message = message.Substring(0, MaxChars);
+        while (message.Length > 0 && Encoding.UTF8.GetByteCount(message) > 125)
+            message = message.Substring(0, message.Length - 1);
+        return message;
+    }
+
+    // ---------------------------------------------------------------- Showing messages
+
+    public static void OnMessage(NetworkPlayer from, string message)
+    {
+        Ensure();
+        message = Clean(message);
+        if (message.Length == 0)
+            return;
+        string name = from != null ? from.DisplayName : "?";
+        string color = from != null ? ColorUtility.ToHtmlStringRGB(from.SlotColor) : "FFFFFF";
+        instance.AddLine("<color=#" + color + "><b>" + Clean(name) + "</b></color>: " + message);
+    }
+
+    private void AddLine(string text)
+    {
+        if (lines.Count >= MaxLines)
+        {
+            Destroy(lines[0].text.gameObject);
+            lines.RemoveAt(0);
+        }
+        TextMeshProUGUI t = RuntimeUI.Text("Line", linesRoot, text, 26, new Vector2(0.5f, 0f), Vector2.zero,
+            new Vector2(640f, 36f), TextAlignmentOptions.Left);
+        t.textWrappingMode = TextWrappingModes.Normal;
+        t.outlineWidth = 0.2f;
+        t.outlineColor = new Color32(0, 0, 0, 200);
+        t.raycastTarget = false;
+        lines.Add(new Line { text = t, time = Time.unscaledTime });
+        Layout();
+    }
+
+    // Newest at the bottom
+    private void Layout()
+    {
+        float y = 0f;
+        for (int i = lines.Count - 1; i >= 0; i--)
+        {
+            TextMeshProUGUI t = lines[i].text;
+            float h = Mathf.Max(32f, t.preferredHeight);
+            t.rectTransform.sizeDelta = new Vector2(640f, h);
+            t.rectTransform.anchoredPosition = new Vector2(0f, y + h * 0.5f);
+            y += h + 2f;
+        }
+    }
+
+    private void FadeLines()
+    {
+        float now = Time.unscaledTime;
+        foreach (Line line in lines)
+        {
+            float age = now - line.time;
+            float alpha = typing ? 1f : Mathf.Clamp01((LineSeconds - age) / FadeSeconds);
+            if (!Mathf.Approximately(line.text.alpha, alpha))
+                line.text.alpha = alpha;
+        }
+    }
+}

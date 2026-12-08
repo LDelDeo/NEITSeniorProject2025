@@ -130,7 +130,7 @@ public class PlayerHealth : MonoBehaviour
 
         // Q is also the siren key in the car, so only allow the stim while on foot and in control
         bool canUseStim = fpsShooting == null || fpsShooting.enabled;
-        if (canUseStim && !playerStats.isBlocking && !playerStats.isRespawning && Input.GetKeyDown(KeyCode.Q))
+        if (canUseStim && !playerStats.isBlocking && !playerStats.isRespawning && (Input.GetKeyDown(KeyCode.Q) && !ChatBox.BlocksKeys))
         {
             if (isStimReady && playerStats.health < playerStats.maxHealth && playerStats.health > 0)
                 StimShot();

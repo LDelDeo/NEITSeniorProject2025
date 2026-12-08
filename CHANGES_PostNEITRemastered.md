@@ -57,6 +57,15 @@ scripts against stand-in Unity libraries, so the test list below is the real che
 - Smaller, cleaner nameplates: name with a small grey level tag, thin health bar, money only within
   25 m, smaller BOUNTY label; teammates' car tags smaller too.
 
+**Every cop for themselves**
+- Crime cash on the ground: online, your cut of a crime drops at the scene as a spinning green "$"
+  with your name and amount. Whoever walks over it first gets it (yours or a teammate's). Toasts say
+  who stole whose cut. Piles stay until taken; late joiners see them too (`CashBags`).
+- Coin flips: pause, press Flip next to a teammate in the room panel, pick an amount (only what both
+  of you have). They press Y/N within 15 s; the host flips; the loser pays the winner (`CoinFlip`).
+- Text chat: T or Enter to type, Enter to send, Esc to cancel. Bottom-left, sender's colour, fades
+  after 12 s. Your officer ignores keys while you type (`ChatBox`).
+
 **Living city (respawns out of sight)**
 - Pedestrians that die come back 30 s later at their start or one of their waypoints, walking their
   usual route (`NPCRespawner`, sets itself up).

@@ -176,6 +176,9 @@ These are the next phases:
 - **Teammates' shields.** While a teammate has their riot shield up, you see a copy of the same shield held in front of their officer and hear it open and close from where they are (`NetworkPlayer.Shield.cs`). Blocking itself still works on their own machine, so it stops your bullets exactly like it stops enemies'. The copy is sized and turned automatically from the first-person model; tweak `ShieldSide/ShieldUp/ShieldForward/ShieldTall` if it sits wrong.
 - **Co-op on the Play screen.** CO-OP is now under New Game and Continue (same look, slides in with them), instead of a corner button on the main menu.
 - **Readable co-op font.** The co-op UI (menus, room panel, nameplates, toasts) uses Liberation Sans instead of the Crime Syndicate font. Change `mainFont` in `Resources/Multiplayer/MultiplayerUIStyle` to try another.
+- **Crime cash on the ground.** Online, a crime's credits drop at the scene as a spinning "$" with the owner's name; first to walk over it gets it (host decides, so it can't be taken twice). XP is still paid straight away. `CashBags.cs`, RPCs in `NetworkPlayer.Social.cs`.
+- **Coin flips.** Pause > room panel > Flip next to a teammate > amount. Y/N to answer (15 s). Host flips, the loser's game pays the winner what it can. `CoinFlip.cs`.
+- **Text chat.** T/Enter, Enter to send, Esc to cancel. Movement, shooting, car and E/Q/Tab/F3/P/Esc shortcuts are ignored while typing (`ChatBox.IsTyping` / `ChatBox.BlocksKeys`). `ChatBox.cs`.
 
 ## Code notes
 

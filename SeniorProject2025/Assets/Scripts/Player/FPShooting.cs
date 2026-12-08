@@ -124,6 +124,8 @@ public class FPShooting : MonoBehaviour
         }
 
         PruneNoWeaponZones();
+        if (ChatBox.IsTyping)
+            return; // typing in the co-op chat: keys aren't for the gun
         HandleWeaponSwitchInput();
         UpdateReticle();
 

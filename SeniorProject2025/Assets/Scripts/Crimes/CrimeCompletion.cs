@@ -103,7 +103,14 @@ public class CrimeCompletion : MonoBehaviour
         int oldLevel = playerData.level;
         int oldXP = playerData.xp;
 
-        playerData.AddCredits(Credits);
+        if (MultiplayerSession.IsOnline && Credits > 0)
+        {
+            // Online: your cut drops at the scene, and anyone can grab it (see CashBags)
+            CashBags.Drop(Credits, CashBags.TakeDropPoint(crime));
+            creditsGained.text = "Your " + Credits + " Credits dropped at the scene - grab it first!";
+        }
+        else
+            playerData.AddCredits(Credits);
         playerData.AddXP(XP);
 
         totalCredits.text = playerData.credits.ToString();

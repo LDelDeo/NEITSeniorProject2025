@@ -85,7 +85,7 @@ public class EnterCarScript : MonoBehaviour
         }
 
         // If the player is in the trigger zone and presses the 'E' key
-        if (playerInTriggerZone && Input.GetKeyDown(KeyCode.E) && !debugConsole.consoleOpen && !fpShooting.isInNoWeaponZone)
+        if (playerInTriggerZone && (Input.GetKeyDown(KeyCode.E) && !ChatBox.BlocksKeys) && !debugConsole.consoleOpen && !fpShooting.isInNoWeaponZone)
         {
             if (!isInCar)
             {
@@ -104,7 +104,7 @@ public class EnterCarScript : MonoBehaviour
 
     private void CarLights()
     {
-        if (!isInCar || !Input.GetKeyDown(KeyCode.Q))
+        if (!isInCar || !Input.GetKeyDown(KeyCode.Q) || ChatBox.BlocksKeys)
             return;
 
         carLights.SetActive(!carLights.activeSelf);

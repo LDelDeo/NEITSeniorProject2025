@@ -26,7 +26,7 @@ public class DebugConsole : MonoBehaviour
     void Update()
     {
         //F3 to Trigger Debug Console
-        if (Input.GetKeyDown(KeyCode.F3) && !enterCarScript.isInCar && canYouUseConsole)
+        if ((Input.GetKeyDown(KeyCode.F3) && !ChatBox.BlocksKeys) && !enterCarScript.isInCar && canYouUseConsole)
         {
             if (consoleOpen)
                 CloseDebugConsole();

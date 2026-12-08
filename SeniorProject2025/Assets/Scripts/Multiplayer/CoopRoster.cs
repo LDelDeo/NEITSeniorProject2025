@@ -16,7 +16,7 @@ public class CoopRoster : MonoBehaviour
 {
     private const float RefreshInterval = 0.5f;
     private const float RowHeight = 44f;
-    private const float PanelWidth = 560f;
+    private const float PanelWidth = 680f;
     private const float RightMargin = 30f; // on the right edge, clear of the pause menu in the middle
 
     private static CoopRoster instance;
@@ -29,6 +29,7 @@ public class CoopRoster : MonoBehaviour
     private float nextRefresh;
     private bool lastShowKick;
     private int lastCount = -1;
+    private bool lastPaused;
     private PauseMenu pauseMenu;
 
     /// <summary>Creates the panel once you're in an online game.</summary>
@@ -74,7 +75,7 @@ public class CoopRoster : MonoBehaviour
         if (pauseMenu == null && inCity)
             pauseMenu = FindFirstObjectByType<PauseMenu>();
         bool paused = pauseMenu != null && pauseMenu.IsPaused;
-        bool held = Keyboard.current != null && Keyboard.current.pKey.isPressed;
+        bool held = Keyboard.current != null && Keyboard.current.pKey.isPressed && !ChatBox.BlocksKeys;
         bool show = inCity && !OnlineOverlay.IsOpen && (paused || held);
 
         if (canvas.enabled != show)
@@ -86,16 +87,17 @@ public class CoopRoster : MonoBehaviour
             return;
 
         bool showKick = paused && MultiplayerSession.IsHost;
-        if (Time.unscaledTime >= nextRefresh || showKick != lastShowKick || NetworkPlayer.All.Count != lastCount)
+        if (Time.unscaledTime >= nextRefresh || showKick != lastShowKick || paused != lastPaused || NetworkPlayer.All.Count != lastCount)
         {
+            lastPaused = paused;
             nextRefresh = Time.unscaledTime + RefreshInterval;
             lastShowKick = showKick;
             lastCount = NetworkPlayer.All.Count;
-            Rebuild(showKick);
+            Rebuild(showKick, paused);
         }
     }
 
-    private void Rebuild(bool showKick)
+    private void Rebuild(bool showKick, bool showButtons)
     {
         string code = MultiplayerSession.Instance.JoinCode;
         codeText.text = string.IsNullOrEmpty(code) ? "Online co-op" : "Room code: <b>" + code + "</b>";
@@ -123,15 +125,26 @@ public class CoopRoster : MonoBehaviour
                 26, new Vector2(0f, 0.5f), new Vector2(170f, 0f), new Vector2(340f, RowHeight), TextAlignmentOptions.Left);
             left.color = p.SlotColor;
 
+            // Buttons on the right while paused: FLIP (coin-flip bet), and KICK for the host
+            bool showFlip = showButtons && !p.IsOwner;
+            float buttonsWidth = (showFlip ? 90f : 0f) + (showKick && !p.IsOwner ? 90f : 0f);
             RuntimeUI.Text("Stats", row, p.Health.Value + " HP   $" + p.Credits.Value.ToString("N0"),
-                24, new Vector2(1f, 0.5f), new Vector2(showKick ? -200f : -110f, 0f), new Vector2(220f, RowHeight), TextAlignmentOptions.Right);
+                24, new Vector2(1f, 0.5f), new Vector2(-110f - buttonsWidth, 0f), new Vector2(220f, RowHeight), TextAlignmentOptions.Right);
 
+            float bx = -45f;
             if (showKick && !p.IsOwner)
             {
                 ulong id = p.OwnerClientId;
                 string name = p.DisplayName;
-                RuntimeUI.Button("Kick", row, "Kick", new Vector2(1f, 0.5f), new Vector2(-45f, 0f), new Vector2(80f, RowHeight - 8f),
+                RuntimeUI.Button("Kick", row, "Kick", new Vector2(1f, 0.5f), new Vector2(bx, 0f), new Vector2(80f, RowHeight - 8f),
                     () => MultiplayerSession.Instance.Kick(id, name));
+                bx -= 90f;
+            }
+            if (showFlip)
+            {
+                NetworkPlayer target = p;
+                RuntimeUI.Button("Flip", row, "Flip", new Vector2(1f, 0.5f), new Vector2(bx, 0f), new Vector2(80f, RowHeight - 8f),
+                    () => CoinFlip.OpenPicker(target));
             }
             y += RowHeight;
         }

@@ -24,7 +24,7 @@ public class EnterUpgradeScene : MonoBehaviour
     void Update()
     {
         // isLoading stops a second E press from starting the scene load twice
-        if (isInTrigger && !isLoading && Input.GetKeyDown(KeyCode.E))
+        if (isInTrigger && !isLoading && (Input.GetKeyDown(KeyCode.E) && !ChatBox.BlocksKeys))
         {
             // Stays false if the load was blocked (online co-op), so E works again later
             isLoading = SceneHelper.SaveAndLoadScene(gameScene);

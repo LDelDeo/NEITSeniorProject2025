@@ -202,6 +202,9 @@ public partial class NetworkPlayer : NetworkBehaviour
             Local = this;
             CoopRoster.Ensure(); // hold P / pause: room code and player list
             Bounty.Ensure();     // bounty banner at the top of the screen
+            CashBags.Ensure();   // crime cash on the ground
+            CoinFlip.Ensure();   // coin-flip bets
+            ChatBox.Ensure();    // text chat (T)
         }
         else
         {

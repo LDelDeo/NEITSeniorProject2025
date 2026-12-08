@@ -26,6 +26,7 @@ public partial class NetworkPlayer
     public void RequestCrimesRpc()
     {
         CrimeNet.HostSendAll();
+        CashBags.HostSendAll(); // and any crime cash still lying around
     }
 
     // Anyone -> everyone else: a crime ended here (and whether it paid out)
