@@ -117,14 +117,15 @@ The host's game picks when and where crimes spawn, and every player gets the sam
 
 ## Phase 4: cars, shops and money
 
-- **Shared cop cars.** Everyone sees everyone's car, parked or driving, with the right model, paint and light bar. A teammate's car is solid. Online, the cars start parked side by side at the station (4 m apart, `OnlineCarSpacing` in PlayerData).
+- **Shared cop cars.** Everyone sees everyone's car, parked or driving, with the right model, paint and light bar. A teammate's car is solid and has a name tag above it ("Luke's car"). You can only drive your own car. Online, the cars start parked side by side at the station (4 m apart, `OnlineCarSpacing` in PlayerData).
 - **Casino, upgrade store and shops work online.** They open on top of the city instead of loading a new scene, so you stay in the room. The city keeps going underneath. While you're inside, teammates don't see you and enemies ignore you. When you leave, your money, XP, upgrades, car, paint and camo are picked up straight away.
 - **A crime reward that comes in while you're in a shop** (a teammate cleared a crime you helped with) shows when you come out.
-- **Money, XP and upgrades are per player** already: each player plays on their own PC with their own save, so co-op earnings and spending go to your own save, the same one as single player.
+- **Separate co-op save.** Co-op has its own save (money, XP, level, upgrades, cars, paint, camos, stats), kept in `coop_save.json` in the game's data folder. It carries over from one co-op game to the next and never touches the single-player save, which works exactly as before (PlayerPrefs). A single-player New Game doesn't wipe it. Settings (volume, sensitivity, fullscreen, online name) are shared. All game code now saves through `GameSave` instead of PlayerPrefs.
 
 ### Phase 4 test checklist (host + one teammate)
 
-1. Both of you start a room. Your two cars should be parked side by side, and each of you should see both.
+1. Both of you start a room. Your two cars should be parked side by side, and each of you should see both, with the owner's name above the other one.
+1b. First co-op game: you should start fresh (0 credits, level 1). Earn some credits, leave, and start another co-op game: they should still be there. Then play single player: your single-player money and level should be as they were.
 2. Drive around. The teammate should see your car move smoothly, with the light bar when you press Q. Bump into their car: it should be solid.
 3. Buy a different car and a paint job in the car shop (online). Back in the city, the teammate should see the new car and colour within a second or two.
 4. Open each casino game, the upgrade store, the car shop and the camo shop while online. Each should open, work and return you to where you were, with the city as you left it (HUD, map, controls, lights).
@@ -170,6 +171,7 @@ All new code is in `Assets/Scripts/Multiplayer/`.
 | `EnemySync.cs` | Phase 3 shared enemies: the host sends positions and animations; other machines' copies follow and forward their hits to the host. |
 | `EnemyTargets.cs` | Which player an enemy goes after, and hurting a teammate on their own machine. |
 | `NetworkPlayer.Car.cs`, `RemoteCar.cs` | Phase 4 shared cars: each player's car model, paint, lights and position, and the stripped-down copy other players see. |
+| `../Generic/GameSave.cs` | The save used everywhere instead of PlayerPrefs: single player uses PlayerPrefs as before, co-op uses its own file. |
 | `OnlineOverlay.cs` | Phase 4: opens casino, upgrade and shop scenes on top of the city while online, and reloads the save when they close. |
 | `NetworkPlayer.World.cs` | The Phase 3 network messages (crimes and enemies). |
 | `Editor/MultiplayerSetup.cs` | The *Clocked In > Multiplayer > Set Up Multiplayer* tool. |

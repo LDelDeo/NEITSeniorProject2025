@@ -51,7 +51,7 @@ public partial class NetworkPlayer
         if (Time.time >= nextCarModelCheck)
         {
             nextCarModelCheck = Time.time + 1f;
-            string model = PlayerPrefs.GetString("SelectedCar", "");
+            string model = GameSave.GetString("SelectedCar", "");
             if (CarModel.Value.ToString() != model)
                 CarModel.Value = new FixedString64Bytes(model);
             string paint = CarPaint.GetPaint(model) ?? "";
@@ -85,7 +85,7 @@ public partial class NetworkPlayer
             remoteCar.SnapTo(CarPosition.Value, CarRotation.Value);
         }
 
-        remoteCar.Show(CarModel.Value.ToString(), CarPaintCode.Value.ToString(), CarLightsOn.Value);
+        remoteCar.Show(DisplayName, CarModel.Value.ToString(), CarPaintCode.Value.ToString(), CarLightsOn.Value);
         remoteCar.MoveTowards(CarPosition.Value, CarRotation.Value);
     }
 

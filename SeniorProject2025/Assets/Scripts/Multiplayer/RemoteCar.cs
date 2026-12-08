@@ -1,16 +1,19 @@
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 
 /// <summary>
 /// A teammate's cop car on your screen (Phase 4). It's a copy of your own car with everything that
 /// makes it drivable taken out (scripts, physics, cameras, UI, sounds), so it's just the body,
 /// wheels and lights. It follows the position the teammate's game sends, and shows their model,
-/// paint and light bar. It's solid, so you can't drive through it.
+/// paint and light bar. It's solid, so you can't drive through it. A name tag floats above it
+/// ("Luke's car") so two identical cars can be told apart.
 /// </summary>
 public class RemoteCar : MonoBehaviour
 {
     private const float FollowSharpness = 10f;
     private const float SnapDistance = 25f;
+    private const float TagHeight = 2.6f;
 
     private GameObject[] bodies;
     private GameObject defaultBody;
@@ -22,6 +25,9 @@ public class RemoteCar : MonoBehaviour
     private string shownPaint;
     private bool shownLights;
     private bool hasShown;
+    private TextMeshPro nameTag;
+    private string shownName;
+    private Camera cachedCamera;
 
     // ---------------------------------------------------------------- Building
 
@@ -48,6 +54,7 @@ public class RemoteCar : MonoBehaviour
 
         copy.transform.SetParent(null, false);
         Destroy(holder);
+        remote.MakeNameTag(owner.SlotColor);
         return remote;
     }
 
@@ -137,10 +144,48 @@ public class RemoteCar : MonoBehaviour
                 Destroy(t.gameObject);
     }
 
+    private void MakeNameTag(Color color)
+    {
+        var go = new GameObject("OwnerTag");
+        go.transform.SetParent(transform, false);
+        nameTag = go.AddComponent<TextMeshPro>();
+        TMP_FontAsset font = MultiplayerUIStyle.Current.mainFont;
+        if (font != null)
+            nameTag.font = font;
+        nameTag.fontSize = 4f;
+        nameTag.fontStyle = FontStyles.Bold;
+        nameTag.alignment = TextAlignmentOptions.Center;
+        nameTag.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+        nameTag.textWrappingMode = TextWrappingModes.NoWrap;
+        nameTag.rectTransform.sizeDelta = new Vector2(6f, 0.8f);
+        nameTag.outlineWidth = 0.2f;
+        nameTag.outlineColor = new Color32(0, 0, 0, 200);
+        nameTag.color = color;
+    }
+
+    // The tag stays upright above the car and faces your camera
+    void LateUpdate()
+    {
+        if (nameTag == null)
+            return;
+        if (cachedCamera == null || !cachedCamera.isActiveAndEnabled)
+            cachedCamera = Camera.main;
+        Transform t = nameTag.transform;
+        t.position = transform.position + Vector3.up * TagHeight;
+        if (cachedCamera != null)
+            t.rotation = cachedCamera.transform.rotation;
+    }
+
     // ---------------------------------------------------------------- Showing
 
-    public void Show(string model, string paint, bool lightsOn)
+    public void Show(string ownerName, string model, string paint, bool lightsOn)
     {
+        if (nameTag != null && ownerName != shownName)
+        {
+            shownName = ownerName;
+            nameTag.text = ownerName + "'s car";
+        }
+
         if (!hasShown || model != shownModel || paint != shownPaint)
         {
             hasShown = true;

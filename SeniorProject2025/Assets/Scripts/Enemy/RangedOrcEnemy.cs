@@ -106,8 +106,8 @@ public class RangedOrcEnemy : MonoBehaviour
             EnemyUtils.PlayRandom(healthAudioSource, deathSound);
 
             // Tracked for the car shop unlock
-            int orcsDefeated = PlayerPrefs.GetInt("RangedOrcsDefeated", 0);
-            PlayerPrefs.SetInt("RangedOrcsDefeated", orcsDefeated + 1);
+            int orcsDefeated = GameSave.GetInt("RangedOrcsDefeated", 0);
+            GameSave.SetInt("RangedOrcsDefeated", orcsDefeated + 1);
 
             fpShooting.Deathmarker();
 

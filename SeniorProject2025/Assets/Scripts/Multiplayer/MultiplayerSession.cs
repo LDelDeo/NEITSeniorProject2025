@@ -64,13 +64,13 @@ public class MultiplayerSession : MonoBehaviour
     {
         get
         {
-            string saved = CleanName(PlayerPrefs.GetString(NameKey, ""));
+            string saved = CleanName(GameSave.GetString(NameKey, ""));
             return string.IsNullOrEmpty(saved) ? "Officer" : saved;
         }
         set
         {
-            PlayerPrefs.SetString(NameKey, CleanName(value));
-            PlayerPrefs.Save();
+            GameSave.SetString(NameKey, CleanName(value));
+            GameSave.Save();
         }
     }
 
@@ -257,7 +257,7 @@ public class MultiplayerSession : MonoBehaviour
             await AuthenticationService.Instance.SignInAnonymouslyAsync();
 
         // The city starts everyone on foot; a saved "in car" state would put you in your car on load
-        PlayerPrefs.SetInt("IsInCar", 0);
+        GameSave.SetInt("IsInCar", 0);
         return true;
     }
 

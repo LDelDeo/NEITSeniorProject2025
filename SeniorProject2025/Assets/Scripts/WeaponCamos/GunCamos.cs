@@ -25,7 +25,7 @@ public class GunCamos : MonoBehaviour
     /// <summary>Puts the selected camo on the gun (again after the camo shop, online).</summary>
     public void Apply()
     {
-        string selectedCamoName = PlayerPrefs.GetString("SelectedCamo", "");
+        string selectedCamoName = GameSave.GetString("SelectedCamo", "");
 
         Material selectedGunMaterial = FindMaterialByName(camoMaterials, selectedCamoName);
         bool applyGunCamo = selectedGunMaterial != null;

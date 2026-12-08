@@ -84,10 +84,10 @@ public class BlackjackManager : MonoBehaviour
             return;
         }
 
-        int handsPlayed = PlayerPrefs.GetInt("HandsPlayedBJ", 0);
+        int handsPlayed = GameSave.GetInt("HandsPlayedBJ", 0);
         handsPlayed++;
-        PlayerPrefs.SetInt("HandsPlayedBJ", handsPlayed);
-        PlayerPrefs.Save();
+        GameSave.SetInt("HandsPlayedBJ", handsPlayed);
+        GameSave.Save();
 
         placeBetButton.interactable = false;
         betInputField.interactable = false;

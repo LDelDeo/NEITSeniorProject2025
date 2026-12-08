@@ -67,14 +67,14 @@ public class CarShopUI : MonoBehaviour
         if (defaultCarIndex >= 0 && defaultCarIndex < purchaseableCars.Length)
         {
             string defaultCarKey = "Car_Purchased_" + purchaseableCars[defaultCarIndex].name;
-            PlayerPrefs.SetInt(defaultCarKey, 1);
+            GameSave.SetInt(defaultCarKey, 1);
         }
 
-        string currentlySelectedCar = PlayerPrefs.GetString("SelectedCar", "");
+        string currentlySelectedCar = GameSave.GetString("SelectedCar", "");
         if (string.IsNullOrEmpty(currentlySelectedCar))
         {
             currentlySelectedCar = purchaseableCars[0].name;
-            PlayerPrefs.SetString("SelectedCar", currentlySelectedCar);
+            GameSave.SetString("SelectedCar", currentlySelectedCar);
         }
 
         GameObject defaultCar = purchaseableCars[defaultCarIndex];
@@ -93,7 +93,7 @@ public class CarShopUI : MonoBehaviour
             Button selectButton = item.transform.Find("SelectButton").GetComponent<Button>();
 
             string carKey = "Car_Purchased_" + car.name;
-            bool isPurchased = PlayerPrefs.GetInt(carKey, 0) == 1 || car.name == purchaseableCars[defaultCarIndex].name;
+            bool isPurchased = GameSave.GetInt(carKey, 0) == 1 || car.name == purchaseableCars[defaultCarIndex].name;
             bool isSelected = (currentlySelectedCar == car.name);
             if (isSelected) defaultCar = car;
 
@@ -150,7 +150,7 @@ public class CarShopUI : MonoBehaviour
                 if (playerData.credits >= carPrice)
                 {
                     playerData.SpendCredits(carPrice);
-                    PlayerPrefs.SetInt(carKey, 1);
+                    GameSave.SetInt(carKey, 1);
                     purchaseButton.gameObject.SetActive(false);
                     carPriceText.gameObject.SetActive(false);
                     selectButton.gameObject.SetActive(true);
@@ -167,7 +167,7 @@ public class CarShopUI : MonoBehaviour
 
             selectButton.onClick.AddListener(() =>
             {
-                PlayerPrefs.SetString("SelectedCar", currentCar.name);
+                GameSave.SetString("SelectedCar", currentCar.name);
 
                 RefreshSelectButtons();
                 DisplayCar(currentCar);
@@ -189,7 +189,7 @@ public class CarShopUI : MonoBehaviour
             };
             entryExit.callback.AddListener((data) =>
             {
-                string selectedName = PlayerPrefs.GetString("SelectedCar", "");
+                string selectedName = GameSave.GetString("SelectedCar", "");
                 GameObject fallback = purchaseableCars.FirstOrDefault(c => c.name == selectedName);
                 if (fallback != null) DisplayCar(fallback);
             });
@@ -210,7 +210,7 @@ public class CarShopUI : MonoBehaviour
     /// <summary>Shows the currently selected car on the stand and returns its name.</summary>
     public string ShowSelectedCar()
     {
-        string selectedName = PlayerPrefs.GetString("SelectedCar", "");
+        string selectedName = GameSave.GetString("SelectedCar", "");
         GameObject car = purchaseableCars.FirstOrDefault(c => c.name == selectedName);
         if (car == null && purchaseableCars.Length > 0)
             car = purchaseableCars[0];
@@ -243,7 +243,7 @@ public class CarShopUI : MonoBehaviour
         switch (requirement)
         {
             case CarRequirementType.PlayBlackjack:
-                int handsPlayed = PlayerPrefs.GetInt("HandsPlayedBJ", 0);
+                int handsPlayed = GameSave.GetInt("HandsPlayedBJ", 0);
                 if (handsPlayed < BlackjackHandsRequired)
                 {
                     priceText.text = $"Play {BlackjackHandsRequired - handsPlayed} more blackjack hands to unlock";
@@ -252,7 +252,7 @@ public class CarShopUI : MonoBehaviour
                 break;
 
             case CarRequirementType.CompleteTier1Crimes:
-                int tier1Completed = PlayerPrefs.GetInt("Tier1CrimesCompleted", 0);
+                int tier1Completed = GameSave.GetInt("Tier1CrimesCompleted", 0);
                 if (tier1Completed < Tier1CrimesRequired)
                 {
                     priceText.text = $"Complete {Tier1CrimesRequired - tier1Completed} more Tier 1 Crimes to unlock";
@@ -261,7 +261,7 @@ public class CarShopUI : MonoBehaviour
                 break;
 
             case CarRequirementType.DefeatRangedOrcs:
-                int orcsDefeated = PlayerPrefs.GetInt("RangedOrcsDefeated", 0);
+                int orcsDefeated = GameSave.GetInt("RangedOrcsDefeated", 0);
                 if (orcsDefeated < RangedOrcsRequired)
                 {
                     priceText.text = $"Defeat {RangedOrcsRequired - orcsDefeated} more ranged orcs to unlock";
@@ -270,7 +270,7 @@ public class CarShopUI : MonoBehaviour
                 break;
 
             case CarRequirementType.DriveDistance:
-                float driveDistance = PlayerPrefs.GetFloat("TotalDriveDistance", 0f);
+                float driveDistance = GameSave.GetFloat("TotalDriveDistance", 0f);
                 if (driveDistance < DriveDistanceRequired)
                 {
                     priceText.text = $"Drive {Mathf.CeilToInt(DriveDistanceRequired - driveDistance)} more meters to unlock";
@@ -296,7 +296,7 @@ public class CarShopUI : MonoBehaviour
 
     private void RefreshSelectButtons()
     {
-        string selectedCarName = PlayerPrefs.GetString("SelectedCar", "");
+        string selectedCarName = GameSave.GetString("SelectedCar", "");
         
         foreach (Transform item in carListContainer)
         {
@@ -308,7 +308,7 @@ public class CarShopUI : MonoBehaviour
 
             // Treat default car (index 0) as purchased always
             bool isDefaultCar = carName == purchaseableCars[0].name;
-            bool isPurchased = PlayerPrefs.GetInt("Car_Purchased_" + carName, 0) == 1 || isDefaultCar;
+            bool isPurchased = GameSave.GetInt("Car_Purchased_" + carName, 0) == 1 || isDefaultCar;
             bool isSelected = (selectedCarName == carName);
 
             if (!isPurchased)

@@ -15,9 +15,9 @@ public static class UpgradeLevels
     public const float BaseMaxHealth = 200f;
     public const float HealthPerLevel = 30f; // level 10 = 500 HP
 
-    public static int GunLevel => Mathf.Clamp(PlayerPrefs.GetInt("GunLevel", 0), 0, MaxDamageLevel);
-    public static int BatonLevel => Mathf.Clamp(PlayerPrefs.GetInt("BatonLevel", 0), 0, MaxDamageLevel);
-    public static int HealthLevel => Mathf.Clamp(PlayerPrefs.GetInt("HealthLevel", 0), 0, MaxHealthLevel);
+    public static int GunLevel => Mathf.Clamp(GameSave.GetInt("GunLevel", 0), 0, MaxDamageLevel);
+    public static int BatonLevel => Mathf.Clamp(GameSave.GetInt("BatonLevel", 0), 0, MaxDamageLevel);
+    public static int HealthLevel => Mathf.Clamp(GameSave.GetInt("HealthLevel", 0), 0, MaxHealthLevel);
 
     /// <summary>Gun damage multiplier: 1, 1.5, 2, 2.5 ... 6 at level 10.</summary>
     public static float GunDamage(int level) => 1f + 0.5f * Mathf.Clamp(level, 0, MaxDamageLevel);

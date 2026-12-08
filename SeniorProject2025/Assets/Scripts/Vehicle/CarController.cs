@@ -73,7 +73,7 @@ public class CarController : MonoBehaviour
             engineAudioSource.loop = true;
             engineAudioSource.playOnAwake = false;
             engineAudioSource.pitch = minPitch;
-            float savedSFXVolume = PlayerPrefs.GetFloat("SFXVolume", 1f);
+            float savedSFXVolume = GameSave.GetFloat("SFXVolume", 1f);
             engineAudioSource.volume = Mathf.Lerp(0.0001f, 1f, Mathf.Pow(savedSFXVolume, 2f));
 
 
@@ -135,8 +135,8 @@ public class CarController : MonoBehaviour
         if (unsavedDriveDistance <= 0f)
             return;
 
-        float total = PlayerPrefs.GetFloat("TotalDriveDistance", 0f) + unsavedDriveDistance;
-        PlayerPrefs.SetFloat("TotalDriveDistance", total);
+        float total = GameSave.GetFloat("TotalDriveDistance", 0f) + unsavedDriveDistance;
+        GameSave.SetFloat("TotalDriveDistance", total);
         unsavedDriveDistance = 0f;
     }
 

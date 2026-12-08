@@ -90,7 +90,7 @@ public class FPShooting : MonoBehaviour
     {
         SwitchWeapon(WeaponType.Melee);
 
-        playerStats.bullets = PlayerPrefs.GetInt("Bullets", GetMaxBullets());
+        playerStats.bullets = GameSave.GetInt("Bullets", GetMaxBullets());
         playerStats.playerRangedDamage = LoadRangedDamage();
         playerStats.playerMeleeDamage = LoadMeleeDamage();
 
@@ -161,7 +161,7 @@ public class FPShooting : MonoBehaviour
     // Called by the options menu when the SFX slider changes
     public void UpdateSFXVolumeFromPrefs()
     {
-        float sfxVolume = PlayerPrefs.GetFloat("SFXVolume", 1f);
+        float sfxVolume = GameSave.GetFloat("SFXVolume", 1f);
 
         if (gunAudio != null)
             gunAudio.volume = sfxVolume;
@@ -425,8 +425,8 @@ public class FPShooting : MonoBehaviour
 
     public void SaveBullets()
     {
-        PlayerPrefs.SetInt("Bullets", playerStats.bullets);
-        PlayerPrefs.Save();
+        GameSave.SetInt("Bullets", playerStats.bullets);
+        GameSave.Save();
     }
 
     /// <summary>Online, after the upgrade store closes on top of the city: pick up the new levels.</summary>
@@ -439,7 +439,7 @@ public class FPShooting : MonoBehaviour
 
     public int GetMaxBullets()
     {
-        int ammoLevel = PlayerPrefs.GetInt("AmmoLevel", 0); // from UpgradeManager
+        int ammoLevel = GameSave.GetInt("AmmoLevel", 0); // from UpgradeManager
         return BaseMagazineSize + ammoLevel * BulletsPerAmmoLevel;
     }
 

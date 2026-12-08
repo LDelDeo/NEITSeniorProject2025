@@ -33,10 +33,10 @@ public static class SceneHelper
         LightingManager lighting = GameObject.FindFirstObjectByType<LightingManager>();
         if (lighting != null)
         {
-            PlayerPrefs.SetFloat("TimeOfDay", lighting.GetCurrentTimeOfDay());
+            GameSave.SetFloat("TimeOfDay", lighting.GetCurrentTimeOfDay());
         }
 
-        PlayerPrefs.Save();
+        GameSave.Save();
 
         // Load new scene with fallback
         if (LoadingScreenManager.Instance != null)

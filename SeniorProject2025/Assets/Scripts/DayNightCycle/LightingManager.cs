@@ -37,7 +37,7 @@ public class LightingManager : MonoBehaviour
 
     private void Start()
     {
-        TimeOfDay = PlayerPrefs.GetFloat("TimeOfDay", 0.3f);
+        TimeOfDay = GameSave.GetFloat("TimeOfDay", 0.3f);
 
         CacheStreetLights();
     }

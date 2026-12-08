@@ -118,7 +118,7 @@ public class NetworkPlayerCombat : NetworkBehaviour
         // Gunshot sound from the shooter's position, using the same clip as your own gun
         if (local != null && local.gunShot != null)
         {
-            audioSource.volume = PlayerPrefs.GetFloat("SFXVolume", 1f);
+            audioSource.volume = GameSave.GetFloat("SFXVolume", 1f);
             audioSource.PlayOneShot(local.gunShot);
         }
 

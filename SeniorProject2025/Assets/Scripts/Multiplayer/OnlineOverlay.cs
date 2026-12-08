@@ -113,7 +113,7 @@ public static class OnlineOverlay
             return openScene != null || busy;
 
         busy = true;
-        PlayerPrefs.Save();
+        GameSave.Save();
         AsyncOperation unload = SceneManager.UnloadSceneAsync(openScene);
         openScene = null;
         if (unload == null)

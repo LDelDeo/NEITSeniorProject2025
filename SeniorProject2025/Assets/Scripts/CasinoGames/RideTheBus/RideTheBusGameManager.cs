@@ -87,11 +87,11 @@ public class RideTheBusGameManager : MonoBehaviour
 
     private static int Credits
     {
-        get => PlayerPrefs.GetInt("Credits", 0);
+        get => GameSave.GetInt("Credits", 0);
         set
         {
-            PlayerPrefs.SetInt("Credits", value);
-            PlayerPrefs.Save();
+            GameSave.SetInt("Credits", value);
+            GameSave.Save();
         }
     }
 

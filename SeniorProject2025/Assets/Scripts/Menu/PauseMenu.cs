@@ -38,7 +38,7 @@ public class PauseMenu : MonoBehaviour
 
         inputModule = FindFirstObjectByType<InputSystemUIInputModule>();
 
-        bool isFullscreen = PlayerPrefs.GetInt("Fullscreen", 1) == 1;
+        bool isFullscreen = GameSave.GetInt("Fullscreen", 1) == 1;
         Screen.fullScreen = isFullscreen;
 
         if (fullscreenToggle != null)
@@ -173,8 +173,8 @@ public class PauseMenu : MonoBehaviour
             Screen.SetResolution(1280, 720, false); 
         }
 
-        PlayerPrefs.SetInt("Fullscreen", isFullscreen ? 1 : 0);
-        PlayerPrefs.Save();
+        GameSave.SetInt("Fullscreen", isFullscreen ? 1 : 0);
+        GameSave.Save();
     }
 
 }

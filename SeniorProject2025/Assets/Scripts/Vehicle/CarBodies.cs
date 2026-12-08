@@ -21,7 +21,7 @@ public class CarBodies : MonoBehaviour
     public void ApplySelected()
     {
         // Load selected car name
-        string selectedCarName = PlayerPrefs.GetString("SelectedCar", "");
+        string selectedCarName = GameSave.GetString("SelectedCar", "");
 
         // Deactivate all cars
         foreach (var car in cars)
@@ -52,7 +52,7 @@ public class CarBodies : MonoBehaviour
                 return;
             }
 
-            PlayerPrefs.SetString("SelectedCar", selectedCar.name); // Ensure fallback is saved
+            GameSave.SetString("SelectedCar", selectedCar.name); // Ensure fallback is saved
         }
 
         selectedCar.SetActive(true);

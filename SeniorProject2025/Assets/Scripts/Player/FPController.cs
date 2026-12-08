@@ -70,7 +70,7 @@ public class FPController : MonoBehaviour
         InputBlocked = false; // a static, so don't carry a paused state into a newly loaded scene
         Cursor.lockState = CursorLockMode.Locked;
 
-        mouseSensitivity = PlayerPrefs.GetFloat("Sensitivity", 2f);
+        mouseSensitivity = GameSave.GetFloat("Sensitivity", 2f);
 
         walkSpeed = moveSpeed;
 
@@ -88,7 +88,7 @@ public class FPController : MonoBehaviour
     }
     public void UpdateSensitivityFromPrefs()
     {
-        mouseSensitivity = PlayerPrefs.GetFloat("Sensitivity", 2f);
+        mouseSensitivity = GameSave.GetFloat("Sensitivity", 2f);
     }
 
 

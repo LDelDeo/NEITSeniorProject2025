@@ -15,8 +15,8 @@ public static class CrimeUtils
 
     public static void IncrementTier1Completed()
     {
-        int current = PlayerPrefs.GetInt("Tier1CrimesCompleted", 0);
-        PlayerPrefs.SetInt("Tier1CrimesCompleted", current + 1);
-        PlayerPrefs.Save();
+        int current = GameSave.GetInt("Tier1CrimesCompleted", 0);
+        GameSave.SetInt("Tier1CrimesCompleted", current + 1);
+        GameSave.Save();
     }
 }

@@ -50,12 +50,12 @@ public static class CarPaint
 
     private static string Key(string carName) => "CarPaint_" + carName;
 
-    public static string GetPaint(string carName) => PlayerPrefs.GetString(Key(carName), "");
+    public static string GetPaint(string carName) => GameSave.GetString(Key(carName), "");
 
     public static void SavePaint(string carName, string paint)
     {
-        PlayerPrefs.SetString(Key(carName), paint);
-        PlayerPrefs.Save();
+        GameSave.SetString(Key(carName), paint);
+        GameSave.Save();
     }
 
     public static string SolidPaint(Color c) => "#" + ColorUtility.ToHtmlStringRGB(c);

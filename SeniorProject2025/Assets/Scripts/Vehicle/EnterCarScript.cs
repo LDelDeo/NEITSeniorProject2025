@@ -43,7 +43,7 @@ public class EnterCarScript : MonoBehaviour
     void Start()
     {
         playerRigidbody = player.GetComponent<Rigidbody>();
-        isInCar = PlayerPrefs.GetInt("IsInCar", 0) == 1;
+        isInCar = GameSave.GetInt("IsInCar", 0) == 1;
 
         if (isInCar)
         {
@@ -158,7 +158,7 @@ public class EnterCarScript : MonoBehaviour
 
         isInCar = true;
         enterText.SetActive(false);
-        PlayerPrefs.SetInt("IsInCar", 1);
+        GameSave.SetInt("IsInCar", 1);
 
         UpdateSiren();
     }
@@ -228,7 +228,7 @@ public class EnterCarScript : MonoBehaviour
         player.transform.LookAt(lookForwardTransform.position);
         // Enable Player Movement Script and Character Controller
         playerMovement.enabled = true;
-        PlayerPrefs.SetInt("IsInCar", isInCar ? 1 : 0);
+        GameSave.SetInt("IsInCar", isInCar ? 1 : 0);
     }
 
     public bool CheckIfTransformIsBlocked(Vector3 checkCenter, Quaternion checkRotation)

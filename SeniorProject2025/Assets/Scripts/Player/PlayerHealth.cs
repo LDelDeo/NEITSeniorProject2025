@@ -348,7 +348,7 @@ public class PlayerHealth : MonoBehaviour
         UpdateHealthUI();
 
         // Reset Mag
-        playerStats.bullets = PlayerPrefs.GetInt("Bullets", fpsShooting.GetMaxBullets());
+        playerStats.bullets = GameSave.GetInt("Bullets", fpsShooting.GetMaxBullets());
 
         // Reset Shield
         fpsShooting.CancelShieldCooldown();

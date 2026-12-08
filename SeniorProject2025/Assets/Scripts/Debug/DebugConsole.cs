@@ -93,22 +93,22 @@ public class DebugConsole : MonoBehaviour
     {
         playerData.playerTransform.position = new Vector3(0f, 0f, 0f);
 
-        PlayerPrefs.SetFloat("PlayerPosX", 0f);
-        PlayerPrefs.SetFloat("PlayerPosY", 0f); 
-        PlayerPrefs.SetFloat("PlayerPosZ", 0f);
+        GameSave.SetFloat("PlayerPosX", 0f);
+        GameSave.SetFloat("PlayerPosY", 0f); 
+        GameSave.SetFloat("PlayerPosZ", 0f);
 
-        PlayerPrefs.Save();
+        GameSave.Save();
     }
 
     public void ResetCarPos()
     {
         playerData.carTransform.position = new Vector3(2.5f, -1f, -3f);
 
-        PlayerPrefs.SetFloat("CarPosX", 2.5f);
-        PlayerPrefs.SetFloat("CarPosY", -1);
-        PlayerPrefs.SetFloat("CarPosZ", -3);
+        GameSave.SetFloat("CarPosX", 2.5f);
+        GameSave.SetFloat("CarPosY", -1);
+        GameSave.SetFloat("CarPosZ", -3);
 
-        PlayerPrefs.Save();
+        GameSave.Save();
     }
 
     public void ResetCrimes()
@@ -119,6 +119,6 @@ public class DebugConsole : MonoBehaviour
     public void ResetProgress()
     {
         playerData.ResetData();
-        PlayerPrefs.DeleteAll();
+        GameSave.DeleteAll();
     }
 }

@@ -20,7 +20,7 @@ public class Menu : MonoBehaviour
         options.SetActive(false);
         credits.SetActive(false);
 
-        bool hasPlayedBefore = PlayerPrefs.HasKey("XP") && PlayerPrefs.GetInt("XP") > 0;
+        bool hasPlayedBefore = GameSave.HasKey("XP") && GameSave.GetInt("XP") > 0;
 
         if (hasPlayedBefore)
         {
@@ -34,7 +34,7 @@ public class Menu : MonoBehaviour
             newGameButton.SetActive(true);
             playTutorial.isOn = true;      
         }
-        this.GetComponent<AudioSource>().volume = PlayerPrefs.GetFloat("MusicVolume", 1f);
+        this.GetComponent<AudioSource>().volume = GameSave.GetFloat("MusicVolume", 1f);
     }
 
 
@@ -58,13 +58,13 @@ public class Menu : MonoBehaviour
         {
             //SceneManager.LoadScene("TutorialScene");
             LoadingScreenManager.Instance.LoadSceneWithLoadingScreen("TutorialScene");
-            PlayerPrefs.DeleteAll();
+            GameSave.DeleteAll();
         }
         else
         {
             //SceneManager.LoadScene("MainScene");
             LoadingScreenManager.Instance.LoadSceneWithLoadingScreen("MainScene");
-            PlayerPrefs.DeleteAll();
+            GameSave.DeleteAll();
         }
     }
 

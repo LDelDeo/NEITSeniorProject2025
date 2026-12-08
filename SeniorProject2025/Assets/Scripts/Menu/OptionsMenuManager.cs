@@ -23,9 +23,9 @@ public class OptionsMenuManager : MonoBehaviour
 
     void Start()
     {
-        float sensitivity = PlayerPrefs.GetFloat("Sensitivity", 1f);
-        float musicVolume = PlayerPrefs.GetFloat("MusicVolume", 1f);
-        float sfxVolume = PlayerPrefs.GetFloat("SFXVolume", 1f);
+        float sensitivity = GameSave.GetFloat("Sensitivity", 1f);
+        float musicVolume = GameSave.GetFloat("MusicVolume", 1f);
+        float sfxVolume = GameSave.GetFloat("SFXVolume", 1f);
 
         sensitivitySlider.SetValueWithoutNotify(sensitivity);
         musicSlider.SetValueWithoutNotify(musicVolume);
@@ -40,7 +40,7 @@ public class OptionsMenuManager : MonoBehaviour
         OnSFXVolumeChanged(sfxVolume);
 
         // Fullscreen toggle setup
-        bool isFullscreen = PlayerPrefs.GetInt("Fullscreen", 1) == 1;
+        bool isFullscreen = GameSave.GetInt("Fullscreen", 1) == 1;
         Screen.fullScreen = isFullscreen;
         fullscreenToggle.SetIsOnWithoutNotify(isFullscreen);
         fullscreenToggle.onValueChanged.AddListener(OnFullscreenToggled);
@@ -85,7 +85,7 @@ public class OptionsMenuManager : MonoBehaviour
 
     public void OnMusicVolumeChanged(float value)
     {
-        PlayerPrefs.SetFloat("MusicVolume", value);
+        GameSave.SetFloat("MusicVolume", value);
         musicVolumePref = value;
 
         if (musicSource != null)
@@ -94,7 +94,7 @@ public class OptionsMenuManager : MonoBehaviour
 
     public void OnSFXVolumeChanged(float value)
     {
-        PlayerPrefs.SetFloat("SFXVolume", value);
+        GameSave.SetFloat("SFXVolume", value);
 
         if (fpsShooting == null)
             fpsShooting = LocalPlayer.Shooting;
@@ -110,7 +110,7 @@ public class OptionsMenuManager : MonoBehaviour
 
     public void OnSensitivityChanged(float value)
     {
-        PlayerPrefs.SetFloat("Sensitivity", value);
+        GameSave.SetFloat("Sensitivity", value);
 
         if (fpController != null)
         {
@@ -131,8 +131,8 @@ public class OptionsMenuManager : MonoBehaviour
             Screen.SetResolution(1280, 720, false); // Width, Height, fullscreen false
         }
 
-        PlayerPrefs.SetInt("Fullscreen", isFullscreen ? 1 : 0);
-        PlayerPrefs.Save();
+        GameSave.SetInt("Fullscreen", isFullscreen ? 1 : 0);
+        GameSave.Save();
     }
 
 }

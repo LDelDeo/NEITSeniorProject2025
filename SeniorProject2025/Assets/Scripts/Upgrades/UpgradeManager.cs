@@ -60,11 +60,11 @@ public class UpgradeManager : MonoBehaviour
         Cursor.visible = true;
         Cursor.lockState = CursorLockMode.None;
 
-        if (PlayerPrefs.GetInt("ResetUpgrades", 0) == 1)
+        if (GameSave.GetInt("ResetUpgrades", 0) == 1)
         {
             ResetUpgrades();
-            PlayerPrefs.SetInt("ResetUpgrades", 0);
-            PlayerPrefs.Save();
+            GameSave.SetInt("ResetUpgrades", 0);
+            GameSave.Save();
         }
 
         BuildHealthRow();
@@ -398,21 +398,21 @@ public class UpgradeManager : MonoBehaviour
 
     private void SaveUpgrades()
     {
-        PlayerPrefs.SetInt("GunLevel", gunLevel);
-        PlayerPrefs.SetInt("BatonLevel", batonLevel);
-        PlayerPrefs.SetInt("AmmoLevel", ammoLevel);
-        PlayerPrefs.SetInt("HealthLevel", healthLevel);
-        PlayerPrefs.SetInt("Credits", playerData.credits);
-        PlayerPrefs.Save();
+        GameSave.SetInt("GunLevel", gunLevel);
+        GameSave.SetInt("BatonLevel", batonLevel);
+        GameSave.SetInt("AmmoLevel", ammoLevel);
+        GameSave.SetInt("HealthLevel", healthLevel);
+        GameSave.SetInt("Credits", playerData.credits);
+        GameSave.Save();
     }
 
     private void LoadUpgrades()
     {
-        gunLevel = PlayerPrefs.GetInt("GunLevel", 0);
-        batonLevel = PlayerPrefs.GetInt("BatonLevel", 0);
-        ammoLevel = PlayerPrefs.GetInt("AmmoLevel", 0);
+        gunLevel = GameSave.GetInt("GunLevel", 0);
+        batonLevel = GameSave.GetInt("BatonLevel", 0);
+        ammoLevel = GameSave.GetInt("AmmoLevel", 0);
         healthLevel = UpgradeLevels.HealthLevel;
-        playerData.credits = PlayerPrefs.GetInt("Credits", 0);
+        playerData.credits = GameSave.GetInt("Credits", 0);
 
         playerStats.playerRangedDamage = UpgradeLevels.GunDamage(gunLevel);
         playerStats.playerMeleeDamage = UpgradeLevels.BatonDamage(batonLevel);
@@ -426,18 +426,18 @@ public class UpgradeManager : MonoBehaviour
         ammoLevel = 0;
         healthLevel = 0;
 
-        PlayerPrefs.DeleteKey("GunLevel");
-        PlayerPrefs.DeleteKey("HealthLevel");
-        PlayerPrefs.DeleteKey("BatonLevel");
-        PlayerPrefs.DeleteKey("AmmoLevel");
-        PlayerPrefs.DeleteKey("Bullets");
+        GameSave.DeleteKey("GunLevel");
+        GameSave.DeleteKey("HealthLevel");
+        GameSave.DeleteKey("BatonLevel");
+        GameSave.DeleteKey("AmmoLevel");
+        GameSave.DeleteKey("Bullets");
 
         playerStats.playerRangedDamage = 1f;
         playerStats.playerMeleeDamage = 1f;
         playerStats.maxHealth = UpgradeLevels.BaseMaxHealth;
         playerStats.bullets = 16;
 
-        PlayerPrefs.Save();
+        GameSave.Save();
         UpdateUI();
     }
 }

@@ -47,19 +47,19 @@ public class CamoShopUI : MonoBehaviour
         Cursor.lockState = CursorLockMode.None;
 
         string firstCamoKey = "Camo_Purchased_" + purchaseableCamoMaterials[0].name;
-        if (!PlayerPrefs.HasKey(firstCamoKey))
+        if (!GameSave.HasKey(firstCamoKey))
         {
-            PlayerPrefs.SetInt(firstCamoKey, 1);
+            GameSave.SetInt(firstCamoKey, 1);
         }
 
-        if (!PlayerPrefs.HasKey("SelectedCamo"))
+        if (!GameSave.HasKey("SelectedCamo"))
         {
-            PlayerPrefs.SetString("SelectedCamo", purchaseableCamoMaterials[0].name);
+            GameSave.SetString("SelectedCamo", purchaseableCamoMaterials[0].name);
         }
 
-        string selectedCamoName = PlayerPrefs.GetString("SelectedCamo", "");
+        string selectedCamoName = GameSave.GetString("SelectedCamo", "");
         Material defaultCamo = purchaseableCamoMaterials[0];
-        playerLevel = PlayerPrefs.GetInt("Level", 1);
+        playerLevel = GameSave.GetInt("Level", 1);
 
         for (int i = 0; i < purchaseableCamoMaterials.Length; i++)
         {
@@ -75,7 +75,7 @@ public class CamoShopUI : MonoBehaviour
             Button selectButton = item.transform.Find("SelectButton").GetComponent<Button>();
 
             string camoKey = "Camo_Purchased_" + camoMat.name;
-            bool isPurchased = PlayerPrefs.GetInt(camoKey, 0) == 1;
+            bool isPurchased = GameSave.GetInt(camoKey, 0) == 1;
             bool isSelected = (selectedCamoName == camoMat.name);
             if (isSelected) defaultCamo = camoMat;
 
@@ -112,7 +112,7 @@ public class CamoShopUI : MonoBehaviour
                 if (playerData.credits >= camoPrice && playerLevel >= requiredLevel)
                 {
                     playerData.SpendCredits(camoPrice);
-                    PlayerPrefs.SetInt(camoKey, 1);
+                    GameSave.SetInt(camoKey, 1);
                     purchaseButton.gameObject.SetActive(false);
                     priceText.gameObject.SetActive(false);
                     selectButton.gameObject.SetActive(true);
@@ -127,7 +127,7 @@ public class CamoShopUI : MonoBehaviour
 
             selectButton.onClick.AddListener(() =>
             {
-                PlayerPrefs.SetString("SelectedCamo", currentCamo.name);
+                GameSave.SetString("SelectedCamo", currentCamo.name);
                 currentSelectedCamo = currentCamo;
                 RefreshSelectButtons();
                 ApplyCamoToGun(currentCamo);
@@ -226,7 +226,7 @@ public class CamoShopUI : MonoBehaviour
 
     private void RefreshSelectButtons()
     {
-        string selectedCamo = PlayerPrefs.GetString("SelectedCamo", "");
+        string selectedCamo = GameSave.GetString("SelectedCamo", "");
 
         foreach (Transform item in camoListContainer)
         {
@@ -235,7 +235,7 @@ public class CamoShopUI : MonoBehaviour
             TMP_Text buttonText = selectButton.GetComponentInChildren<TMP_Text>();
 
             string camoName = nameText.text;
-            bool isPurchased = PlayerPrefs.GetInt("Camo_Purchased_" + camoName, 0) == 1;
+            bool isPurchased = GameSave.GetInt("Camo_Purchased_" + camoName, 0) == 1;
             bool isSelected = selectedCamo == camoName;
 
             selectButton.gameObject.SetActive(isPurchased);

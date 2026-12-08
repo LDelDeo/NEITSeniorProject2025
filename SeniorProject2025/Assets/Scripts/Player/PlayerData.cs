@@ -41,9 +41,9 @@ public class PlayerData : MonoBehaviour
 
     IEnumerator Start()
     {
-        credits = PlayerPrefs.GetInt("Credits", 0);
-        xp = PlayerPrefs.GetInt("XP", 0);
-        level = PlayerPrefs.GetInt("Level", 1);
+        credits = GameSave.GetInt("Credits", 0);
+        xp = GameSave.GetInt("XP", 0);
+        level = GameSave.GetInt("Level", 1);
         xpToNextLevel = GetXPRequiredForLevel(level);
 
         yield return null;
@@ -56,9 +56,9 @@ public class PlayerData : MonoBehaviour
     /// <summary>Online, after a shop or casino closes on top of the city: it had its own copy of the save.</summary>
     public void ReloadFromSave()
     {
-        credits = PlayerPrefs.GetInt("Credits", 0);
-        xp = PlayerPrefs.GetInt("XP", 0);
-        level = PlayerPrefs.GetInt("Level", 1);
+        credits = GameSave.GetInt("Credits", 0);
+        xp = GameSave.GetInt("XP", 0);
+        level = GameSave.GetInt("Level", 1);
         xpToNextLevel = GetXPRequiredForLevel(level);
         UpdateUI();
     }
@@ -71,7 +71,7 @@ public class PlayerData : MonoBehaviour
 
         SavePlayerPosition();
         SaveCarPosition();
-        PlayerPrefs.Save();
+        GameSave.Save();
     }
 
 
@@ -95,8 +95,8 @@ public class PlayerData : MonoBehaviour
     {
         // Use long math so huge casino wins can't overflow into negative credits
         credits = (int)System.Math.Min((long)credits + amount, CreditsCap);
-        PlayerPrefs.SetInt("Credits", credits);
-        PlayerPrefs.Save();
+        GameSave.SetInt("Credits", credits);
+        GameSave.Save();
         UpdateUI();
     }
 
@@ -105,8 +105,8 @@ public class PlayerData : MonoBehaviour
         if (credits >= amount)
         {
             credits -= amount;
-            PlayerPrefs.SetInt("Credits", credits);
-            PlayerPrefs.Save();
+            GameSave.SetInt("Credits", credits);
+            GameSave.Save();
             UpdateUI();
         }
     }
@@ -115,9 +115,9 @@ public class PlayerData : MonoBehaviour
     {
         xp += amount;
         CheckLevelUp();
-        PlayerPrefs.SetInt("XP", xp);
-        PlayerPrefs.SetInt("XPToNextLevel", xpToNextLevel);
-        PlayerPrefs.Save();
+        GameSave.SetInt("XP", xp);
+        GameSave.SetInt("XPToNextLevel", xpToNextLevel);
+        GameSave.Save();
 
         UpdateUI();
     }
@@ -134,10 +134,10 @@ public class PlayerData : MonoBehaviour
             CheckCurrentLvl();
         }
 
-        PlayerPrefs.SetInt("Level", level);
-        PlayerPrefs.SetInt("XP", xp);
-        PlayerPrefs.SetInt("XPToNextLevel", xpToNextLevel);
-        PlayerPrefs.Save();
+        GameSave.SetInt("Level", level);
+        GameSave.SetInt("XP", xp);
+        GameSave.SetInt("XPToNextLevel", xpToNextLevel);
+        GameSave.Save();
     }
 
     public int GetXPRequiredForLevel(int level)
@@ -182,29 +182,29 @@ public class PlayerData : MonoBehaviour
             return;
         }
 
-        PlayerPrefs.DeleteKey("Credits");
-        PlayerPrefs.DeleteKey("XP");
-        PlayerPrefs.DeleteKey("Level");
-        PlayerPrefs.DeleteKey("XPToNextLevel");
-        PlayerPrefs.DeleteKey("PlayerPosX");
-        PlayerPrefs.DeleteKey("PlayerPosY");
-        PlayerPrefs.DeleteKey("PlayerPosZ");
-        PlayerPrefs.DeleteKey("CarPosX");
-        PlayerPrefs.DeleteKey("CarPosY");
-        PlayerPrefs.DeleteKey("CarPosZ");
-        PlayerPrefs.DeleteKey("AmmoLevel");
-        PlayerPrefs.DeleteKey("GunLevel");
-        PlayerPrefs.DeleteKey("BatonLevel");
-        PlayerPrefs.DeleteKey("HealthLevel");
-        PlayerPrefs.DeleteKey("Bullets");
-        PlayerPrefs.DeleteKey("HasStarted");
-        PlayerPrefs.DeleteKey("TimeOfDay");
-        PlayerPrefs.DeleteKey("SelectedCar");
-        PlayerPrefs.DeleteKey("SelectedCamo");
-        PlayerPrefs.DeleteKey("HandsPlayedBJ");
-        PlayerPrefs.DeleteKey("Tier1CrimesCompleted");
+        GameSave.DeleteKey("Credits");
+        GameSave.DeleteKey("XP");
+        GameSave.DeleteKey("Level");
+        GameSave.DeleteKey("XPToNextLevel");
+        GameSave.DeleteKey("PlayerPosX");
+        GameSave.DeleteKey("PlayerPosY");
+        GameSave.DeleteKey("PlayerPosZ");
+        GameSave.DeleteKey("CarPosX");
+        GameSave.DeleteKey("CarPosY");
+        GameSave.DeleteKey("CarPosZ");
+        GameSave.DeleteKey("AmmoLevel");
+        GameSave.DeleteKey("GunLevel");
+        GameSave.DeleteKey("BatonLevel");
+        GameSave.DeleteKey("HealthLevel");
+        GameSave.DeleteKey("Bullets");
+        GameSave.DeleteKey("HasStarted");
+        GameSave.DeleteKey("TimeOfDay");
+        GameSave.DeleteKey("SelectedCar");
+        GameSave.DeleteKey("SelectedCamo");
+        GameSave.DeleteKey("HandsPlayedBJ");
+        GameSave.DeleteKey("Tier1CrimesCompleted");
 
-        PlayerPrefs.Save();
+        GameSave.Save();
 
         credits = 0;
         xp = 0;
@@ -216,8 +216,8 @@ public class PlayerData : MonoBehaviour
         playerStats.playerMeleeDamage = 1f;
         playerStats.maxHealth = UpgradeLevels.BaseMaxHealth;
 
-        PlayerPrefs.SetInt("ResetUpgrades", 1);
-        PlayerPrefs.Save();
+        GameSave.SetInt("ResetUpgrades", 1);
+        GameSave.Save();
         UpdateUI();
         
         SceneManager.LoadScene("MainScene");
@@ -227,11 +227,11 @@ public class PlayerData : MonoBehaviour
     {
         if (playerTransform != null)
         {
-            PlayerPrefs.SetFloat("PlayerPosX", playerTransform.position.x);
-            PlayerPrefs.SetFloat("PlayerPosY", playerTransform.position.y);
-            PlayerPrefs.SetFloat("PlayerPosZ", playerTransform.position.z);
+            GameSave.SetFloat("PlayerPosX", playerTransform.position.x);
+            GameSave.SetFloat("PlayerPosY", playerTransform.position.y);
+            GameSave.SetFloat("PlayerPosZ", playerTransform.position.z);
 
-            PlayerPrefs.Save();
+            GameSave.Save();
         }
     }
 
@@ -246,9 +246,9 @@ public class PlayerData : MonoBehaviour
 
         if (playerTransform != null)
         {
-            float posX = PlayerPrefs.GetFloat("PlayerPosX", DefaultSpawn.x);
-            float posY = PlayerPrefs.GetFloat("PlayerPosY", DefaultSpawn.y);
-            float posZ = PlayerPrefs.GetFloat("PlayerPosZ", DefaultSpawn.z);
+            float posX = GameSave.GetFloat("PlayerPosX", DefaultSpawn.x);
+            float posY = GameSave.GetFloat("PlayerPosY", DefaultSpawn.y);
+            float posZ = GameSave.GetFloat("PlayerPosZ", DefaultSpawn.z);
             Vector3 loadedPos = new Vector3(posX, posY, posZ);
             playerTransform.position = loadedPos;
         }
@@ -259,16 +259,16 @@ public class PlayerData : MonoBehaviour
     {
         if (carTransform != null)
         {
-            PlayerPrefs.SetFloat("CarPosX", carTransform.position.x);
-            PlayerPrefs.SetFloat("CarPosY", carTransform.position.y);
-            PlayerPrefs.SetFloat("CarPosZ", carTransform.position.z);
+            GameSave.SetFloat("CarPosX", carTransform.position.x);
+            GameSave.SetFloat("CarPosY", carTransform.position.y);
+            GameSave.SetFloat("CarPosZ", carTransform.position.z);
 
-            PlayerPrefs.SetFloat("CarRotX", carTransform.rotation.x);
-            PlayerPrefs.SetFloat("CarRotY", carTransform.rotation.y);
-            PlayerPrefs.SetFloat("CarRotZ", carTransform.rotation.z);
-            PlayerPrefs.SetFloat("CarRotW", carTransform.rotation.w);
+            GameSave.SetFloat("CarRotX", carTransform.rotation.x);
+            GameSave.SetFloat("CarRotY", carTransform.rotation.y);
+            GameSave.SetFloat("CarRotZ", carTransform.rotation.z);
+            GameSave.SetFloat("CarRotW", carTransform.rotation.w);
 
-            PlayerPrefs.Save();
+            GameSave.Save();
         }
     }
 
@@ -284,16 +284,16 @@ public class PlayerData : MonoBehaviour
 
         if (carTransform != null)
         {
-            float posX1 = PlayerPrefs.GetFloat("CarPosX", DefaultCarSpawn.x);
-            float posY1 = PlayerPrefs.GetFloat("CarPosY", DefaultCarSpawn.y);
-            float posZ1 = PlayerPrefs.GetFloat("CarPosZ", DefaultCarSpawn.z);
+            float posX1 = GameSave.GetFloat("CarPosX", DefaultCarSpawn.x);
+            float posY1 = GameSave.GetFloat("CarPosY", DefaultCarSpawn.y);
+            float posZ1 = GameSave.GetFloat("CarPosZ", DefaultCarSpawn.z);
             Vector3 loadedPosCar = new Vector3(posX1, posY1, posZ1);
             carTransform.position = loadedPosCar;
 
-            float rotX = PlayerPrefs.GetFloat("CarRotX", 0f);
-            float rotY = PlayerPrefs.GetFloat("CarRotY", 0f);
-            float rotZ = PlayerPrefs.GetFloat("CarRotZ", 0f);
-            float rotW = PlayerPrefs.GetFloat("CarRotW", 1f);
+            float rotX = GameSave.GetFloat("CarRotX", 0f);
+            float rotY = GameSave.GetFloat("CarRotY", 0f);
+            float rotZ = GameSave.GetFloat("CarRotZ", 0f);
+            float rotW = GameSave.GetFloat("CarRotW", 1f);
             Quaternion loadedRot = new Quaternion(rotX, rotY, rotZ, rotW);
             carTransform.rotation = loadedRot;
         }
