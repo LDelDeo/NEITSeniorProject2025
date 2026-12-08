@@ -43,6 +43,7 @@ scripts against stand-in Unity libraries, so the test list below is the real che
 - City music fades between districts again (the options menu was forcing the volume every frame),
   and the saved volumes apply from the start instead of only after opening Options.
 - Shop music (camo shop, upgrade store) follows the Music slider.
+- New Game no longer resets your settings (volume, sensitivity, fullscreen, co-op name and look).
 
 ### Online co-op (up to 4 players, room codes)
 

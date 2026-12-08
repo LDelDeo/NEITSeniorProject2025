@@ -132,10 +132,39 @@ public static class GameSave
         dirty |= ints.Remove(key) | floats.Remove(key) | strings.Remove(key);
     }
 
+    /// <summary>
+    /// Single player's New Game wipes PlayerPrefs, which used to take the settings with it (volume,
+    /// sensitivity, fullscreen...), so they reset every new game. Keep those.
+    /// </summary>
+    private static void DeleteAllPrefsButSettings()
+    {
+        var keepFloats = new Dictionary<string, float>();
+        var keepInts = new Dictionary<string, int>();
+        var keepStrings = new Dictionary<string, string>();
+        foreach (string key in SharedKeys)
+        {
+            if (!PlayerPrefs.HasKey(key))
+                continue;
+            // PlayerPrefs doesn't say a key's type: asking for the wrong type returns the fallback
+            float f = PlayerPrefs.GetFloat(key, float.NaN);
+            if (!float.IsNaN(f)) { keepFloats[key] = f; continue; }
+            int i = PlayerPrefs.GetInt(key, int.MinValue);
+            if (i != int.MinValue) { keepInts[key] = i; continue; }
+            keepStrings[key] = PlayerPrefs.GetString(key, "");
+        }
+
+        PlayerPrefs.DeleteAll();
+
+        foreach (var kv in keepFloats) PlayerPrefs.SetFloat(kv.Key, kv.Value);
+        foreach (var kv in keepInts) PlayerPrefs.SetInt(kv.Key, kv.Value);
+        foreach (var kv in keepStrings) PlayerPrefs.SetString(kv.Key, kv.Value);
+        PlayerPrefs.Save();
+    }
+
     /// <summary>Wipes the current mode's save (single player: everything in PlayerPrefs, as before).</summary>
     public static void DeleteAll()
     {
-        if (!CoopMode) { PlayerPrefs.DeleteAll(); return; }
+        if (!CoopMode) { DeleteAllPrefsButSettings(); return; }
         Load();
         ints.Clear(); floats.Clear(); strings.Clear();
         dirty = true;
