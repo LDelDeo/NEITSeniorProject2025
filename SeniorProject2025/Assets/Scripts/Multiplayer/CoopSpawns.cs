@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -16,24 +15,12 @@ public static class CoopSpawns
     private static readonly Vector3 FirstCar = new Vector3(2.5f, -1f, -3f);
     private static readonly Vector3 Step = new Vector3(7f, 0f, 0f);
 
-    /// <summary>0-3: this player's place among everyone in the room (lowest id first), so rejoining reuses a free spot.</summary>
-    public static int LocalSlot
-    {
-        get
-        {
-            if (!MultiplayerSession.IsOnline)
-                return 0;
-            ulong me = Unity.Netcode.NetworkManager.Singleton.LocalClientId;
-            var ids = new List<ulong>();
-            foreach (NetworkPlayer p in NetworkPlayer.All)
-                if (p != null)
-                    ids.Add(p.OwnerClientId);
-            if (!ids.Contains(me))
-                ids.Add(me);
-            ids.Sort();
-            return Mathf.Clamp(ids.IndexOf(me), 0, MultiplayerSession.MaxPlayers - 1);
-        }
-    }
+    /// <summary>
+    /// 0-3: this player's spot, from their client id (host 0, then 1, 2, 3; same as their nameplate
+    /// colour). Not from the players already in the city: when the city loads, the other players
+    /// usually haven't appeared yet, so everyone used to count only themselves and took spot 1.
+    /// </summary>
+    public static int LocalSlot => MultiplayerSession.LocalSlot;
 
     public static Vector3 PlayerSpot(int slot)
     {

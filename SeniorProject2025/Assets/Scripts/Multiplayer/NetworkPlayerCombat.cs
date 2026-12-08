@@ -50,6 +50,7 @@ public class NetworkPlayerCombat : NetworkBehaviour
     private Transform upperArm, lowerArm;
 
     private bool wasDead;
+    private bool batonPainted;
     private ulong lastAttacker = ulong.MaxValue;
     private float lastAttackTime = -100f;
 
@@ -76,6 +77,8 @@ public class NetworkPlayerCombat : NetworkBehaviour
 
         SetActive(gunInHand, visible && !dead && weapon == FPShooting.WeaponType.Gun);
         SetActive(batonInHand, visible && !dead && weapon == FPShooting.WeaponType.Melee);
+        if (!batonPainted && batonInHand != null && batonInHand.activeSelf)
+            batonPainted = PaintBaton();
 
         Animator anim = player.BodyAnimator;
         if (anim != null && anim.isActiveAndEnabled && anim.runtimeAnimatorController != null)
@@ -287,6 +290,47 @@ public class NetworkPlayerCombat : NetworkBehaviour
             Material[] mats = r.sharedMaterials;
             for (int i = 0; i < mats.Length; i++)
                 mats[i] = camo;
+            r.sharedMaterials = mats;
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// The baton model comes in white, and the game colours it on your own first-person baton.
+    /// Copy those materials (part by part) onto the baton in this officer's hand.
+    /// </summary>
+    private bool PaintBaton()
+    {
+        FPShooting local = LocalPlayer.Shooting;
+        if (local == null || local.melee == null)
+            return false; // your rig isn't loaded yet
+
+        var parts = new System.Collections.Generic.Dictionary<Mesh, Material[]>();
+        Material[] fallback = null;
+        foreach (MeshRenderer r in local.melee.GetComponentsInChildren<MeshRenderer>(true))
+        {
+            MeshFilter f = r.GetComponent<MeshFilter>();
+            if (f == null || f.sharedMesh == null || r.sharedMaterials.Length == 0)
+                continue;
+            if (!parts.ContainsKey(f.sharedMesh))
+                parts[f.sharedMesh] = r.sharedMaterials;
+            if (fallback == null)
+                fallback = r.sharedMaterials;
+        }
+        if (fallback == null)
+            return false;
+
+        foreach (MeshRenderer r in batonInHand.GetComponentsInChildren<MeshRenderer>(true))
+        {
+            MeshFilter f = r.GetComponent<MeshFilter>();
+            if (f != null && f.sharedMesh != null && parts.TryGetValue(f.sharedMesh, out Material[] own))
+            {
+                r.sharedMaterials = own;
+                continue;
+            }
+            Material[] mats = r.sharedMaterials;
+            for (int i = 0; i < mats.Length; i++)
+                mats[i] = fallback[0];
             r.sharedMaterials = mats;
         }
         return true;

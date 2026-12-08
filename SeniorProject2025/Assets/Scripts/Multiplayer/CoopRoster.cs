@@ -16,7 +16,8 @@ public class CoopRoster : MonoBehaviour
 {
     private const float RefreshInterval = 0.5f;
     private const float RowHeight = 44f;
-    private const float PanelWidth = 640f;
+    private const float PanelWidth = 560f;
+    private const float RightMargin = 30f; // on the right edge, clear of the pause menu in the middle
 
     private static CoopRoster instance;
 
@@ -46,10 +47,11 @@ public class CoopRoster : MonoBehaviour
         canvas.transform.SetParent(transform, false);
         RuntimeUI.EnsureEventSystem();
 
-        Image bg = RuntimeUI.Panel("Panel", canvas.transform, new Vector2(0.5f, 0.75f), Vector2.zero,
+        Image bg = RuntimeUI.Panel("Panel", canvas.transform, new Vector2(1f, 0.85f), Vector2.zero,
             new Vector2(PanelWidth, 120f), RuntimeUI.PanelColor);
         panel = bg.rectTransform;
-        panel.pivot = new Vector2(0.5f, 1f);
+        panel.pivot = new Vector2(1f, 1f);
+        panel.anchoredPosition = new Vector2(-RightMargin, 0f);
 
         codeText = RuntimeUI.Text("Code", panel, "", 30, new Vector2(0.5f, 1f), new Vector2(0f, -30f),
             new Vector2(PanelWidth - 40f, 40f));

@@ -17,7 +17,7 @@ public partial class NetworkPlayer
     private const float ShieldSide = -0.09f;
     private const float ShieldUp = 0.55f;
     private const float ShieldForward = 0.24f;
-    private const float ShieldTall = 0.5f;
+    private const float ShieldTall = 0.65f;
 
     private GameObject shieldVisual;
     private bool shieldBuildFailed;

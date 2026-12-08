@@ -3,12 +3,12 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Co-op bounty. The player with the most PvP kills (teammates killed since they last died) has a
-/// bounty: a big red BOUNTY over their head and their name at the top of everyone's screen. On a
+/// Co-op bounty. Once someone has 3 PvP kills (teammates killed since they last died), the player
+/// with the most has a bounty: a big red BOUNTY over their head and their name at the top of everyone's screen. On a
 /// tie, whoever reached that number first keeps it; anyone who passes them takes it over.
 ///
-/// Killing the bounty holder pays the killer the holder's balance x a multiplier: 1.2x for 1 kill,
-/// 1.3x for 2, 1.4x for 3... up to 2x. The holder loses their whole balance, and the game adds the
+/// Killing the bounty holder pays the killer the holder's balance x a multiplier: 1.3x for 3 kills,
+/// 1.4x for 4, 1.5x for 5... up to 2x. The holder loses their whole balance, and the game adds the
 /// rest on top (money out of thin air). Claiming a bounty doesn't count as a PvP kill, and any death
 /// resets your streak.
 /// </summary>
@@ -21,7 +21,10 @@ public class Bounty : MonoBehaviour
     private NetworkPlayer shownHolder;
     private string shownText;
 
-    /// <summary>Who has the bounty right now (null if nobody has a PvP kill).</summary>
+    /// <summary>PvP kills needed before you get a bounty.</summary>
+    public const int MinKills = 3;
+
+    /// <summary>Who has the bounty right now (null if nobody has <see cref="MinKills"/> PvP kills).</summary>
     public static NetworkPlayer Holder
     {
         get
@@ -29,7 +32,7 @@ public class Bounty : MonoBehaviour
             NetworkPlayer best = null;
             foreach (NetworkPlayer p in NetworkPlayer.All)
             {
-                if (p == null || !p.IsSpawned || p.PvpKills.Value <= 0)
+                if (p == null || !p.IsSpawned || p.PvpKills.Value < MinKills)
                     continue;
                 if (best == null || p.PvpKills.Value > best.PvpKills.Value
                     || (p.PvpKills.Value == best.PvpKills.Value && p.PvpKillsSince.Value < best.PvpKillsSince.Value))
@@ -39,13 +42,13 @@ public class Bounty : MonoBehaviour
         }
     }
 
-    private const float BaseMultiplier = 1.1f;
+    private const float BaseMultiplier = 1.3f;   // at MinKills
     private const float MultiplierPerKill = 0.1f;
     private const float MaxMultiplier = 2f;
 
-    /// <summary>1.2x for 1 kill, 1.3x for 2, ... capped at 2x.</summary>
+    /// <summary>1.3x for 3 kills, 1.4x for 4, ... capped at 2x.</summary>
     public static float Multiplier(int kills) =>
-        Mathf.Min(MaxMultiplier, BaseMultiplier + MultiplierPerKill * Mathf.Max(1, kills));
+        Mathf.Min(MaxMultiplier, BaseMultiplier + MultiplierPerKill * (Mathf.Max(MinKills, kills) - MinKills));
 
     /// <summary>What killing this player pays while they hold the bounty (shown on the banner).</summary>
     public static int Payout(NetworkPlayer holder) => holder == null ? 0 : Payout(holder, holder.Credits.Value);
