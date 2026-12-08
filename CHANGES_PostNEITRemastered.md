@@ -66,6 +66,9 @@ scripts against stand-in Unity libraries, so the test list below is the real che
 - Text chat: T or Enter to type, Enter to send, Esc to cancel. Bottom-left, sender's colour, fades
   after 12 s. Your officer ignores keys while you type (`ChatBox`).
 
+**Crime payouts in ranges**: credits are rolled per crime instead of fixed (Tier 1 $20-35, Tier 2
+$80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixed (100 / 250 / 600).
+
 **Living city (respawns out of sight)**
 - Pedestrians that die come back 30 s later at their start or one of their waypoints, walking their
   usual route (`NPCRespawner`, sets itself up).

@@ -22,9 +22,19 @@ public class CrimeCompletion : MonoBehaviour
     public int tierTwoXP = 250;
     public int tierThreeXP = 600;
 
-    public int tierOneCredits = 25;
-    public int tierTwoCredits = 95;
-    public int tierThreeCredits = 750; // big payday: tier 3 is where upgrades get paid for
+    // Credits are rolled in a range each time (min and max, both included), so no two payouts are the same
+    [Header("Credits ranges (min, max)")]
+    public Vector2Int tierOneCreditsRange = new Vector2Int(20, 35);
+    public Vector2Int tierTwoCreditsRange = new Vector2Int(80, 120);
+    public Vector2Int tierThreeCreditsRange = new Vector2Int(600, 900); // big payday: tier 3 is where upgrades get paid for
+
+    // Each read rolls a new amount (the crime scripts read these once when the crime is stopped)
+    public int tierOneCredits => Roll(tierOneCreditsRange);
+    public int tierTwoCredits => Roll(tierTwoCreditsRange);
+    public int tierThreeCredits => Roll(tierThreeCreditsRange);
+
+    private static int Roll(Vector2Int range) =>
+        Random.Range(Mathf.Min(range.x, range.y), Mathf.Max(range.x, range.y) + 1);
 
     public int failedXP = 5;
     public int failedCredits = 0;
