@@ -69,6 +69,17 @@ scripts against stand-in Unity libraries, so the test list below is the real che
 **Crime payouts in ranges**: credits are rolled per crime instead of fixed (Tier 1 $20-35, Tier 2
 $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixed (100 / 250 / 600).
 
+**Performance (city)**
+- GPU occlusion culling on (things behind buildings aren't drawn) and tiny far-away meshes skipped
+  (under 1% of the screen) in the PC render settings.
+- Draw distance 450 m instead of 1000 m, with light linear fog (260-440 m) so the edge fades
+  (`CityPerformance`, sets itself up in MainScene).
+- Looping smoke/steam effects capped at 200 particles and paused while off screen.
+- Editor tool: Tools > Clocked In > Merge Sidewalks and Fences combines ~3,000 sidewalk/fence pieces
+  into a few big meshes per 100 m (colliders untouched; Unmerge undoes it). Run it once and save.
+- City name banner shows at most once every 30 s per city (no replays on a border); the ambience
+  no longer restarts when crossing back and forth.
+
 **Living city (respawns out of sight)**
 - Pedestrians that die come back 30 s later at their start or one of their waypoints, walking their
   usual route (`NPCRespawner`, sets itself up).

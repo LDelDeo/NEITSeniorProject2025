@@ -47,12 +47,23 @@ public class MusicManager : MonoBehaviour
             fadeCoroutine = StartCoroutine(FadeMusic(clip));
         }
 
+        // The "entering city" banner shows at most once every 30 s for the same city, so standing
+        // on a border doesn't replay it over and over (another city still shows straight away)
+        if (lastBanner.TryGetValue(cityName, out float shownAt) && Time.time - shownAt < BannerCooldown)
+            return;
+        lastBanner[cityName] = Time.time;
         cityNameText.text = cityName;
         anim.SetTrigger("enteringCity");
     }
 
+    private const float BannerCooldown = 30f;
+    private readonly System.Collections.Generic.Dictionary<string, float> lastBanner =
+        new System.Collections.Generic.Dictionary<string, float>();
+
     public void PlayAmbiance(AudioClip clip)
     {
+        if (ambianceSource.clip == clip && ambianceSource.isPlaying)
+            return; // same district again (back and forth over a border): don't restart it
         ambianceSource.clip = clip;
         ambianceSource.Play();
     }
