@@ -46,9 +46,67 @@ public class NPCCarRoute : MonoBehaviour
 
     private Rigidbody rb;
 
-    void Start()
+    [Header("Spawning")]
+    [Tooltip("A spawn point is skipped if another car is within this distance of it")]
+    public float spawnClearance = 6f;
+
+    private static readonly Collider[] overlapBuffer = new Collider[32];
+
+    void Awake()
     {
         rb = GetComponent<Rigidbody>();
+
+        // Pick the spawn point here (Awake runs inside Instantiate) so the car is never left sitting at the
+        // prefab position with all the other new cars, where they would collide before Start
+        if (!PlaceOnFreeNode())
+        {
+            Debug.LogWarning("No free WaypointNode to spawn an NPC car on.");
+            Destroy(gameObject);
+        }
+    }
+
+    private bool PlaceOnFreeNode()
+    {
+        WaypointNode[] allNodes = FindObjectsByType<WaypointNode>(FindObjectsSortMode.None);
+        List<WaypointNode> availableNodes = new List<WaypointNode>();
+        foreach (WaypointNode node in allNodes)
+        {
+            if (!node.isOccupied && !IsCarNear(node.transform.position))
+                availableNodes.Add(node);
+        }
+
+        if (availableNodes.Count == 0)
+            return false;
+
+        currentNode = availableNodes[Random.Range(0, availableNodes.Count)];
+        currentNode.isOccupied = true;
+        spawnNode = currentNode;
+        transform.position = currentNode.transform.position;
+        rb.position = transform.position;
+        return true;
+    }
+
+    // Is a car (NPC traffic, wreck, police car or the player's car) already parked or driving at this spot?
+    private bool IsCarNear(Vector3 position)
+    {
+        int count = Physics.OverlapSphereNonAlloc(position, spawnClearance, overlapBuffer, ~0, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < count; i++)
+        {
+            Rigidbody other = overlapBuffer[i].attachedRigidbody;
+            if (other == null || other == rb)
+                continue;
+
+            if (other.GetComponent<NPCCarRoute>() != null || other.GetComponent<CarController>() != null ||
+                other.CompareTag("NPCCar") || other.CompareTag("Cop"))
+                return true;
+        }
+        return false;
+    }
+
+    void Start()
+    {
+        if (currentNode == null)
+            return;
     
         rb.isKinematic = false;
         rb.interpolation = RigidbodyInterpolation.Interpolate;
@@ -63,26 +121,6 @@ public class NPCCarRoute : MonoBehaviour
                 meshRenderer.material = possibleMaterials[Random.Range(0, possibleMaterials.Count)];
         }
 
-        WaypointNode[] allNodes = FindObjectsByType<WaypointNode>(FindObjectsSortMode.None);
-        List<WaypointNode> availableNodes = new List<WaypointNode>();
-        foreach (var node in allNodes)
-        {
-            if (!node.isOccupied)
-                availableNodes.Add(node);
-        }
-
-        if (availableNodes.Count == 0)
-        {
-            Debug.LogError("No unoccupied WaypointNodes available!");
-            Destroy(gameObject);
-            return;
-        }
-
-        currentNode = availableNodes[Random.Range(0, availableNodes.Count)];
-        currentNode.isOccupied = true;
-        spawnNode = currentNode;
-        transform.position = currentNode.transform.position;
-
         if (enterCarScript == null)
             enterCarScript = FindFirstObjectByType<EnterCarScript>();
 
@@ -91,7 +129,8 @@ public class NPCCarRoute : MonoBehaviour
 
     private void OnDestroy()
     {
-        // Free the spawn point so a replacement car can use it
+        // Free the spawn point so a replacement car can use it (the overlap check above still
+        // stops it from spawning on a car that is currently there)
         if (spawnNode != null)
             spawnNode.isOccupied = false;
     }
