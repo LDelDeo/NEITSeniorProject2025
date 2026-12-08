@@ -97,7 +97,7 @@ The host's game picks when and where crimes spawn, and every player gets the sam
 
 - **Shared enemies.** The host runs the street fighters, drug dealers and orcs (their AI, health and attacks). Everyone else sees copies that follow the host's 10 times a second. Your hits on an enemy are sent to the host, so a teammate and you can wear down the same orc.
 - **Enemies go after anyone.** An enemy chases the nearest player who is on foot and alive. If it hits a teammate, the teammate takes the damage on their own machine. Bullets and boulders also hit teammates.
-- **Rogue cops: only helpers get paid.** When anyone clears a crime, it ends for everyone. The player who cleared it is paid as usual. Teammates are paid the same reward only if they helped, meaning they landed at least one hit on one of that crime's enemies. Everyone else gets a "you didn't help" message. Crimes with no enemies to fight (parking, graffiti, bomb) pay only whoever finished them. Doing it wrong (like shooting a street fighter) fails it for the whole team.
+- **Rogue cops: only helpers get paid.** When anyone clears a crime, it ends for everyone. The player who cleared it is paid as usual. Teammates are paid the same reward only if they helped, meaning they landed at least one hit on one of that crime's enemies (so for the bomb, everyone who fought the orcs is paid, not just whoever cut the wire). Everyone else gets nothing and sees no message; the crime just disappears for them. Parking and graffiti are solo: only whoever finished them is paid. Doing it wrong (like shooting a street fighter) fails it for the whole team.
 - **Betrayal pays.** Killing a teammate takes a random 10% to 50% of their credits and gives it to you. The kill feed shows how much.
 - **Engaging.** Walking into a crime sets its enemies off for everybody.
 - **Still per machine:** NPCs, traffic, and the tier 1 graffiti goblin you chase and cuff (it's the same crime for everyone, but each of you has your own goblin).
@@ -108,7 +108,7 @@ The host's game picks when and where crimes spawn, and every player gets the sam
 2. Have the teammate join after a crime already spawned. They should still get it.
 3. Street fight: the teammate walks in first. The fighters should turn hostile on both screens and go for whoever is closer.
 4. Both of you hit the same fighter with batons. It should go down after the combined hits, ragdoll on both screens, and the crime should end for both of you with the reward screen on both.
-4b. Have only the host fight a street fight while the teammate stands back. When it's cleared, the teammate should get the "you didn't help" message and no credits.
+4b. Have only the host fight a street fight while the teammate stands back. When it's cleared, the crime should vanish for the teammate with no message and no credits.
 4c. Kill your teammate. Their credits should drop by 10% to 50% and yours go up by the same amount, with the amount in the kill feed.
 5. Shoot a street fighter. The crime should end as failed (no credits) for both of you.
 6. Drug deal: the dealer's shots should be visible on both screens, and only hurt the player they hit.

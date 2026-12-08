@@ -138,11 +138,7 @@ public static class CrimeNet
         active.Remove(id);
 
         if (!helped)
-        {
-            if (paid && LocalPlayer.Transform != null)
-                MultiplayerToast.Show("A teammate cleared a crime. You didn't help, so no payout.");
-            return;
-        }
+            return; // didn't help: the crime just quietly ends here
 
         if (paid)
         {
