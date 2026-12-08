@@ -233,6 +233,9 @@ public static class MultiplayerSetup
             nt.RotationInterpolationType = NetworkTransform.InterpolationTypes.Lerp;
             nt.PositionMaxInterpolationTime = 0.1f;
             nt.RotationMaxInterpolationTime = 0.1f;
+            // Don't send tiny changes (a still player's physics wobble)
+            nt.PositionThreshold = 0.01f;
+            nt.RotAngleThreshold = 0.5f;
 
             // Body collider, so teammates are solid (and shootable in Phase 2)
             CapsuleCollider capsule = root.AddComponent<CapsuleCollider>();

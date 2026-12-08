@@ -82,6 +82,10 @@ public class NetworkPlayer : NetworkBehaviour
 
     // Jumps bigger than this (respawn, leaving the car) snap instead of sliding across the map
     private const float TeleportDistance = 8f;
+    // Movement smaller than this (metres) is treated as standing still
+    private const float StillDeadband = 0.01f;
+    // Snap the feet to ground that's at most this far below the controller's bottom
+    private const float GroundSnapDistance = 0.3f;
 
     private Renderer[] bodyRenderers;
     private Collider[] colliders;
@@ -218,10 +222,7 @@ public class NetworkPlayer : NetworkBehaviour
         if (rigController == null || rigController.transform != rig)
             rigController = rig.GetComponent<CharacterController>();
 
-        Vector3 feet = rig.position;
-        if (rigController != null)
-            feet = rig.TransformPoint(rigController.center - Vector3.up * (rigController.height * 0.5f));
-
+        Vector3 feet = FindFeet(rig);
         Quaternion facing = Quaternion.Euler(0f, rig.eulerAngles.y, 0f);
 
         if ((feet - transform.position).sqrMagnitude > TeleportDistance * TeleportDistance && networkTransform != null)
@@ -230,7 +231,19 @@ public class NetworkPlayer : NetworkBehaviour
         }
         else
         {
-            transform.SetPositionAndRotation(feet, facing);
+            // Ignore sub-centimetre wobble (the rig's physics settling while standing still),
+            // so a still player stays still for everyone instead of jittering
+            Vector3 delta = feet - transform.position;
+            bool moved = delta.x * delta.x + delta.z * delta.z > StillDeadband * StillDeadband
+                         || Mathf.Abs(delta.y) > StillDeadband;
+            bool turned = Quaternion.Angle(facing, transform.rotation) > 0.5f;
+
+            if (moved && turned)
+                transform.SetPositionAndRotation(feet, facing);
+            else if (moved)
+                transform.position = feet;
+            else if (turned)
+                transform.rotation = facing;
         }
 
         PlayerStats stats = LocalPlayer.Stats;
@@ -253,6 +266,8 @@ public class NetworkPlayer : NetworkBehaviour
             Vector3 v = rigController.velocity;
             v.y = 0f;
             speed = v.magnitude;
+            if (speed < 0.3f)
+                speed = 0f; // physics settling, not walking
         }
         if (Mathf.Abs(speed - MoveSpeed.Value) >= SpeedSendStep || (speed == 0f && MoveSpeed.Value != 0f))
             MoveSpeed.Value = speed;
@@ -262,6 +277,27 @@ public class NetworkPlayer : NetworkBehaviour
     {
         if (!variable.Value.Equals(value))
             variable.Value = value;
+    }
+
+    // Feet = the ground under the rig. The CharacterController floats a little above the ground
+    // (its skin width), which made the body hover, so snap to the ground when it's close.
+    private Vector3 FindFeet(Transform rig)
+    {
+        if (rigController == null)
+            return rig.position;
+
+        Vector3 bottom = rig.TransformPoint(rigController.center - Vector3.up * (rigController.height * 0.5f));
+        Vector3 center = rig.TransformPoint(rigController.center);
+
+        FPController fp = LocalPlayer.Controller;
+        int mask = fp != null && fp.groundMask.value != 0 ? fp.groundMask.value : Physics.DefaultRaycastLayers;
+        float reach = (center.y - bottom.y) + GroundSnapDistance;
+
+        // Starts inside the player's own capsule, so it doesn't hit it
+        if (Physics.Raycast(center, Vector3.down, out RaycastHit hit, reach, mask, QueryTriggerInteraction.Ignore))
+            bottom.y = hit.point.y;
+
+        return bottom;
     }
 
     // ---------------------------------------------------------------- Everyone
