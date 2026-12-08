@@ -34,7 +34,7 @@ public class Menu : MonoBehaviour
             newGameButton.SetActive(true);
             playTutorial.isOn = true;      
         }
-        this.GetComponent<AudioSource>().volume = GameSave.GetFloat("MusicVolume", 1f);
+        this.GetComponent<AudioSource>().volume = GameAudio.Music;
     }
 
 

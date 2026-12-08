@@ -162,16 +162,15 @@ public class FPShooting : MonoBehaviour
             SwitchWeapon(currentWeapon == WeaponType.Gun ? WeaponType.Melee : WeaponType.Gun);
     }
 
-    // Called by the options menu when the SFX slider changes
+    // Called by the options menu when the Audio slider changes. The gun and shield play at full;
+    // the slider scales every sound through the listener (see GameAudio)
     public void UpdateSFXVolumeFromPrefs()
     {
-        float sfxVolume = GameSave.GetFloat("SFXVolume", 1f);
-
         if (gunAudio != null)
-            gunAudio.volume = sfxVolume;
+            gunAudio.volume = 1f;
 
         if (shieldAudio != null)
-            shieldAudio.volume = sfxVolume;
+            shieldAudio.volume = 1f;
     }
 
     private Ray CenterRay => cam.ViewportPointToRay(ScreenCenter);

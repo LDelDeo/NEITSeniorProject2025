@@ -28,19 +28,21 @@ public class MusicManager : MonoBehaviour
     public float fadeDuration = 1.5f;
 
     private Coroutine fadeCoroutine;
-    private float targetVolume;
+
+    // The music follows the Music slider (read live, so moving it in the pause menu works, also
+    // mid-fade). The options menu used to force the volume every frame, which cut the fades off.
+    void Update()
+    {
+        if (fadeCoroutine == null && audioSource != null)
+            audioSource.volume = GameAudio.Music;
+    }
 
     public void PlayMusic(AudioClip clip, string cityName)
     {
         if (audioSource.clip != clip)
         {
-            // Remember the real volume only when no fade is running. If a fade is interrupted
-            // halfway (crossing districts quickly), the current volume is a half-faded value
-            // and the music used to get quieter every time.
             if (fadeCoroutine != null)
                 StopCoroutine(fadeCoroutine);
-            else
-                targetVolume = audioSource.volume;
 
             fadeCoroutine = StartCoroutine(FadeMusic(clip));
         }
@@ -57,11 +59,12 @@ public class MusicManager : MonoBehaviour
 
     private IEnumerator FadeMusic(AudioClip newClip)
     {
-        float startVolume = targetVolume;
-        float fadeFrom = audioSource.volume;
+        // Fade as a share of the Music setting, from wherever an interrupted fade left off
+        float music = Mathf.Max(0.0001f, GameAudio.Music);
+        float fadeFrom = Mathf.Clamp01(audioSource.volume / music);
         for (float t = 0; t < fadeDuration; t += Time.deltaTime)
         {
-            audioSource.volume = Mathf.Lerp(fadeFrom, 0, t / fadeDuration);
+            audioSource.volume = Mathf.Lerp(fadeFrom, 0, t / fadeDuration) * GameAudio.Music;
             yield return null;
         }
 
@@ -72,11 +75,11 @@ public class MusicManager : MonoBehaviour
         // Fade in new music
         for (float t = 0; t < fadeDuration; t += Time.deltaTime)
         {
-            audioSource.volume = Mathf.Lerp(0, startVolume, t / fadeDuration);
+            audioSource.volume = Mathf.Lerp(0, 1f, t / fadeDuration) * GameAudio.Music;
             yield return null;
         }
 
-        audioSource.volume = startVolume;
+        audioSource.volume = GameAudio.Music;
         fadeCoroutine = null;
     }
 }

@@ -17,8 +17,6 @@ public class OptionsMenuManager : MonoBehaviour
 
     private GameObject[] npcCar;
 
-    // Cached so Update doesn't read PlayerPrefs (or search the scene) every frame
-    private float musicVolumePref = 1f;
     private float fpControllerSearchTimer;
 
     void Start()
@@ -68,43 +66,37 @@ public class OptionsMenuManager : MonoBehaviour
                 foreach (AudioSource src in sources)
                 {
                     sfxAudioSources.Add(src);
-                    src.volume = audioSlider.value;
+                    src.volume = 1f; // full; the Audio slider scales everything through the listener
                 }
-            }
-        }
-
-        if (musicSource != null)
-        {
-            float targetVol = Mathf.Lerp(0.0001f, 1f, Mathf.Pow(musicVolumePref, 2f));
-            if (!Mathf.Approximately(musicSource.volume, targetVol))
-            {
-                musicSource.volume = targetVol;
             }
         }
     }
 
     public void OnMusicVolumeChanged(float value)
     {
-        GameSave.SetFloat("MusicVolume", value);
-        musicVolumePref = value;
+        GameSave.SetFloat(GameAudio.MusicKey, value);
 
+        // (In the city the MusicManager also follows this, and fades between districts at this level)
         if (musicSource != null)
-            musicSource.volume = Mathf.Lerp(0.0001f, 1f, Mathf.Pow(value, 2f));
+            musicSource.volume = GameAudio.Music;
     }
 
     public void OnSFXVolumeChanged(float value)
     {
-        GameSave.SetFloat("SFXVolume", value);
+        GameSave.SetFloat(GameAudio.MasterKey, value);
 
+        // The master volume: every sound in the game (music too) goes through the listener
+        GameAudio.ApplyMaster();
+
+        // These used to carry the volume themselves; now they play at full and the listener scales them
         if (fpsShooting == null)
             fpsShooting = LocalPlayer.Shooting;
         if (fpsShooting != null)
             fpsShooting.UpdateSFXVolumeFromPrefs();
-
         foreach (AudioSource source in sfxAudioSources)
         {
             if (source != null)
-                source.volume = Mathf.Lerp(0.0001f, 1f, Mathf.Pow(value, 2f));
+                source.volume = 1f;
         }
     }
 

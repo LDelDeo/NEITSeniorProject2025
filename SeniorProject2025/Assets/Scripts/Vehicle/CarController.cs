@@ -73,8 +73,7 @@ public class CarController : MonoBehaviour
             engineAudioSource.loop = true;
             engineAudioSource.playOnAwake = false;
             engineAudioSource.pitch = minPitch;
-            float savedSFXVolume = GameSave.GetFloat("SFXVolume", 1f);
-            engineAudioSource.volume = Mathf.Lerp(0.0001f, 1f, Mathf.Pow(savedSFXVolume, 2f));
+            engineAudioSource.volume = 1f; // the Audio slider scales it through the listener (GameAudio)
 
 
             if (enterCarScript != null && enterCarScript.isInCar)

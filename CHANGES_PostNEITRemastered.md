@@ -36,6 +36,14 @@ scripts against stand-in Unity libraries, so the test list below is the real che
 - Lighter URP settings for PC (own commit, easy to revert): fewer shadow cascades, SSAO half res, etc.
 - NPC traffic cars no longer spawn on top of each other.
 
+**Volume sliders (fixed, `GameAudio.cs`)**
+- The Audio slider is now a true master volume: it scales every sound in the game (enemies, casino,
+  shops, UI, cars, ambience, teammates, music) instead of only a handful of hand-picked sounds.
+- Gun and shield sounds no longer use a different curve from the rest; both sliders use one curve.
+- City music fades between districts again (the options menu was forcing the volume every frame),
+  and the saved volumes apply from the start instead of only after opening Options.
+- Shop music (camo shop, upgrade store) follows the Music slider.
+
 ### Online co-op (up to 4 players, room codes)
 
 **Phase 1: lobby and players**
