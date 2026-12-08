@@ -63,8 +63,11 @@ public class FPShooting : MonoBehaviour
     public enum WeaponType { Gun, Melee, None }
     public WeaponType currentWeapon = WeaponType.Gun;
     private WeaponType lastHeldWeapon = WeaponType.Gun;
-    private int noWeaponZoneCount = 0;
-    public bool isInNoWeaponZone => noWeaponZoneCount > 0;
+    // The safe zones you're in. A set (not a counter) so a zone that's re-entered twice, switched
+    // off, or left by a teleport (spawning, respawning, leaving the station) can't leave you unarmed
+    private readonly System.Collections.Generic.HashSet<Collider> noWeaponZones = new System.Collections.Generic.HashSet<Collider>();
+    private bool inNoWeaponZone;
+    public bool isInNoWeaponZone => inNoWeaponZone;
     public TMP_Text noWeaponAlert;
 
     // Layers 14 (Player) and 16 (Cop Car) are ignored by every weapon raycast.
@@ -120,6 +123,7 @@ public class FPShooting : MonoBehaviour
             bulletsText.text = currentWeapon == WeaponType.Gun ? playerStats.bullets.ToString() : "";
         }
 
+        PruneNoWeaponZones();
         HandleWeaponSwitchInput();
         UpdateReticle();
 
@@ -644,11 +648,12 @@ public class FPShooting : MonoBehaviour
         if (!other.CompareTag("NoWeaponZone"))
             return;
 
-        noWeaponZoneCount++;
-
-        if (noWeaponZoneCount == 1)
+        noWeaponZones.Add(other);
+        if (!inNoWeaponZone)
         {
-            lastHeldWeapon = currentWeapon;
+            inNoWeaponZone = true;
+            if (currentWeapon != WeaponType.None)
+                lastHeldWeapon = currentWeapon;
             SwitchWeapon(WeaponType.None);
             noWeaponAlert.text = "Safe Zone";
         }
@@ -659,13 +664,36 @@ public class FPShooting : MonoBehaviour
         if (!other.CompareTag("NoWeaponZone"))
             return;
 
-        noWeaponZoneCount--;
+        noWeaponZones.Remove(other);
+        CheckLeftNoWeaponZone();
+    }
 
-        if (noWeaponZoneCount <= 0)
+    // Unity doesn't send OnTriggerExit when you're moved out of a trigger with your collider off
+    // (spawn points, respawn, teleports) or when the zone itself is switched off, so double-check
+    private void PruneNoWeaponZones()
+    {
+        if (!inNoWeaponZone)
+            return;
+
+        Vector3 position = fpController != null ? fpController.transform.position : transform.position;
+        noWeaponZones.RemoveWhere(zone =>
         {
-            noWeaponZoneCount = 0;
-            SwitchWeapon(lastHeldWeapon);
-            noWeaponAlert.text = "";
-        }
+            if (zone == null || !zone.enabled || !zone.gameObject.activeInHierarchy)
+                return true;
+            Bounds b = zone.bounds;
+            b.Expand(2f);
+            return !b.Contains(position);
+        });
+        CheckLeftNoWeaponZone();
+    }
+
+    private void CheckLeftNoWeaponZone()
+    {
+        if (!inNoWeaponZone || noWeaponZones.Count > 0)
+            return;
+
+        inNoWeaponZone = false;
+        SwitchWeapon(lastHeldWeapon == WeaponType.None ? WeaponType.Melee : lastHeldWeapon);
+        noWeaponAlert.text = "";
     }
 }
