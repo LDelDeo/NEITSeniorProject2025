@@ -53,6 +53,7 @@ public class MeleeHumanEnemy : MonoBehaviour
 
     private void Update()
     {
+        playerTransform = EnemyTargets.Pick(transform.position, playerTransform); // online: nearest teammate on foot
         if (!isHostile || isKnockedBack || playerTransform == null) return;
 
         Vector3 playerPos = playerTransform.transform.position;
@@ -124,19 +125,26 @@ public class MeleeHumanEnemy : MonoBehaviour
 
     public void DealDamage()
     {
-        if (playerHealth != null)
-            playerHealth.TakeDamage(attackDamage);
+        DealDamageTo(playerTransform);
+    }
+
+    // Online the host's enemies can hit any player; a teammate is hurt on their own machine
+    public void DealDamageTo(GameObject target)
+    {
+        EnemyTargets.Damage(target, attackDamage, playerHealth);
     }
 
     // Called via animation event (beginning of punch wind-up)
     public void EnableDamageWindow()
     {
+        if (EnemySync.IsPuppetEnemy(this)) return; // online, the host's copy does the hitting
         canDealDamage = true;
     }
 
     // Called via animation event (at impact frame)
     public void TryDealDamage()
     {
+        if (EnemySync.IsPuppetEnemy(this)) return; // online, the host's copy does the hitting
         if (!canDealDamage || playerTransform == null) return;
 
         float distance = Vector3.Distance(transform.position, playerTransform.transform.position);

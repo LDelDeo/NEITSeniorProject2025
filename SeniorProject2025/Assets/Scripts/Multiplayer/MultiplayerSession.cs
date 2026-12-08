@@ -292,6 +292,7 @@ public class MultiplayerSession : MonoBehaviour
     private void OnClientStopped(bool wasHost)
     {
         Session = null;
+        CrimeNet.Reset(); // shared crime ids belong to that session
 
         if (leavingOnPurpose || Time.unscaledTime < ignoreStopUntil)
             return;

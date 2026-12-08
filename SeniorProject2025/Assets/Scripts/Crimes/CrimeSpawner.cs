@@ -48,14 +48,36 @@ public class CrimeSpawner : MonoBehaviour
 
     private struct CrimeOption
     {
+        public string key;
         public GameObject prefab;
         public GameObject[] locations;
+    }
+
+    /// <summary>The city's spawner (online, teammates build the host's crimes through it).</summary>
+    public static CrimeSpawner Instance { get; private set; }
+
+    void Awake()
+    {
+        Instance = this;
+    }
+
+    void OnDestroy()
+    {
+        if (Instance == this)
+            Instance = null;
     }
 
     private readonly List<CrimeOption> candidates = new List<CrimeOption>();
 
     void Start()
     {
+        // Online, only the host picks crimes; everyone else builds the host's (see CrimeNet)
+        if (CrimeNet.IsClient)
+        {
+            CrimeNet.ClientCityReady(this);
+            return;
+        }
+
         tierOneTimer = tierOneInterval;
         tierTwoTimer = tierTwoInterval;
         tierThreeTimer = tierThreeInterval;
@@ -66,6 +88,9 @@ public class CrimeSpawner : MonoBehaviour
 
     void Update()
     {
+        if (CrimeNet.IsClient)
+            return;
+
         if (Tick(ref tierOneTimer, tierOneInterval)) spawnCrime(1);
         if (Tick(ref tierTwoTimer, tierTwoInterval)) spawnCrime(2);
         if (Tick(ref tierThreeTimer, tierThreeInterval)) spawnCrime(3);
@@ -98,19 +123,19 @@ public class CrimeSpawner : MonoBehaviour
         switch (tier)
         {
             case 1:
-                AddIfAvailable(illegalParkedCarPrefab, illegalParkedCarLocations, "crimeOne", 1);
-                AddIfAvailable(graffitiPrefab, graffitiLocations, "crimeTwo", 2);
+                AddIfAvailable("IllegalParking", illegalParkedCarPrefab, illegalParkedCarLocations, "crimeOne", 1);
+                AddIfAvailable("Graffiti", graffitiPrefab, graffitiLocations, "crimeTwo", 2);
                 break;
 
             case 2:
-                AddIfAvailable(vandalismPrefab, vandalismLocations, "crimeSeven", 3);
-                AddIfAvailable(streetFightPrefab, streetFightLocations, "crimeThree", 4);
-                AddIfAvailable(drugDealPrefab, drugDealLocations, "crimeFour", 5);
+                AddIfAvailable("Vandalism", vandalismPrefab, vandalismLocations, "crimeSeven", 3);
+                AddIfAvailable("StreetFight", streetFightPrefab, streetFightLocations, "crimeThree", 4);
+                AddIfAvailable("DrugDeal", drugDealPrefab, drugDealLocations, "crimeFour", 5);
                 break;
 
             case 3:
-                AddIfAvailable(armedRobberyPrefab, armedRobberyLocations, "crimeFive", 6);
-                AddIfAvailable(bombPlantPrefab, bombPlantLocations, "crimeSix", 7);
+                AddIfAvailable("ArmedRobbery", armedRobberyPrefab, armedRobberyLocations, "crimeFive", 6);
+                AddIfAvailable("BombPlant", bombPlantPrefab, bombPlantLocations, "crimeSix", 7);
                 break;
         }
 
@@ -118,14 +143,16 @@ public class CrimeSpawner : MonoBehaviour
             return;
 
         CrimeOption chosen = candidates[Random.Range(0, candidates.Count)];
-        Instantiate(chosen.prefab, GetRandomPos(chosen.locations), Quaternion.identity);
+        int location = Random.Range(0, chosen.locations.Length);
+        GameObject crime = Instantiate(chosen.prefab, chosen.locations[location].transform.position, Quaternion.identity);
+        CrimeNet.HostSpawned(crime, chosen.key, location); // online: teammates get the same crime
 
         if (playSound && crimeSpawnerAudioSource != null)
             crimeSpawnerAudioSource.PlayOneShot(spawnCrimeSound, 1.5f);
     }
 
     // A crime can spawn if the player is a high enough level and it isn't already running
-    private void AddIfAvailable(GameObject prefab, GameObject[] locations, string crimeTag, int requiredLevel)
+    private void AddIfAvailable(string key, GameObject prefab, GameObject[] locations, string crimeTag, int requiredLevel)
     {
         if (prefab == null || locations == null || locations.Length == 0)
             return;
@@ -133,11 +160,31 @@ public class CrimeSpawner : MonoBehaviour
         if (playerData.level < requiredLevel || isCrimeActive(crimeTag))
             return;
 
-        candidates.Add(new CrimeOption { prefab = prefab, locations = locations });
+        candidates.Add(new CrimeOption { key = key, prefab = prefab, locations = locations });
     }
 
-    private Vector3 GetRandomPos(GameObject[] locations)
+    /// <summary>Online teammate: build the crime the host spawned, at the same spot.</summary>
+    public GameObject SpawnFromNetwork(string key, int location)
     {
-        return locations[Random.Range(0, locations.Length)].transform.position;
+        GameObject prefab;
+        GameObject[] locations;
+        switch (key)
+        {
+            case "IllegalParking": prefab = illegalParkedCarPrefab; locations = illegalParkedCarLocations; break;
+            case "Graffiti": prefab = graffitiPrefab; locations = graffitiLocations; break;
+            case "Vandalism": prefab = vandalismPrefab; locations = vandalismLocations; break;
+            case "StreetFight": prefab = streetFightPrefab; locations = streetFightLocations; break;
+            case "DrugDeal": prefab = drugDealPrefab; locations = drugDealLocations; break;
+            case "ArmedRobbery": prefab = armedRobberyPrefab; locations = armedRobberyLocations; break;
+            case "BombPlant": prefab = bombPlantPrefab; locations = bombPlantLocations; break;
+            default: return null;
+        }
+        if (prefab == null || locations == null || location < 0 || location >= locations.Length)
+            return null;
+
+        GameObject crime = Instantiate(prefab, locations[location].transform.position, Quaternion.identity);
+        if (crimeSpawnerAudioSource != null && spawnCrimeSound != null)
+            crimeSpawnerAudioSource.PlayOneShot(spawnCrimeSound, 1.5f);
+        return crime;
     }
 }

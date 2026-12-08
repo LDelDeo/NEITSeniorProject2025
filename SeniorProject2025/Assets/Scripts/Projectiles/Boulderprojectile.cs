@@ -21,13 +21,15 @@ public class BoulderProjectile : MonoBehaviour
 
     private void OnTriggerEnter(Collider other)
     {
-        if (hasDealtDamage || !other.CompareTag("Player"))
+        // You, or (online) a teammate's body
+        GameObject target = other.CompareTag("Player") ? LocalPlayer.GameObject : EnemyTargets.RemotePlayerOf(other);
+        if (hasDealtDamage || target == null)
             return;
 
         hasDealtDamage = true;
 
-        if (owner != null)
-            owner.DealDamage();
+        if (owner != null) // teammates' copies of a shot have no owner and are just for show
+            owner.DealDamageTo(target);
 
         Destroy(gameObject);
     }

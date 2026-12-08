@@ -62,6 +62,7 @@ public class RangedOrcEnemy : MonoBehaviour
 
         if (playerTransform == null)
             CacheReferences();
+        playerTransform = EnemyTargets.Pick(transform.position, playerTransform); // online: nearest teammate on foot
 
         if (playerTransform == null)
             return;
@@ -81,8 +82,13 @@ public class RangedOrcEnemy : MonoBehaviour
 
     public void DealDamage()
     {
-        if (playerHealth != null)
-            playerHealth.TakeDamage(attackDamage);
+        DealDamageTo(playerTransform);
+    }
+
+    // Online the host's enemies can hit any player; a teammate is hurt on their own machine
+    public void DealDamageTo(GameObject target)
+    {
+        EnemyTargets.Damage(target, attackDamage, playerHealth);
     }
 
     // Orcs can only be hurt by the gun
@@ -131,6 +137,7 @@ public class RangedOrcEnemy : MonoBehaviour
 
     public void ShootProjectile()
     {
+        if (EnemySync.IsPuppetEnemy(this)) return; // online, the host's copy does the hitting
         if (projectilePrefab == null || firePoint == null)
         {
             Debug.LogWarning("Projectile Prefab or FirePoint not assigned!");
@@ -141,10 +148,13 @@ public class RangedOrcEnemy : MonoBehaviour
             return;
 
         GameObject projectile = Instantiate(projectilePrefab, firePoint.position, Quaternion.identity);
-        Vector3 direction = (playerTransform.transform.position - firePoint.position).normalized;
+        Vector3 direction = (EnemyTargets.AimPoint(playerTransform) - firePoint.position).normalized;
 
         if (projectile.TryGetComponent(out Rigidbody rb))
+        {
             rb.linearVelocity = direction * projectileSpeed;
+            EnemySync.ReportShot(this, firePoint.position, rb.linearVelocity); // teammates see it too
+        }
 
         if (projectile.TryGetComponent(out BoulderProjectile boulder))
             boulder.SetOwner(this); // Pass this enemy as the source of damage

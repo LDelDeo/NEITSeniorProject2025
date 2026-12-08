@@ -19,7 +19,7 @@ using UnityEngine.Rendering;
 /// nameplate and a map marker.
 /// </summary>
 [RequireComponent(typeof(NetworkObject))]
-public class NetworkPlayer : NetworkBehaviour
+public partial class NetworkPlayer : NetworkBehaviour
 {
     /// <summary>Every spawned player, including yours. Order is spawn order.</summary>
     public static readonly List<NetworkPlayer> All = new List<NetworkPlayer>();
@@ -287,7 +287,11 @@ public class NetworkPlayer : NetworkBehaviour
             return;
 
         if (IsOwner)
+        {
             FollowLocalRig();
+            if (IsServer)
+                EnemySync.HostTick(); // host: send the shared enemies' positions
+        }
 
         WatchForTeleport();
 

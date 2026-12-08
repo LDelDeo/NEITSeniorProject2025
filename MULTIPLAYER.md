@@ -1,4 +1,4 @@
-# Online co-op, Phases 1 and 2: lobby, players and combat
+# Online co-op, Phases 1 to 3: lobby, players, combat and shared crimes
 
 Branch: `claude/project-thread-0e619c` (based on `PostNEITRemastered`). `main` and `PostNEITRemastered` are untouched.
 
@@ -91,17 +91,37 @@ Each copy signs in as its own anonymous player, so two copies on one PC can join
 5. Kill a teammate. They should get the death screen, everyone should see the death animation and a kill feed toast, and they should respawn and be shootable again.
 6. Shoot at a dead teammate's body. Bullets should pass through.
 
-## Not in Phase 2 (on purpose)
+## Phase 3: shared crimes
+
+The host's game picks when and where crimes spawn, and every player gets the same crime at the same spot. Teammates' own crime spawners stay quiet.
+
+- **Shared enemies.** The host runs the street fighters, drug dealers and orcs (their AI, health and attacks). Everyone else sees copies that follow the host's 10 times a second. Your hits on an enemy are sent to the host, so a teammate and you can wear down the same orc.
+- **Enemies go after anyone.** An enemy chases the nearest player who is on foot and alive. If it hits a teammate, the teammate takes the damage on their own machine. Bullets and boulders also hit teammates.
+- **Team payday.** When anyone clears a crime, it ends for everyone and everyone gets the full XP and credits (once each). Doing it wrong (like shooting a street fighter) fails it for the whole team.
+- **Engaging.** Walking into a crime sets its enemies off for everybody.
+- **Still per machine:** NPCs, traffic, and the tier 1 graffiti goblin you chase and cuff (it's the same crime for everyone, but each of you has your own goblin).
+
+### Phase 3 test checklist (host + one teammate)
+
+1. Wait for a crime on the host. The teammate should get the same one, at the same spot, with the spawn sound.
+2. Have the teammate join after a crime already spawned. They should still get it.
+3. Street fight: the teammate walks in first. The fighters should turn hostile on both screens and go for whoever is closer.
+4. Both of you hit the same fighter with batons. It should go down after the combined hits, ragdoll on both screens, and the crime should end for both of you with the reward screen on both.
+5. Shoot a street fighter. The crime should end as failed (no credits) for both of you.
+6. Drug deal: the dealer's shots should be visible on both screens, and only hurt the player they hit.
+7. Tier 3 (orcs): check the boulders, the damage (50 a hit) and that it takes a lot of shots. The reward should be 750 credits each.
+8. Leave and rejoin a room. Crimes from the old room shouldn't carry over.
+
+## Not in Phase 3 (on purpose)
 
 These are the next phases:
 
-- **Crimes, enemies, NPCs and traffic** still run separately on each machine (Phase 3). Each player sees their own crimes and enemies.
 - **Cars** aren't shared yet (Phase 4). You only see your own car, so a teammate who is driving shows as a map arrow only.
 - **Money, XP and upgrades** still use the single-player save (Phase 4 splits them per player). Your co-op earnings go into your normal save. Your saved position and car spot aren't overwritten by co-op.
 - **Casino, shops and upgrades** are blocked online, because they're separate scenes (Phase 4 turns them into overlays).
 - **Polish** (Phase 5): players leaving and rejoining, lobby extras, performance with 4 players.
 
-### Phase 3 extras (single-player game changes, moved up from Phase 6)
+### Phase 3 extras (single-player game changes, moved up from Phase 6). Done:
 
 - **Blackjack fix.** The dealer must keep hitting below 17. Right now they can stand on less than 17 when they're already ahead of the player.
 - **Ride the Bus** pays out too much in the later stages, so lower those multipliers.
@@ -128,6 +148,10 @@ All new code is in `Assets/Scripts/Multiplayer/`.
 | `PlayerNameplate.cs` | The floating name, health bar and money. |
 | `RemoteMapMarker.cs` | Teammate map arrows, which are tinted copies of your own marker. |
 | `MultiplayerToast.cs`, `RuntimeUI.cs` | A small on-screen message, and helpers for building UI in code. |
+| `CrimeNet.cs`, `CrimeInstance.cs` | Phase 3 shared crimes: ids, spawning the host's crimes on every machine, ending them for the team and sharing the reward. |
+| `EnemySync.cs` | Phase 3 shared enemies: the host sends positions and animations; other machines' copies follow and forward their hits to the host. |
+| `EnemyTargets.cs` | Which player an enemy goes after, and hurting a teammate on their own machine. |
+| `NetworkPlayer.World.cs` | The Phase 3 network messages (crimes and enemies). |
 | `Editor/MultiplayerSetup.cs` | The *Clocked In > Multiplayer > Set Up Multiplayer* tool. |
 
 ### How "find the player" was replaced

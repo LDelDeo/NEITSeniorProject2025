@@ -1,0 +1,65 @@
+using Unity.Netcode;
+using UnityEngine;
+
+/// <summary>
+/// Shared crimes and enemies (Phase 3): the network messages. They go through each player's own
+/// NetworkPlayer; the real work is in <see cref="CrimeNet"/> and <see cref="EnemySync"/>.
+/// </summary>
+public partial class NetworkPlayer
+{
+    // Host -> clients: a crime spawned (or the list of running crimes, one message each)
+    [Rpc(SendTo.NotServer)]
+    public void CrimeSpawnedRpc(int id, string prefabName, int location)
+    {
+        CrimeNet.OnCrimeSpawned(id, prefabName, location);
+    }
+
+    // Client -> host: "I just reached the city, what's running?"
+    [Rpc(SendTo.Server)]
+    public void RequestCrimesRpc()
+    {
+        CrimeNet.HostSendAll();
+    }
+
+    // Anyone -> everyone else: a crime ended here (and whether it paid out)
+    [Rpc(SendTo.NotMe)]
+    public void CrimeEndedRpc(int id, bool paid, int xp, int credits, bool incorrect, int tier)
+    {
+        CrimeNet.OnCrimeEnded(id, paid, xp, credits, incorrect, tier);
+    }
+
+    // Client -> host: walked into a crime, turn its enemies on
+    [Rpc(SendTo.Server)]
+    public void CrimeEngageRpc(int id)
+    {
+        CrimeNet.OnEngage(id);
+    }
+
+    // Client -> host: hit a shared enemy
+    [Rpc(SendTo.Server)]
+    public void EnemyHitRpc(int crimeId, int index, bool baton, float damage)
+    {
+        EnemySync.OnHit(crimeId, index, baton, damage);
+    }
+
+    // Host -> clients, 10 times a second: where the enemies are and what they're doing
+    [Rpc(SendTo.NotServer, Delivery = RpcDelivery.Unreliable)]
+    public void EnemyStatesRpc(int[] crimeIds, byte[] indices, Vector3[] positions, float[] yaws, int[] states, bool[] hostile)
+    {
+        EnemySync.OnStates(crimeIds, indices, positions, yaws, states, hostile);
+    }
+
+    // Host -> clients: an enemy died
+    [Rpc(SendTo.NotServer)]
+    public void EnemyDiedRpc(int crimeId, int index, bool crimeFailed)
+    {
+        EnemySync.OnDied(crimeId, index, crimeFailed);
+    }
+
+    // Host -> clients: an enemy fired
+    [Rpc(SendTo.NotServer)]
+    public void EnemyShotRpc(int crimeId, int index, Vector3 origin, Vector3 velocity)
+    {
+        EnemySync.OnShot(crimeId, index, origin, velocity);
+    }
+}

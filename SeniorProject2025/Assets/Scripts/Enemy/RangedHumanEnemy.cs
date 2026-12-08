@@ -69,6 +69,7 @@ public class RangedHumanEnemy : MonoBehaviour
 
         if (playerTransform == null)
             CacheReferences();
+        playerTransform = EnemyTargets.Pick(transform.position, playerTransform); // online: nearest teammate on foot
 
         FacePlayer();
 
@@ -97,8 +98,13 @@ public class RangedHumanEnemy : MonoBehaviour
     // Dealing & Taking Damage
     public void DealDamage()
     {
-        if (playerHealth != null)
-            playerHealth.TakeDamage(attackDamage);
+        DealDamageTo(playerTransform);
+    }
+
+    // Online the host's enemies can hit any player; a teammate is hurt on their own machine
+    public void DealDamageTo(GameObject target)
+    {
+        EnemyTargets.Damage(target, attackDamage, playerHealth);
     }
 
     // Instant death from gun
@@ -181,6 +187,7 @@ public class RangedHumanEnemy : MonoBehaviour
     // Called by the shooting animation event (RangedHumanDamageEvent)
     public void ShootProjectile()
     {
+        if (EnemySync.IsPuppetEnemy(this)) return; // online, the host's copy does the hitting
         if (projectilePrefab == null || firePoint == null)
         {
             Debug.LogWarning("Projectile Prefab or FirePoint not assigned!");
@@ -191,11 +198,14 @@ public class RangedHumanEnemy : MonoBehaviour
             return;
 
         GameObject projectile = Instantiate(projectilePrefab, firePoint.position, Quaternion.identity);
-        Vector3 direction = (playerTransform.transform.position - firePoint.position).normalized;
+        Vector3 direction = (EnemyTargets.AimPoint(playerTransform) - firePoint.position).normalized;
         healthAudioSource.PlayOneShot(shootSound, 1.0f);
 
         if (projectile.TryGetComponent(out Rigidbody rb))
+        {
             rb.linearVelocity = direction * projectileSpeed;
+            EnemySync.ReportShot(this, firePoint.position, rb.linearVelocity); // teammates see it too
+        }
 
         if (projectile.TryGetComponent(out BulletProjectile bullet))
             bullet.SetOwner(this); // Pass this enemy as the source of damage

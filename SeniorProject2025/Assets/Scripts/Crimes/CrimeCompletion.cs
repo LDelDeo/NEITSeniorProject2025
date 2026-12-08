@@ -29,8 +29,30 @@ public class CrimeCompletion : MonoBehaviour
     public int failedXP = 5;
     public int failedCredits = 0;
 
+    /// <summary>The last reward handed out, so online it can be shared with the team (see CrimeNet).</summary>
+    public struct Stop
+    {
+        public int xp, credits, tier, frame;
+        public bool incorrect;
+    }
+
+    private static Stop recentStop;
+    private static bool hasRecentStop;
+
+    /// <summary>True (once) if a reward was handed out this frame, i.e. the crime ending now paid out.</summary>
+    public static bool TryGetRecentStop(out Stop stop)
+    {
+        stop = recentStop;
+        bool recent = hasRecentStop && recentStop.frame == Time.frameCount;
+        hasRecentStop = false;
+        return recent;
+    }
+
     public void CrimeStopped(int XP, int Credits, bool Incorrect, int tier)
     {
+        recentStop = new Stop { xp = XP, credits = Credits, incorrect = Incorrect, tier = tier, frame = Time.frameCount };
+        hasRecentStop = true;
+
         if (enterCarScript.isInCar)
         {
             enterCarScript.ExitCar();

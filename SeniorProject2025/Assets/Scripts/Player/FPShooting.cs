@@ -243,34 +243,16 @@ public class FPShooting : MonoBehaviour
             return;
         }
 
-        if (col.CompareTag("GoblinGraffitiEnemy"))
+        // Online: shared enemies are run by the host, so the hit is sent there
+        if (EnemySync.TryForwardHit(col, false, playerStats.playerRangedDamage))
         {
-            col.GetComponent<GoblinGraffitiEnemy>().TakeDamageFromGun();
-            MarkGraffitiFailed(); // You're not supposed to kill lower tier threats
+            Hitmarker();
+            SpawnHitEffects(hit);
+            return;
         }
-        else if (col.CompareTag("MeleeOrcEnemy"))
-        {
-            col.GetComponent<MeleeOrcEnemy>().TakeDamage(playerStats.playerRangedDamage);
-        }
-        else if (col.CompareTag("RangedOrcEnemy"))
-        {
-            col.GetComponent<RangedOrcEnemy>().TakeDamage(playerStats.playerRangedDamage);
-        }
-        else if (col.CompareTag("MeleeHumanEnemy"))
-        {
-            MeleeHumanEnemy enemy = col.GetComponent<MeleeHumanEnemy>();
-            enemy.TakeDamageFromGun();
-            enemy.ReportImproperKill(); // Assault and Vandalism both use this enemy, so it knows which crime it belongs to
-        }
-        else if (col.CompareTag("RangedHumanEnemy"))
-        {
-            col.GetComponent<RangedHumanEnemy>().TakeDamageFromGun();
-            MarkDrugDealFailed();
-        }
-        else
-        {
+
+        if (!ApplyGunHit(col.gameObject, playerStats.playerRangedDamage))
             HitCivilianOrVick(col);
-        }
 
         SpawnHitEffects(hit);
     }
@@ -296,23 +278,74 @@ public class FPShooting : MonoBehaviour
             return;
         }
 
-        if (col.CompareTag("GoblinGraffitiEnemy"))
+        if (EnemySync.TryForwardHit(col, true, playerStats.playerMeleeDamage))
         {
-            col.GetComponent<GoblinGraffitiEnemy>().TakeDamageFromBaton(playerStats.playerMeleeDamage);
-            MarkGraffitiFailed(); // Tier 1 threats should be handcuffed, not hit
+            Hitmarker();
+            return;
         }
-        else if (col.CompareTag("MeleeHumanEnemy"))
+
+        if (!ApplyBatonHit(col.gameObject, playerStats.playerMeleeDamage))
+            HitCivilianOrVick(col);
+    }
+
+    /// <summary>
+    /// A gun hit on an enemy. Also used by the host for hits a teammate sent it (online the host
+    /// runs the shared enemies). Returns false if the target isn't an enemy.
+    /// </summary>
+    public bool ApplyGunHit(GameObject target, float damage)
+    {
+        if (target.CompareTag("GoblinGraffitiEnemy"))
         {
-            col.GetComponent<MeleeHumanEnemy>().TakeDamageFromBaton(playerStats.playerMeleeDamage);
+            target.GetComponent<GoblinGraffitiEnemy>().TakeDamageFromGun();
+            MarkGraffitiFailed(); // You're not supposed to kill lower tier threats
         }
-        else if (col.CompareTag("RangedHumanEnemy"))
+        else if (target.CompareTag("MeleeOrcEnemy"))
         {
-            col.GetComponent<RangedHumanEnemy>().TakeDamageFromBaton(playerStats.playerMeleeDamage);
+            target.GetComponent<MeleeOrcEnemy>().TakeDamage(damage);
+        }
+        else if (target.CompareTag("RangedOrcEnemy"))
+        {
+            target.GetComponent<RangedOrcEnemy>().TakeDamage(damage);
+        }
+        else if (target.CompareTag("MeleeHumanEnemy"))
+        {
+            MeleeHumanEnemy enemy = target.GetComponent<MeleeHumanEnemy>();
+            enemy.TakeDamageFromGun();
+            enemy.ReportImproperKill(); // Assault and Vandalism both use this enemy, so it knows which crime it belongs to
+        }
+        else if (target.CompareTag("RangedHumanEnemy"))
+        {
+            target.GetComponent<RangedHumanEnemy>().TakeDamageFromGun();
+            MarkDrugDealFailed();
         }
         else
         {
-            HitCivilianOrVick(col);
+            return false;
         }
+        return true;
+    }
+
+    /// <summary>A baton hit on an enemy (baton can't hurt orcs). Returns false if it isn't one.</summary>
+    public bool ApplyBatonHit(GameObject target, float damage)
+    {
+        if (target.CompareTag("GoblinGraffitiEnemy"))
+        {
+            target.GetComponent<GoblinGraffitiEnemy>().TakeDamageFromBaton(damage);
+            MarkGraffitiFailed(); // Tier 1 threats should be handcuffed, not hit
+        }
+        else if (target.CompareTag("MeleeHumanEnemy"))
+        {
+            target.GetComponent<MeleeHumanEnemy>().TakeDamageFromBaton(damage);
+        }
+        else if (target.CompareTag("RangedHumanEnemy"))
+        {
+            target.GetComponent<RangedHumanEnemy>().TakeDamageFromBaton(damage);
+        }
+        else
+        {
+            return false;
+        }
+        return true;
     }
 
     private void HitCivilianOrVick(Collider col)
@@ -464,6 +497,8 @@ public class FPShooting : MonoBehaviour
 
     public void Hitmarker()
     {
+        if (EnemySync.ApplyingRemoteHit)
+            return; // the teammate who hit it gets the hitmarker, not the host
         if (hitmarkerRoutine != null)
             StopCoroutine(hitmarkerRoutine);
 
@@ -472,6 +507,8 @@ public class FPShooting : MonoBehaviour
 
     public void Deathmarker()
     {
+        if (EnemySync.ApplyingRemoteHit)
+            return;
         if (deathmarkerRoutine != null)
             StopCoroutine(deathmarkerRoutine);
 

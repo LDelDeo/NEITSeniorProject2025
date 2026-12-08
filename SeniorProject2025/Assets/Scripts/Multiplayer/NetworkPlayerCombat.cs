@@ -248,6 +248,16 @@ public class NetworkPlayerCombat : NetworkBehaviour
         health.TakeDamage(damage);
     }
 
+    /// <summary>An enemy (run by the host) hit this player. Runs on this player's own machine.</summary>
+    [Rpc(SendTo.Owner)]
+    public void TakeEnemyDamageRpc(float damage)
+    {
+        PlayerHealth health = LocalPlayer.Health;
+        if (health == null)
+            return;
+        health.TakeDamage(Mathf.Clamp(damage, 0f, 200f));
+    }
+
     private void WatchOwnDeath(bool dead)
     {
         if (dead && !wasDead)
