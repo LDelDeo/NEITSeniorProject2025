@@ -248,7 +248,10 @@ public static class MultiplayerSetup
             PrefabUtility.UnpackPrefabInstance(body, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
             body.name = "Body";
             body.transform.SetParent(root.transform, false);
-            FitHeight(body, warnings);
+            // Size and position are worked out from the skeleton at runtime (NetworkPlayer.ApplySize)
+            body.transform.localPosition = Vector3.zero;
+            body.transform.localRotation = Quaternion.identity;
+            body.transform.localScale = Vector3.one;
 
             Animator animator = body.GetComponent<Animator>();
             if (animator == null)
@@ -265,7 +268,6 @@ public static class MultiplayerSetup
             var so = new SerializedObject(player);
             so.FindProperty("body").objectReferenceValue = body.transform;
             so.FindProperty("bodyAnimator").objectReferenceValue = animator;
-            so.FindProperty("designHeight").floatValue = BodyHeight;
             so.ApplyModifiedPropertiesWithoutUndo();
 
             return PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefabPath);
@@ -274,37 +276,6 @@ public static class MultiplayerSetup
         {
             Object.DestroyImmediate(root);
         }
-    }
-
-    // Model units vary between exports; scale the body to a normal person's height
-    private static void FitHeight(GameObject body, List<string> warnings)
-    {
-        Renderer[] renderers = body.GetComponentsInChildren<Renderer>(true);
-        if (renderers.Length == 0)
-        {
-            warnings.Add("The officer model has no renderers.");
-            return;
-        }
-
-        Bounds bounds = renderers[0].bounds;
-        foreach (Renderer r in renderers)
-            bounds.Encapsulate(r.bounds);
-
-        float height = bounds.size.y;
-        if (height < 0.01f)
-            return;
-
-        float scale = BodyHeight / height;
-        if (Mathf.Abs(scale - 1f) > 0.05f)
-            body.transform.localScale *= scale;
-
-        // Feet on the ground and the body centred on the prefab's origin (the model's own pivot
-        // is off to the side, which made the nameplate look off-centre)
-        Vector3 origin = body.transform.position;
-        body.transform.localPosition = new Vector3(
-            -(bounds.center.x - origin.x) * scale,
-            -(bounds.min.y - origin.y) * scale,
-            -(bounds.center.z - origin.z) * scale);
     }
 
     private static bool BuildManagerPrefab(GameObject playerPrefab)

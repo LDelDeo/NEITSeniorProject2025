@@ -48,8 +48,6 @@ public class NetworkPlayer : NetworkBehaviour
     [SerializeField] private float speedSmoothing = 10f;
 
     [Header("Size")]
-    [Tooltip("Height the setup tool scaled the body to. Used to work out the in-game scale.")]
-    [SerializeField] private float designHeight = 1.8f;
     [Tooltip("Body height as a multiple of the player's capsule height (2 m). 1.02 matches the city NPCs (~2.05 m).")]
     [SerializeField] private float heightMultiplier = 1.02f;
 
@@ -95,7 +93,13 @@ public class NetworkPlayer : NetworkBehaviour
     private RemoteMapMarker mapMarker;
 
     private Transform headBone;
+    private Transform leftFoot, rightFoot, hips;
     private bool sizeApplied;
+    private int animatedFrames;
+
+    // Proportions of a standing person, as a fraction of their height
+    private const float HeadBoneToFootBone = 0.845f; // head bone (base of skull) above the ankle bones
+    private const float AnkleHeight = 0.045f;        // ankle bones above the ground
     private float bodyHeight;
 
     private float smoothedSpeed;
@@ -117,7 +121,7 @@ public class NetworkPlayer : NetworkBehaviour
         get
         {
             if (headBone != null)
-                return headBone.position + Vector3.up * (nameplateGap + 0.12f * bodyHeight / designHeight);
+                return headBone.position + Vector3.up * (nameplateGap + 0.07f * bodyHeight);
             return transform.position + Vector3.up * (bodyHeight + nameplateGap);
         }
     }
@@ -135,9 +139,16 @@ public class NetworkPlayer : NetworkBehaviour
 
         bodyRenderers = body != null ? body.GetComponentsInChildren<Renderer>(true) : new Renderer[0];
         colliders = GetComponents<Collider>();
-        bodyHeight = designHeight;
+        bodyHeight = 2f;
         if (bodyAnimator != null && bodyAnimator.isHuman)
+        {
             headBone = bodyAnimator.GetBoneTransform(HumanBodyBones.Head);
+            leftFoot = bodyAnimator.GetBoneTransform(HumanBodyBones.LeftFoot);
+            rightFoot = bodyAnimator.GetBoneTransform(HumanBodyBones.RightFoot);
+            hips = bodyAnimator.GetBoneTransform(HumanBodyBones.Hips);
+        }
+        if (bodyAnimator != null)
+            bodyAnimator.cullingMode = AnimatorCullingMode.AlwaysAnimate; // bones must move even while hidden, to measure them
 
         // Start hidden; UpdateVisibility shows the body once this player is in the city
         bodyVisible = false;
@@ -188,6 +199,13 @@ public class NetworkPlayer : NetworkBehaviour
         RosterChanged?.Invoke();
     }
 
+    // After the Animator has posed the skeleton this frame
+    void LateUpdate()
+    {
+        if (IsSpawned && !sizeApplied)
+            ApplySize();
+    }
+
     void Update()
     {
         if (!IsSpawned)
@@ -195,9 +213,6 @@ public class NetworkPlayer : NetworkBehaviour
 
         if (IsOwner)
             FollowLocalRig();
-
-        if (!sizeApplied)
-            ApplySize();
 
         UpdateVisibility();
         UpdateAnimation();
@@ -303,8 +318,10 @@ public class NetworkPlayer : NetworkBehaviour
     // ---------------------------------------------------------------- Everyone
 
     /// <summary>
-    /// Scales the body to the first-person player's capsule (2 m tall), which is also about the size
-    /// of the city's human NPCs. Every machine runs the same rig, so each one works this out locally.
+    /// Sizes and places the body from its actual skeleton, once it's standing in its idle pose:
+    /// scaled to the player's capsule height (about as tall as the city NPCs), feet on the ground at
+    /// this object's origin and hips centred over it. The model's own pivot and import scale are
+    /// unreliable (its pivot is 2.6 m off to one side), so they're ignored.
     /// </summary>
     private void ApplySize()
     {
@@ -312,28 +329,49 @@ public class NetworkPlayer : NetworkBehaviour
         if (controller == null || body == null)
             return;
 
+        // Let the Animator pose the skeleton for a couple of frames first
+        if (++animatedFrames < 3)
+            return;
+
         CharacterController cc = controller.GetComponent<CharacterController>();
-        if (cc == null)
-            return;
-
-        float capsuleHeight = cc.height * controller.transform.lossyScale.y;
-        if (capsuleHeight < 0.5f)
-            return;
-
-        sizeApplied = true;
+        float capsuleHeight = cc != null ? cc.height * controller.transform.lossyScale.y : 2f;
         bodyHeight = Mathf.Clamp(capsuleHeight * heightMultiplier, 1.2f, 4f);
-        float scale = bodyHeight / designHeight;
+        sizeApplied = true;
 
-        body.localScale *= scale;
-        body.localPosition *= scale;
+        if (headBone == null || leftFoot == null || rightFoot == null || hips == null)
+            return; // not Humanoid: leave the model as imported
+
+        // Measure in this object's local space (it only ever rotates around Y)
+        Vector3 head = transform.InverseTransformPoint(headBone.position);
+        Vector3 lFoot = transform.InverseTransformPoint(leftFoot.position);
+        Vector3 rFoot = transform.InverseTransformPoint(rightFoot.position);
+        Vector3 hip = transform.InverseTransformPoint(hips.position);
+        float footY = Mathf.Min(lFoot.y, rFoot.y);
+
+        float measured = head.y - footY;
+        if (measured < 0.01f)
+            return;
+
+        float factor = bodyHeight * HeadBoneToFootBone / measured;
+
+        // Scale about the body's pivot, then work out where the feet and hips end up
+        Vector3 pivot = body.localPosition;
+        body.localScale *= factor;
+        Vector3 scaledFoot = pivot + (new Vector3(0f, footY, 0f) - new Vector3(0f, pivot.y, 0f)) * factor;
+        Vector3 scaledHip = pivot + (hip - pivot) * factor;
+
+        body.localPosition = new Vector3(
+            pivot.x - scaledHip.x,
+            pivot.y - (scaledFoot.y - AnkleHeight * bodyHeight),
+            pivot.z - scaledHip.z);
 
         foreach (Collider col in colliders)
         {
             if (col is CapsuleCollider capsule)
             {
-                capsule.height *= scale;
-                capsule.radius *= scale;
-                capsule.center *= scale;
+                capsule.height = bodyHeight;
+                capsule.radius = 0.2f * bodyHeight;
+                capsule.center = new Vector3(0f, bodyHeight * 0.5f, 0f);
             }
         }
     }
