@@ -79,7 +79,8 @@ scripts against stand-in Unity libraries, so the test list below is the real che
 
 **Phase 6: extras**
 - Bounty on the player with the most PvP kills: red BOUNTY label over their head, their name at the
-  top of everyone's screen, and killing them pays their balance x (kills + 1).
+  top of everyone's screen. Killing them takes their whole balance and pays it x1.2 (1 kill), x1.3,
+  x1.4... up to x2, with the game adding the extra.
 - Character customiser (skin, shirt, pants), seen by everyone. On the co-op menu: MY OFFICER.
 - Teammates' guns show their real camo.
 - CO-OP moved onto the Play screen under New Game and Continue, sliding in with them.

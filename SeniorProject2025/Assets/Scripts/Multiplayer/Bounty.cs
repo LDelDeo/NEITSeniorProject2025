@@ -7,9 +7,10 @@ using UnityEngine.SceneManagement;
 /// bounty: a big red BOUNTY over their head and their name at the top of everyone's screen. On a
 /// tie, whoever reached that number first keeps it; anyone who passes them takes it over.
 ///
-/// Killing the bounty holder pays the killer the holder's balance x (their PvP kills + 1): 1 kill
-/// pays 2x, 2 kills 3x, and so on. That money comes from the city, not from the holder. Claiming a
-/// bounty doesn't count as a PvP kill, and any death resets your streak.
+/// Killing the bounty holder pays the killer the holder's balance x a multiplier: 1.2x for 1 kill,
+/// 1.3x for 2, 1.4x for 3... up to 2x. The holder loses their whole balance, and the game adds the
+/// rest on top (money out of thin air). Claiming a bounty doesn't count as a PvP kill, and any death
+/// resets your streak.
 /// </summary>
 public class Bounty : MonoBehaviour
 {
@@ -38,13 +39,24 @@ public class Bounty : MonoBehaviour
         }
     }
 
-    /// <summary>What killing this player pays while they hold the bounty.</summary>
-    public static int Payout(NetworkPlayer holder)
+    private const float BaseMultiplier = 1.1f;
+    private const float MultiplierPerKill = 0.1f;
+    private const float MaxMultiplier = 2f;
+
+    /// <summary>1.2x for 1 kill, 1.3x for 2, ... capped at 2x.</summary>
+    public static float Multiplier(int kills) =>
+        Mathf.Min(MaxMultiplier, BaseMultiplier + MultiplierPerKill * Mathf.Max(1, kills));
+
+    /// <summary>What killing this player pays while they hold the bounty (shown on the banner).</summary>
+    public static int Payout(NetworkPlayer holder) => holder == null ? 0 : Payout(holder, holder.Credits.Value);
+
+    /// <summary>The payout for a given balance (the holder's own machine uses its exact balance).</summary>
+    public static int Payout(NetworkPlayer holder, int balance)
     {
         if (holder == null)
             return 0;
-        long amount = (long)Mathf.Max(0, holder.Credits.Value) * (holder.PvpKills.Value + 1);
-        return (int)System.Math.Min(amount, int.MaxValue);
+        double amount = System.Math.Max(0, balance) * (double)Multiplier(holder.PvpKills.Value);
+        return (int)System.Math.Min(System.Math.Round(amount), int.MaxValue);
     }
 
     public static void Ensure()
@@ -100,6 +112,7 @@ public class Bounty : MonoBehaviour
             return;
 
         string kills = holder.PvpKills.Value == 1 ? "1 kill" : holder.PvpKills.Value + " kills";
+        kills += ", x" + Multiplier(holder.PvpKills.Value).ToString("0.0");
         string text = holder.IsOwner
             ? "BOUNTY ON YOU  (" + kills + ", worth $" + Payout(holder).ToString("N0") + ")"
             : "BOUNTY: " + holder.DisplayName + "  (" + kills + ", worth $" + Payout(holder).ToString("N0") + ")";

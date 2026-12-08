@@ -299,8 +299,14 @@ public class NetworkPlayerCombat : NetworkBehaviour
             bool hadBounty = byTeammate && Bounty.Holder == player;
             if (hadBounty)
             {
-                // Bounty claimed: the killer is paid your balance x (your PvP kills + 1), by the city
-                bounty = Bounty.Payout(player);
+                // Bounty claimed: you lose your whole balance, and the killer gets it x1.2 to x2
+                // (the game adds the extra)
+                if (data != null)
+                {
+                    bounty = Bounty.Payout(player, data.credits);
+                    if (data.credits > 0)
+                        data.SpendCredits(data.credits);
+                }
             }
             else if (byTeammate && data != null && data.credits > 0)
             {
