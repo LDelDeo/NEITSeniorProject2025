@@ -252,9 +252,21 @@ public class EnemySync : MonoBehaviour
         // Shooting a human here fails the crime, same as offline (the host marks its copy too)
         if (!baton && !e.IsDead && (e.ai is MeleeHumanEnemy || e.ai is RangedHumanEnemy))
             e.Crime.MarkFailed();
+        if (!e.IsDead)
+            e.Crime.LocalHelped = true;
         if (!e.IsDead && NetworkPlayer.Local != null)
             NetworkPlayer.Local.EnemyHitRpc(e.Crime.Id, e.Index, baton, damage);
         return true;
+    }
+
+    /// <summary>Host: you hit one of a crime's enemies yourself, so you've helped with that crime.</summary>
+    public static void NoteLocalHit(GameObject target)
+    {
+        if (ApplyingRemoteHit || !CrimeNet.Online || target == null)
+            return;
+        EnemySync e = target.GetComponentInParent<EnemySync>();
+        if (e != null && e.Crime != null && !e.IsDead)
+            e.Crime.LocalHelped = true;
     }
 
     /// <summary>Host: a teammate hit one of the enemies. Applied exactly as if the host had hit it.</summary>

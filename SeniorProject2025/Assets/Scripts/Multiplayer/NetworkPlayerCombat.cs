@@ -26,6 +26,9 @@ public class NetworkPlayerCombat : NetworkBehaviour
 
     // How long a teammate's hit still counts as "who took you down"
     private const float KillCreditSeconds = 5f;
+    // Share of the victim's money the killer takes (random between these)
+    private const float KillStealMin = 0.10f;
+    private const float KillStealMax = 0.50f;
 
     private static readonly int WeaponHash = Animator.StringToHash("Weapon");
     private static readonly int ShootHash = Animator.StringToHash("Shoot");
@@ -263,7 +266,17 @@ public class NetworkPlayerCombat : NetworkBehaviour
         if (dead && !wasDead)
         {
             bool byTeammate = lastAttacker != ulong.MaxValue && Time.time - lastAttackTime <= KillCreditSeconds;
-            DiedRpc(byTeammate ? lastAttacker : ulong.MaxValue);
+
+            // Rogue cops: whoever took you down takes 10% to 50% of your money
+            int stolen = 0;
+            PlayerData data = LocalPlayer.Data;
+            if (byTeammate && data != null && data.credits > 0)
+            {
+                stolen = Mathf.FloorToInt(data.credits * Random.Range(KillStealMin, KillStealMax));
+                if (stolen > 0)
+                    data.SpendCredits(stolen);
+            }
+            DiedRpc(byTeammate ? lastAttacker : ulong.MaxValue, stolen);
             lastAttacker = ulong.MaxValue;
         }
         wasDead = dead;
@@ -271,7 +284,7 @@ public class NetworkPlayerCombat : NetworkBehaviour
 
     /// <summary>Kill feed: tells everyone (including the victim) who went down.</summary>
     [Rpc(SendTo.Everyone)]
-    public void DiedRpc(ulong killerClientId)
+    public void DiedRpc(ulong killerClientId, int stolen)
     {
         string victim = player.DisplayName;
         string message = victim + " went down";
@@ -285,6 +298,19 @@ public class NetworkPlayerCombat : NetworkBehaviour
                     message = p.IsOwner ? "You took down " + victim
                         : IsOwner ? p.DisplayName + " took you down"
                         : p.DisplayName + " took down " + victim;
+                    if (stolen > 0)
+                    {
+                        if (p.IsOwner)
+                        {
+                            message += " and took " + stolen + " credits";
+                            if (LocalPlayer.Data != null)
+                                LocalPlayer.Data.AddCredits(stolen);
+                        }
+                        else if (IsOwner)
+                        {
+                            message += " and took " + stolen + " of your credits";
+                        }
+                    }
                     break;
                 }
             }

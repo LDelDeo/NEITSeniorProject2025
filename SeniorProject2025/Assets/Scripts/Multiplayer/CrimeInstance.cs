@@ -13,6 +13,9 @@ public class CrimeInstance : MonoBehaviour
     public int Location { get; private set; }
     public readonly List<EnemySync> Enemies = new List<EnemySync>();
 
+    /// <summary>True once you hit one of this crime's enemies. Only helpers get paid when a teammate clears it.</summary>
+    public bool LocalHelped { get; set; }
+
     private bool quiet;
     private bool engageSent;
     private static bool quitting;

@@ -294,6 +294,7 @@ public class FPShooting : MonoBehaviour
     /// </summary>
     public bool ApplyGunHit(GameObject target, float damage)
     {
+        EnemySync.NoteLocalHit(target); // online: counts as helping with this crime
         if (target.CompareTag("GoblinGraffitiEnemy"))
         {
             target.GetComponent<GoblinGraffitiEnemy>().TakeDamageFromGun();
@@ -328,6 +329,7 @@ public class FPShooting : MonoBehaviour
     /// <summary>A baton hit on an enemy (baton can't hurt orcs). Returns false if it isn't one.</summary>
     public bool ApplyBatonHit(GameObject target, float damage)
     {
+        EnemySync.NoteLocalHit(target); // online: counts as helping with this crime
         if (target.CompareTag("GoblinGraffitiEnemy"))
         {
             target.GetComponent<GoblinGraffitiEnemy>().TakeDamageFromBaton(damage);

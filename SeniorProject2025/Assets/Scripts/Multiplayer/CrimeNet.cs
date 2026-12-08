@@ -8,8 +8,8 @@ using UnityEngine;
 ///   an id and is sent to everyone, and every machine builds the same crime at the same spot.
 ///   Clients' own CrimeSpawners don't spawn anything.
 /// - When a crime ends on any machine (cleared, failed, bomb went off), it ends for the whole team.
-///   Whoever cleared it gets the reward as usual, and so does everyone else: team play pays.
-///   Each player is paid at most once per crime.
+///   Whoever cleared it gets the reward as usual. Teammates are paid too, but only if they helped
+///   (hit one of that crime's enemies). Each player is paid at most once per crime.
 /// - The fighting enemies in a crime are run by the host (see <see cref="EnemySync"/>).
 ///
 /// Messages go through each player's own <see cref="NetworkPlayer"/> (see NetworkPlayer.World.cs).
@@ -128,9 +128,21 @@ public static class CrimeNet
         if (!ended.Add(id))
             return; // already ended (and paid) here
 
+        // Rogue cops: you only get paid if you helped (hit one of its enemies)
+        bool helped = false;
         if (active.TryGetValue(id, out CrimeInstance crime) && crime != null)
+        {
+            helped = crime.LocalHelped;
             crime.RemoveQuietly();
+        }
         active.Remove(id);
+
+        if (!helped)
+        {
+            if (paid && LocalPlayer.Transform != null)
+                MultiplayerToast.Show("A teammate cleared a crime. You didn't help, so no payout.");
+            return;
+        }
 
         if (paid)
         {
