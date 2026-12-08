@@ -10,7 +10,16 @@ using UnityEngine;
 /// </summary>
 public static class CarPaint
 {
-    public const int Price = 200;
+    public const int SolidPrice = 200;  // a plain colour
+    public const int WrapPrice = 500;   // a wrap (the gun camos, animated ones included)
+
+    public static int PriceOf(string paint) =>
+        string.IsNullOrEmpty(paint) ? 0 : paint.StartsWith(WrapPrefix) ? WrapPrice : SolidPrice;
+
+    // Bought once, then free to put on any of your cars
+    private static string OwnedKey(string paint) => "CarPaint_Owned_" + paint;
+    public static bool IsOwned(string paint) => string.IsNullOrEmpty(paint) || GameSave.GetInt(OwnedKey(paint), 0) == 1;
+    public static void SetOwned(string paint) { if (!string.IsNullOrEmpty(paint)) GameSave.SetInt(OwnedKey(paint), 1); }
     public const string WrapPrefix = "wrap:";
 
     public struct NamedColor

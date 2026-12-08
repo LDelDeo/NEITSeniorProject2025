@@ -44,8 +44,8 @@ public class MultiplayerMenu : MonoBehaviour
     private bool openedFromPlayScreen;
 
     // Play screen layout (its canvas is 800 x 450): three buttons 76 apart, clear of the Back button
-    private const float FirstButtonY = 27f;
-    private const float ButtonSpacing = 76f;
+    private const float FirstButtonY = 10f;
+    private const float ButtonSpacing = 62f;
     private GameObject connectPanel;
     private GameObject roomPanel;
 

@@ -45,6 +45,14 @@ scripts against stand-in Unity libraries, so the test list below is the real che
 - Shop music (camo shop, upgrade store) follows the Music slider.
 - New Game no longer resets your settings (volume, sensitivity, fullscreen, co-op name and look).
 
+**Menus and shops**
+- Play screen: New Game, Continue and Co-op sit closer together and a little lower.
+- Garage colours: a Colors/Cars button by the title swaps the car list for a scrolling colour list
+  in the same style (like the camo shop). Buy a colour once ($200 plain, $500 wrap), then Select it
+  for any of your cars; hover to preview; Factory puts the original paint back. Colours already on a
+  car from the old paint shop count as bought.
+- Upgrade screen: title and upgrade rows moved down so nothing overlaps.
+
 ### Online co-op (up to 4 players, room codes)
 
 **Phase 1: lobby and players**
