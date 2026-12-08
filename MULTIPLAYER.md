@@ -99,6 +99,18 @@ These are the next phases:
 - **Cars** aren't shared yet (Phase 4). You only see your own car, so a teammate who is driving shows as a map arrow only.
 - **Money, XP and upgrades** still use the single-player save (Phase 4 splits them per player). Your co-op earnings go into your normal save. Your saved position and car spot aren't overwritten by co-op.
 - **Casino, shops and upgrades** are blocked online, because they're separate scenes (Phase 4 turns them into overlays).
+- **Polish** (Phase 5): players leaving and rejoining, lobby extras, performance with 4 players.
+
+### Phase 6: progression, customisation and balance
+
+- **Player kills pay out.** Killing another player takes a random 10% to 50% of their money.
+- **Character customiser** for each player: skin tone, shirt colour and pants colour, synced to everyone.
+- **Car paint in the car shop.** 200 credits per colour change. Many solid colours plus the animated gun-wrap ones.
+- **Weapon camos synced.** Teammates' guns show their real camo (right now they're white on other screens).
+- **Blackjack fix.** The dealer must keep hitting below 17. Right now they can stand on less than 17 when they're already ahead of the player.
+- **Ride the Bus** pays out too much in the later stages, so lower those multipliers.
+- **More player upgrades**, starting with max health, all able to keep scaling up.
+- **Harder tier 3 crimes.** Enemies get more health and deal more damage, so you need upgrades to compete. Tier 3 also pays a lot more (a big payday).
 
 ## Code notes
 
