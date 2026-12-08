@@ -27,13 +27,26 @@ public class NPCCarSpawner : MonoBehaviour
         }
     }
 
+    /// <summary>A replacement car (after a crash): appears on a free road spot that no player can see.</summary>
     public void SpawnOneMoreCar()
     {
         if (carPrefabs.Length == 0) return;
+        StartCoroutine(SpawnOutOfSight());
+    }
 
-        int randomIndex = Random.Range(0, carPrefabs.Length);
-        GameObject randomCar = carPrefabs[randomIndex];
-        Instantiate(randomCar);
+    private System.Collections.IEnumerator SpawnOutOfSight()
+    {
+        var retry = new WaitForSeconds(3f);
+        for (int attempt = 0; attempt < 100; attempt++)
+        {
+            GameObject randomCar = carPrefabs[Random.Range(0, carPrefabs.Length)];
+            NPCCarRoute.SpawnOutOfSight = true;
+            Instantiate(randomCar);
+            NPCCarRoute.SpawnOutOfSight = false;
+            if (!NPCCarRoute.LastSpawnFailed)
+                yield break;
+            yield return retry; // every free spot is in view right now
+        }
     }
 
 }

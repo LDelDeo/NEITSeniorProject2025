@@ -1,0 +1,124 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.SceneManagement;
+
+/// <summary>
+/// Brings the walking pedestrians back after they die, so the streets don't empty out over a long
+/// session. A while after one dies, a fresh copy appears at its starting spot or at one of its
+/// waypoints, but only where no player can see it (see <see cref="SpawnVisibility"/>), and walks its
+/// usual route from there.
+///
+/// Set up by itself when a scene loads: every pedestrian in the scene with a route (NPCWaypoints) is
+/// remembered as it was at the start.
+/// </summary>
+public class NPCRespawner : MonoBehaviour
+{
+    private const float RespawnDelay = 30f;   // after a pedestrian dies
+    private const float RetryInterval = 2f;   // while every spot is in view
+
+    private class Walker
+    {
+        public GameObject template;           // an inactive copy from the start of the scene
+        public GameObject current;
+        public NPCRagdoll currentRagdoll;
+        public List<Vector3> spots = new List<Vector3>();
+        public Quaternion rotation;
+        public float respawnAt = -1f;
+    }
+
+    private readonly List<Walker> walkers = new List<Walker>();
+    private Transform templates;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    private static void Hook()
+    {
+        SceneManager.sceneLoaded -= OnSceneLoaded;
+        SceneManager.sceneLoaded += OnSceneLoaded;
+    }
+
+    // Runs after the scene's Awakes, before its Starts: only the pedestrians placed in the scene
+    // (not ones spawned later by crimes or RespawnManager)
+    private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        if (mode == LoadSceneMode.Additive)
+            return;
+        var found = new List<NPCWaypoints>();
+        foreach (GameObject root in scene.GetRootGameObjects())
+            found.AddRange(root.GetComponentsInChildren<NPCWaypoints>(true));
+        if (found.Count == 0)
+            return;
+
+        var go = new GameObject("NPCRespawner");
+        SceneManager.MoveGameObjectToScene(go, scene);
+        go.AddComponent<NPCRespawner>().Remember(found);
+    }
+
+    private void Remember(List<NPCWaypoints> found)
+    {
+        templates = new GameObject("Templates").transform;
+        templates.SetParent(transform, false);
+        templates.gameObject.SetActive(false);
+
+        foreach (NPCWaypoints npc in found)
+        {
+            if (npc == null || npc.GetComponentInParent<RespawnManager>() != null)
+                continue;
+            GameObject original = npc.gameObject;
+            var walker = new Walker
+            {
+                template = Instantiate(original, original.transform.position, original.transform.rotation, templates),
+                current = original,
+                currentRagdoll = original.GetComponent<NPCRagdoll>(),
+                rotation = original.transform.rotation,
+            };
+            walker.template.name = original.name;
+            walker.spots.Add(original.transform.position);
+            if (npc.waypoints != null)
+                foreach (GameObject w in npc.waypoints)
+                    if (w != null)
+                        walker.spots.Add(w.transform.position);
+            walkers.Add(walker);
+        }
+    }
+
+    void Update()
+    {
+        foreach (Walker w in walkers)
+        {
+            bool gone = w.current == null || (w.currentRagdoll != null && w.currentRagdoll.IsDead);
+            if (!gone)
+                continue;
+
+            if (w.respawnAt < 0f)
+                w.respawnAt = Time.time + RespawnDelay;
+            if (Time.time < w.respawnAt)
+                continue;
+
+            if (!TrySpawn(w))
+                w.respawnAt = Time.time + RetryInterval;
+        }
+    }
+
+    private bool TrySpawn(Walker w)
+    {
+        // Try the spots in a random order; the first one nobody can see wins
+        int start = Random.Range(0, w.spots.Count);
+        for (int i = 0; i < w.spots.Count; i++)
+        {
+            Vector3 spot = w.spots[(start + i) % w.spots.Count];
+            if (NavMesh.SamplePosition(spot, out NavMeshHit hit, 3f, NavMesh.AllAreas))
+                spot = hit.position;
+            if (!SpawnVisibility.IsHidden(spot, 2f, 1.5f))
+                continue;
+
+            GameObject npc = Instantiate(w.template, spot, w.rotation);
+            npc.name = w.template.name;
+            w.current = npc;
+            w.currentRagdoll = npc.GetComponent<NPCRagdoll>();
+            w.respawnAt = -1f;
+            return true;
+        }
+        return false;
+    }
+}

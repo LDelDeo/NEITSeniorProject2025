@@ -57,6 +57,14 @@ scripts against stand-in Unity libraries, so the test list below is the real che
 - Smaller, cleaner nameplates: name with a small grey level tag, thin health bar, money only within
   25 m, smaller BOUNTY label; teammates' car tags smaller too.
 
+**Living city (respawns out of sight)**
+- Pedestrians that die come back 30 s later at their start or one of their waypoints, walking their
+  usual route (`NPCRespawner`, sets itself up).
+- Crashed traffic: the wreck stays until nobody's looking, then a replacement car appears on a free
+  road spot out of sight.
+- Nothing appears or vanishes where any player can see it or within 25 m of a player (`SpawnVisibility`:
+  your camera, teammates' facing, buildings blocking the view).
+
 ### Online co-op (up to 4 players, room codes)
 
 **Phase 1: lobby and players**

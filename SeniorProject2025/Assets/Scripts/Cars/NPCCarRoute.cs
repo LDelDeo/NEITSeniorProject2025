@@ -52,15 +52,23 @@ public class NPCCarRoute : MonoBehaviour
 
     private static readonly Collider[] overlapBuffer = new Collider[32];
 
+    /// <summary>Set by the spawner for replacement cars: only spawn where no player is looking.</summary>
+    public static bool SpawnOutOfSight;
+    /// <summary>The last car couldn't find a spot (the spawner tries again later).</summary>
+    public static bool LastSpawnFailed;
+
     void Awake()
     {
         rb = GetComponent<Rigidbody>();
 
         // Pick the spawn point here (Awake runs inside Instantiate) so the car is never left sitting at the
         // prefab position with all the other new cars, where they would collide before Start
+        LastSpawnFailed = false;
         if (!PlaceOnFreeNode())
         {
-            Debug.LogWarning("No free WaypointNode to spawn an NPC car on.");
+            if (!SpawnOutOfSight)
+                Debug.LogWarning("No free WaypointNode to spawn an NPC car on.");
+            LastSpawnFailed = true;
             Destroy(gameObject);
         }
     }
@@ -71,7 +79,8 @@ public class NPCCarRoute : MonoBehaviour
         List<WaypointNode> availableNodes = new List<WaypointNode>();
         foreach (WaypointNode node in allNodes)
         {
-            if (!node.isOccupied && !IsCarNear(node.transform.position))
+            if (!node.isOccupied && !IsCarNear(node.transform.position)
+                && (!SpawnOutOfSight || SpawnVisibility.IsHidden(node.transform.position, 2f, 5f)))
                 availableNodes.Add(node);
         }
 
@@ -193,7 +202,12 @@ public class NPCCarRoute : MonoBehaviour
     {
         yield return new WaitForSeconds(delay);
 
-        // Replace the wrecked car so traffic doesn't slowly disappear over a long session
+        // The wreck stays until nobody's looking at it, then quietly goes
+        var check = new WaitForSeconds(1f);
+        while (!SpawnVisibility.IsHidden(transform.position, 2f, 5f))
+            yield return check;
+
+        // Replace it so traffic doesn't slowly disappear over a long session (out of sight too)
         if (npcCarSpawner != null)
             npcCarSpawner.SpawnOneMoreCar();
 
