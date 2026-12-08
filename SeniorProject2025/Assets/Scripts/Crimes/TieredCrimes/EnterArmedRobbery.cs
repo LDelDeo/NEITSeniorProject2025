@@ -17,7 +17,7 @@ public class EnterArmedRobbery : MonoBehaviour
         if (CrimeUtils.AnyAlive(enemies))
             return;
 
-        crimeCompletion.CrimeStopped(crimeCompletion.tierThreeXP, crimeCompletion.tierThreeCredits, false, 3);
+        crimeCompletion.CrimeStopped(crimeCompletion.tierThreeXP, crimeCompletion.tierThreeCredits, false, 3, gameObject);
 
         Destroy(exclamationPoint);
         Destroy(gameObject);

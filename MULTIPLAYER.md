@@ -100,6 +100,7 @@ The host's game picks when and where crimes spawn, and every player gets the sam
 - **Rogue cops: only helpers get paid.** When anyone clears a crime, it ends for everyone. The player who cleared it is paid as usual. Teammates are paid the same reward only if they helped, meaning they landed at least one hit on one of that crime's enemies (so for the bomb, everyone who fought the orcs is paid, not just whoever cut the wire). Everyone else gets nothing and sees no message; the crime just disappears for them. Parking and graffiti are solo: only whoever finished them is paid. Doing it wrong (like shooting a street fighter) fails it for the whole team.
 - **Betrayal pays.** Killing a teammate takes a random 10% to 50% of their credits and gives it to you. The kill feed shows how much.
 - **Engaging.** Walking into a crime sets its enemies off for everybody.
+- **Crime levels.** The highest level in the room decides which crimes can spawn. A player below a crime's level (parking 1, graffiti 2, vandalism 3, street fight 4, drug deal 5, armed robbery 6, bomb 7) can still fight in it, but isn't paid and gets "You need level X to get paid for this crime".
 - **Still per machine:** NPCs, traffic, and the tier 1 graffiti goblin you chase and cuff (it's the same crime for everyone, but each of you has your own goblin).
 
 ### Phase 3 test checklist (host + one teammate)

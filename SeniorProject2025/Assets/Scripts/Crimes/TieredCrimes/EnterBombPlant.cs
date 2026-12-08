@@ -46,7 +46,7 @@ public class EnterBombPlant : MonoBehaviour
             // Consume the result so the next bomb doesn't instantly count as defused
             wireCut.doneCorrectly = false;
 
-            crimeCompletion.CrimeStopped(crimeCompletion.tierThreeXP, crimeCompletion.tierThreeCredits, false, 3);
+            crimeCompletion.CrimeStopped(crimeCompletion.tierThreeXP, crimeCompletion.tierThreeCredits, false, 3, gameObject);
             EndCrime();
         }
         else if (countdownTime <= 0f)

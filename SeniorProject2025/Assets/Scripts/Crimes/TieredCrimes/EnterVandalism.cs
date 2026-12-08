@@ -20,12 +20,12 @@ public class EnterVandalism : MonoBehaviour
 
         if (crimeFoughtCorrectly)
         {
-            crimeCompletion.CrimeStopped(crimeCompletion.tierTwoXP, crimeCompletion.tierTwoCredits, false, 2);
+            crimeCompletion.CrimeStopped(crimeCompletion.tierTwoXP, crimeCompletion.tierTwoCredits, false, 2, gameObject);
             SteamAchievementsManager.Unlock("tierTwoCrime");
         }
         else
         {
-            crimeCompletion.CrimeStopped(crimeCompletion.failedXP, crimeCompletion.failedCredits, true, 2); // No payout, done wrong
+            crimeCompletion.CrimeStopped(crimeCompletion.failedXP, crimeCompletion.failedCredits, true, 2, gameObject); // No payout, done wrong
         }
 
         Destroy(exclamationPoint);

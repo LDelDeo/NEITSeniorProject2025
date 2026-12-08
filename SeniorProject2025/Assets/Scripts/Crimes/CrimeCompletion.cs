@@ -48,10 +48,18 @@ public class CrimeCompletion : MonoBehaviour
         return recent;
     }
 
-    public void CrimeStopped(int XP, int Credits, bool Incorrect, int tier)
+    public void CrimeStopped(int XP, int Credits, bool Incorrect, int tier, GameObject crime = null)
     {
         recentStop = new Stop { xp = XP, credits = Credits, incorrect = Incorrect, tier = tier, frame = Time.frameCount };
         hasRecentStop = true;
+
+        // Online: a crime unlocked by a higher-level teammate only pays you once you reach its level
+        // (your helpers still get the reward recorded above)
+        if (crime != null && CrimeNet.IsUnderLevel(crime, out int needed))
+        {
+            MultiplayerToast.Show("You need level " + needed + " to get paid for this crime");
+            return;
+        }
 
         if (enterCarScript.isInCar)
         {

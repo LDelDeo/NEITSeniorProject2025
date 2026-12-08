@@ -157,10 +157,28 @@ public class CrimeSpawner : MonoBehaviour
         if (prefab == null || locations == null || locations.Length == 0)
             return;
 
-        if (playerData.level < requiredLevel || isCrimeActive(crimeTag))
+        // Online, the highest level in the room unlocks crimes for everyone
+        int level = CrimeNet.Online ? CrimeNet.HighestLevel(playerData.level) : playerData.level;
+        if (level < requiredLevel || isCrimeActive(crimeTag))
             return;
 
         candidates.Add(new CrimeOption { key = key, prefab = prefab, locations = locations });
+    }
+
+    /// <summary>The level a crime needs (same numbers as in TrySpawnCrime).</summary>
+    public static int RequiredLevel(string key)
+    {
+        switch (key)
+        {
+            case "IllegalParking": return 1;
+            case "Graffiti": return 2;
+            case "Vandalism": return 3;
+            case "StreetFight": return 4;
+            case "DrugDeal": return 5;
+            case "ArmedRobbery": return 6;
+            case "BombPlant": return 7;
+            default: return 1;
+        }
     }
 
     /// <summary>Online teammate: build the crime the host spawned, at the same spot.</summary>

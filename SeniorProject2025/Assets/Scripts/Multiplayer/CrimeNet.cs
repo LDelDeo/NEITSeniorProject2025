@@ -27,6 +27,31 @@ public static class CrimeNet
 
     public static bool TryGet(int id, out CrimeInstance crime) => active.TryGetValue(id, out crime) && crime != null;
 
+    /// <summary>The highest level of anyone in the room (it decides which crimes can spawn).</summary>
+    public static int HighestLevel(int ownLevel)
+    {
+        int best = ownLevel;
+        foreach (NetworkPlayer p in NetworkPlayer.All)
+            if (p != null && p.IsSpawned)
+                best = Mathf.Max(best, p.Level.Value);
+        return best;
+    }
+
+    private static int LocalLevel => LocalPlayer.Data != null ? LocalPlayer.Data.level : 1;
+
+    /// <summary>Online: true if you're below the level this crime needs (no pay for it yet).</summary>
+    public static bool IsUnderLevel(GameObject crimeObject, out int needed)
+    {
+        needed = 1;
+        if (!Online || crimeObject == null)
+            return false;
+        CrimeInstance crime = crimeObject.GetComponentInParent<CrimeInstance>();
+        if (crime == null)
+            return false;
+        needed = CrimeSpawner.RequiredLevel(crime.PrefabName);
+        return LocalLevel < needed;
+    }
+
     /// <summary>Forget everything (left the session).</summary>
     public static void Reset()
     {
@@ -148,6 +173,14 @@ public static class CrimeNet
 
         if (!helped)
             return; // didn't help: the crime just quietly ends here
+
+        // Helped, but it's a crime a higher-level teammate unlocked
+        int needed = CrimeSpawner.RequiredLevel(crime.PrefabName);
+        if (paid && LocalLevel < needed)
+        {
+            MultiplayerToast.Show("You need level " + needed + " to get paid for this crime");
+            return;
+        }
 
         if (paid)
         {

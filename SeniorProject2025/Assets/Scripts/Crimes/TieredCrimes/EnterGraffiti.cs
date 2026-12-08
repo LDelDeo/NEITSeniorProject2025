@@ -20,12 +20,12 @@ public class EnterGraffiti : MonoBehaviour
 
         if (crimeFoughtCorrectly)
         {
-            crimeCompletion.CrimeStopped(crimeCompletion.tierOneXP, crimeCompletion.tierOneCredits, false, 1);
+            crimeCompletion.CrimeStopped(crimeCompletion.tierOneXP, crimeCompletion.tierOneCredits, false, 1, gameObject);
             CrimeUtils.IncrementTier1Completed();
         }
         else
         {
-            crimeCompletion.CrimeStopped(crimeCompletion.failedXP, crimeCompletion.failedCredits, true, 1); // No payout, done wrong
+            crimeCompletion.CrimeStopped(crimeCompletion.failedXP, crimeCompletion.failedCredits, true, 1, gameObject); // No payout, done wrong
         }
 
         Destroy(exclamationPoint);
