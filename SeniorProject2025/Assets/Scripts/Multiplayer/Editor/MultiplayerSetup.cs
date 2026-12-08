@@ -148,12 +148,15 @@ public static class MultiplayerSetup
                 clip.lockRootRotation = true;
                 clip.lockRootHeightY = true;
                 clip.lockRootPositionXZ = true;
-                clip.keepOriginalOrientation = true;
+                // Rotation "Based Upon: Body Orientation" and position "Based Upon: Center of Mass":
+                // every clip faces forward and stays centred, so switching idle -> walk doesn't
+                // jump or turn the body (the clips were recorded at different spots and headings)
+                clip.keepOriginalOrientation = false;
                 // Height "Based Upon: Feet": keeps the feet on the ground in every clip. The idle
                 // clip's original root height is higher than walk/run, so it floated.
                 clip.keepOriginalPositionY = false;
                 clip.heightFromFeet = true;
-                clip.keepOriginalPositionXZ = true;
+                clip.keepOriginalPositionXZ = false;
             }
             importer.clipAnimations = clips;
             importer.SaveAndReimport();
