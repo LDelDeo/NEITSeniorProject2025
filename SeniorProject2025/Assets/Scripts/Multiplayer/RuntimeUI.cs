@@ -5,13 +5,12 @@ using UnityEngine.UI;
 
 /// <summary>
 /// Small helpers for building uGUI from code, so the multiplayer menu, toasts and nameplates
-/// don't need hand-wired scene objects.
+/// don't need hand-wired scene objects. Buttons and fonts come from <see cref="MultiplayerUIStyle"/>,
+/// which points at the same sprites and fonts the main menu uses.
 /// </summary>
 public static class RuntimeUI
 {
-    public static readonly Color PanelColor = new Color(0.05f, 0.07f, 0.12f, 0.94f);
-    public static readonly Color ButtonColor = new Color(0.11f, 0.27f, 0.62f, 1f);
-    public static readonly Color ButtonHover = new Color(0.17f, 0.37f, 0.80f, 1f);
+    public static Color PanelColor => MultiplayerUIStyle.Current.panelColor;
     public static readonly Color FieldColor = new Color(1f, 1f, 1f, 0.1f);
 
     private static Sprite whiteSprite;
@@ -88,6 +87,9 @@ public static class RuntimeUI
     {
         RectTransform rt = Rect(name, parent, anchor, pos, size);
         TextMeshProUGUI tmp = rt.gameObject.AddComponent<TextMeshProUGUI>();
+        TMP_FontAsset font = MultiplayerUIStyle.Current.mainFont;
+        if (font != null)
+            tmp.font = font;
         tmp.text = text;
         tmp.fontSize = fontSize;
         tmp.alignment = align;
@@ -100,21 +102,38 @@ public static class RuntimeUI
     public static Button Button(string name, Transform parent, string label, Vector2 anchor, Vector2 pos, Vector2 size,
         UnityEngine.Events.UnityAction onClick)
     {
-        Image img = Panel(name, parent, anchor, pos, size, Color.white);
+        MultiplayerUIStyle style = MultiplayerUIStyle.Current;
+        Image img = Panel(name, parent, anchor, pos, size, style.buttonColor);
         Button button = img.gameObject.AddComponent<Button>();
-        ColorBlock colors = button.colors;
-        colors.normalColor = ButtonColor;
-        colors.highlightedColor = ButtonHover;
-        colors.selectedColor = ButtonColor;
-        colors.pressedColor = ButtonColor * 0.8f;
-        colors.disabledColor = new Color(0.3f, 0.3f, 0.3f, 0.8f);
-        button.colors = colors;
+
+        if (style.buttonSprite != null)
+        {
+            // Same look as the main menu buttons: the button sprite, swapped on hover
+            img.sprite = style.buttonSprite;
+            img.type = Image.Type.Simple;
+            button.transition = Selectable.Transition.SpriteSwap;
+            SpriteState states = button.spriteState;
+            states.highlightedSprite = style.buttonHighlightSprite;
+            states.selectedSprite = style.buttonHighlightSprite;
+            button.spriteState = states;
+        }
+        else
+        {
+            img.color = Color.white;
+            ColorBlock colors = button.colors;
+            colors.normalColor = style.buttonColor;
+            colors.highlightedColor = Color.Lerp(style.buttonColor, Color.white, 0.25f);
+            colors.selectedColor = style.buttonColor;
+            colors.pressedColor = style.buttonColor * 0.8f;
+            button.colors = colors;
+        }
+
         if (onClick != null)
             button.onClick.AddListener(onClick);
 
-        TextMeshProUGUI text = Text("Label", img.transform, label, 30, new Vector2(0.5f, 0.5f), Vector2.zero, size);
+        TextMeshProUGUI text = Text("Label", img.transform, label, 40, new Vector2(0.5f, 0.5f), Vector2.zero, size);
         Stretch(text.rectTransform);
-        text.fontStyle = FontStyles.Bold;
+        text.color = style.buttonTextColor;
         return button;
     }
 

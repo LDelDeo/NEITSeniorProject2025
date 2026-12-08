@@ -29,6 +29,14 @@ Branch: `claude/project-thread-0e619c` (based on `PostNEITRemastered`). `main` a
    - If it faces backwards, set the **Body** child's Y rotation to 180 and save.
 5. **Commit** the generated files in `Assets/Multiplayer` and `Assets/Resources/Multiplayer`, plus the `.meta` files Unity created, so every build has them.
 
+**After pulling the Phase 1 fixes, run the setup tool again.** It recolours the human models and rebuilds the officer prefab. The first time, Unity may spend a few minutes reimporting models because of the new skin-colour import fix.
+
+### Tuning
+
+- **Body size.** The body is sized at runtime so its eyes match the first-person camera height. To make it bigger or smaller, change **Height Multiplier** on the `NetworkPlayer` prefab (1 = default).
+- **Skin and clothes colours.** These come from the original Maya colours (`Assets/Editor/HumanMaterialColorFix.cs`). Human_02's skin uses the editable materials in `Humans/Materials`.
+- **Co-op UI look.** `Assets/Resources/Multiplayer/MultiplayerUIStyle.asset` points at the main menu's button sprite and the `crimesyndicate` and `PoliceFont` fonts. Change it in the Inspector to restyle the menu, toasts and nameplates.
+
 Nothing in the scenes needs wiring. The menu, nameplates and map arrows are built in code.
 
 ## Testing with one PC

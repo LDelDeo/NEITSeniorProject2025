@@ -62,6 +62,10 @@ public static class MultiplayerSetup
             EnsureFolder("Assets/Resources");
             EnsureFolder(ResourcesFolder);
 
+            EditorUtility.DisplayProgressBar("Multiplayer setup", "Skin colours on the human models", 0.1f);
+            int reimported = ReimportHumanModels();
+            report.AppendLine("Human models recoloured: " + reimported);
+
             EditorUtility.DisplayProgressBar("Multiplayer setup", "Humanoid officer body", 0.15f);
             Avatar bodyAvatar = MakeHumanoidCopy(SourceBody, BodyPath, false, warnings);
             report.AppendLine("Officer body: " + (bodyAvatar != null && bodyAvatar.isHuman ? "Humanoid OK" : "Humanoid FAILED"));
@@ -256,6 +260,7 @@ public static class MultiplayerSetup
             var so = new SerializedObject(player);
             so.FindProperty("body").objectReferenceValue = body.transform;
             so.FindProperty("bodyAnimator").objectReferenceValue = animator;
+            so.FindProperty("designHeight").floatValue = BodyHeight;
             so.ApplyModifiedPropertiesWithoutUndo();
 
             return PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefabPath);
@@ -288,9 +293,13 @@ public static class MultiplayerSetup
         if (Mathf.Abs(scale - 1f) > 0.05f)
             body.transform.localScale *= scale;
 
-        // Feet on the ground at the prefab's origin
-        float feetOffset = (bounds.min.y - body.transform.position.y) * scale;
-        body.transform.localPosition = new Vector3(0f, -feetOffset, 0f);
+        // Feet on the ground and the body centred on the prefab's origin (the model's own pivot
+        // is off to the side, which made the nameplate look off-centre)
+        Vector3 origin = body.transform.position;
+        body.transform.localPosition = new Vector3(
+            -(bounds.center.x - origin.x) * scale,
+            -(bounds.min.y - origin.y) * scale,
+            -(bounds.center.z - origin.z) * scale);
     }
 
     private static bool BuildManagerPrefab(GameObject playerPrefab)
@@ -331,6 +340,15 @@ public static class MultiplayerSetup
     }
 
     // ---------------------------------------------------------------- Misc
+
+    // HumanMaterialColorFix only runs on import, so reimport the human models once to apply it
+    private static int ReimportHumanModels()
+    {
+        string[] guids = AssetDatabase.FindAssets("t:Model", new[] { "Assets/3D Models/Charecters/Humans" });
+        foreach (string guid in guids)
+            AssetDatabase.ImportAsset(AssetDatabase.GUIDToAssetPath(guid), ImportAssetOptions.ForceUpdate);
+        return guids.Length;
+    }
 
     private static void CheckBuildScenes(List<string> warnings)
     {

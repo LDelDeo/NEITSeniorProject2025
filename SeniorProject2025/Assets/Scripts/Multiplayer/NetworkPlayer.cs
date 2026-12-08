@@ -47,8 +47,17 @@ public class NetworkPlayer : NetworkBehaviour
     [Tooltip("Speed (m/s) is smoothed so network jitter doesn't flicker between idle and walk")]
     [SerializeField] private float speedSmoothing = 10f;
 
+    [Header("Size")]
+    [Tooltip("Height the setup tool scaled the body to. Used to work out the in-game scale.")]
+    [SerializeField] private float designHeight = 1.8f;
+    [Tooltip("Fine-tune the body size: 1 = as tall as the first-person camera implies")]
+    [SerializeField] private float heightMultiplier = 1f;
+    [Tooltip("Where the eyes are, as a fraction of body height")]
+    [SerializeField] private float eyeHeightFraction = 0.93f;
+
     [Header("Nameplate")]
-    [SerializeField] private float nameplateHeight = 2.25f;
+    [Tooltip("Gap between the top of the head and the nameplate")]
+    [SerializeField] private float nameplateGap = 0.45f;
 
     // Owner writes, everyone reads
     public readonly NetworkVariable<FixedString32Bytes> PlayerName = new NetworkVariable<FixedString32Bytes>(
@@ -76,6 +85,10 @@ public class NetworkPlayer : NetworkBehaviour
     private PlayerNameplate nameplate;
     private RemoteMapMarker mapMarker;
 
+    private Transform headBone;
+    private bool sizeApplied;
+    private float bodyHeight;
+
     private Vector3 lastPosition;
     private float smoothedSpeed;
     private bool bodyVisible;
@@ -87,6 +100,17 @@ public class NetworkPlayer : NetworkBehaviour
         {
             string n = PlayerName.Value.ToString();
             return string.IsNullOrEmpty(n) ? "Officer " + (OwnerClientId + 1) : n;
+        }
+    }
+
+    /// <summary>World position for the nameplate: just above the head bone, so it's centred over the head.</summary>
+    public Vector3 NameplatePosition
+    {
+        get
+        {
+            if (headBone != null)
+                return headBone.position + Vector3.up * (nameplateGap + 0.12f * bodyHeight / designHeight);
+            return transform.position + Vector3.up * (bodyHeight + nameplateGap);
         }
     }
 
@@ -103,6 +127,9 @@ public class NetworkPlayer : NetworkBehaviour
 
         bodyRenderers = body != null ? body.GetComponentsInChildren<Renderer>(true) : new Renderer[0];
         colliders = GetComponents<Collider>();
+        bodyHeight = designHeight;
+        if (bodyAnimator != null && bodyAnimator.isHuman)
+            headBone = bodyAnimator.GetBoneTransform(HumanBodyBones.Head);
 
         // Start hidden; UpdateVisibility shows the body once this player is in the city
         bodyVisible = false;
@@ -161,6 +188,9 @@ public class NetworkPlayer : NetworkBehaviour
 
         if (IsOwner)
             FollowLocalRig();
+
+        if (!sizeApplied)
+            ApplySize();
 
         UpdateVisibility();
         UpdateAnimation();
@@ -223,6 +253,44 @@ public class NetworkPlayer : NetworkBehaviour
 
     // ---------------------------------------------------------------- Everyone
 
+    /// <summary>
+    /// Scales the body to match the first-person player. Every machine runs the same rig, so each
+    /// one can work this out from its own camera height: the body's eyes end up where the camera is.
+    /// </summary>
+    private void ApplySize()
+    {
+        FPController controller = LocalPlayer.Controller;
+        if (controller == null || controller.cameraTransform == null || body == null)
+            return;
+
+        Transform rig = controller.transform;
+        CharacterController cc = controller.GetComponent<CharacterController>();
+        Vector3 feet = cc != null
+            ? rig.TransformPoint(cc.center - Vector3.up * (cc.height * 0.5f))
+            : rig.position;
+
+        float eyeHeight = controller.cameraTransform.position.y - feet.y;
+        if (eyeHeight < 0.5f)
+            return; // rig not placed yet; try again next frame
+
+        sizeApplied = true;
+        bodyHeight = Mathf.Clamp(eyeHeight / eyeHeightFraction * heightMultiplier, 1.2f, 4f);
+        float scale = bodyHeight / designHeight;
+
+        body.localScale *= scale;
+        body.localPosition *= scale;
+
+        foreach (Collider col in colliders)
+        {
+            if (col is CapsuleCollider capsule)
+            {
+                capsule.height *= scale;
+                capsule.radius *= scale;
+                capsule.center *= scale;
+            }
+        }
+    }
+
     private void UpdateVisibility()
     {
         // Hidden in the menu (players spawn as soon as they join the room) and while driving,
@@ -252,7 +320,7 @@ public class NetworkPlayer : NetworkBehaviour
 
         // Created lazily: the nameplate lives in the current scene, so it goes away on a scene change
         if (!IsOwner && show && nameplate == null)
-            nameplate = PlayerNameplate.Create(this, nameplateHeight);
+            nameplate = PlayerNameplate.Create(this);
         if (nameplate != null && nameplate.gameObject.activeSelf != show)
             nameplate.gameObject.SetActive(show);
     }

@@ -17,7 +17,6 @@ public class PlayerNameplate : MonoBehaviour
     private static readonly Color MoneyColor = new Color(0.55f, 1f, 0.55f);
 
     private NetworkPlayer player;
-    private float height;
 
     private TextMeshPro nameText;
     private TextMeshPro moneyText;
@@ -32,13 +31,12 @@ public class PlayerNameplate : MonoBehaviour
     private Camera cachedCamera;
     private Transform visualRoot;
 
-    public static PlayerNameplate Create(NetworkPlayer player, float height)
+    public static PlayerNameplate Create(NetworkPlayer player)
     {
         // Not parented to the player: the plate shouldn't turn with the body
         GameObject go = new GameObject("Nameplate " + player.OwnerClientId);
         PlayerNameplate plate = go.AddComponent<PlayerNameplate>();
         plate.player = player;
-        plate.height = height;
         plate.Build();
         return plate;
     }
@@ -73,9 +71,14 @@ public class PlayerNameplate : MonoBehaviour
         go.transform.localPosition = new Vector3(0f, y, 0f);
 
         TextMeshPro tmp = go.AddComponent<TextMeshPro>();
+        TMP_FontAsset font = MultiplayerUIStyle.Current.mainFont;
+        if (font != null)
+            tmp.font = font;
         tmp.fontSize = fontSize;
         tmp.fontStyle = style;
         tmp.alignment = TextAlignmentOptions.Center;
+        // Pivot in the middle so the text is centred on the plate, not offset to one side
+        tmp.rectTransform.pivot = new Vector2(0.5f, 0.5f);
         tmp.textWrappingMode = TextWrappingModes.NoWrap;
         tmp.rectTransform.sizeDelta = new Vector2(4f, 0.5f);
         tmp.outlineWidth = 0.2f;
@@ -104,7 +107,8 @@ public class PlayerNameplate : MonoBehaviour
             return;
         }
 
-        transform.position = player.transform.position + Vector3.up * height;
+        // Follows the head bone, so it stays centred over the head (the model's pivot isn't)
+        transform.position = player.NameplatePosition;
 
         if (cachedCamera == null || !cachedCamera.isActiveAndEnabled)
             cachedCamera = Camera.main;

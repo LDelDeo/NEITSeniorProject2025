@@ -213,40 +213,44 @@ public class MultiplayerMenu : MonoBehaviour
         Transform root = canvas.transform;
         Vector2 center = new Vector2(0.5f, 0.5f);
 
-        openButton = RuntimeUI.Button("OnlineCoopButton", root, "ONLINE CO-OP", new Vector2(1f, 0f), new Vector2(-200, 80), new Vector2(320, 80), OpenPanel);
+        // Sized to match the main menu buttons (their canvas is 800x600, this one is 1920x1080)
+        openButton = RuntimeUI.Button("OnlineCoopButton", root, "ONLINE CO-OP", new Vector2(1f, 0f), new Vector2(-250, 90), new Vector2(420, 110), OpenPanel);
 
         // Connect page: name, host, join
-        connectPanel = RuntimeUI.Panel("ConnectPanel", root, center, Vector2.zero, new Vector2(820, 640), RuntimeUI.PanelColor).gameObject;
+        connectPanel = RuntimeUI.Panel("ConnectPanel", root, center, Vector2.zero, new Vector2(900, 780), RuntimeUI.PanelColor).gameObject;
         Transform c = connectPanel.transform;
-        RuntimeUI.Text("Title", c, "ONLINE CO-OP", 56, center, new Vector2(0, 250), new Vector2(760, 80)).fontStyle = FontStyles.Bold;
-        RuntimeUI.Text("Subtitle", c, "Patrol the city with up to 4 officers", 26, center, new Vector2(0, 195), new Vector2(760, 40));
+        TextMeshProUGUI title = RuntimeUI.Text("Title", c, "ONLINE CO-OP", 72, center, new Vector2(0, 305), new Vector2(840, 90));
+        if (MultiplayerUIStyle.Current.titleFont != null)
+            title.font = MultiplayerUIStyle.Current.titleFont;
+        title.color = MultiplayerUIStyle.Current.accentColor;
+        RuntimeUI.Text("Subtitle", c, "Patrol the city with up to 4 officers", 30, center, new Vector2(0, 240), new Vector2(840, 45));
 
-        RuntimeUI.Text("NameLabel", c, "Your name", 28, center, new Vector2(-250, 120), new Vector2(240, 60), TextAlignmentOptions.Left);
-        nameField = RuntimeUI.InputField("NameField", c, "Officer", center, new Vector2(110, 120), new Vector2(480, 64), MultiplayerSession.MaxNameLength);
+        RuntimeUI.Text("NameLabel", c, "Your name", 34, center, new Vector2(-280, 155), new Vector2(240, 70), TextAlignmentOptions.Left);
+        nameField = RuntimeUI.InputField("NameField", c, "Officer", center, new Vector2(110, 155), new Vector2(520, 72), MultiplayerSession.MaxNameLength);
 
-        hostButton = RuntimeUI.Button("HostButton", c, "HOST A ROOM", center, new Vector2(0, 30), new Vector2(720, 80), Host);
+        hostButton = RuntimeUI.Button("HostButton", c, "HOST A ROOM", center, new Vector2(0, 50), new Vector2(440, 110), Host);
 
-        RuntimeUI.Text("Or", c, "- or join a friend -", 24, center, new Vector2(0, -40), new Vector2(720, 40));
-        codeField = RuntimeUI.InputField("CodeField", c, "Room code", center, new Vector2(-130, -110), new Vector2(460, 80), 12);
+        RuntimeUI.Text("Or", c, "- or join a friend -", 28, center, new Vector2(0, -42), new Vector2(840, 40));
+        codeField = RuntimeUI.InputField("CodeField", c, "Room code", center, new Vector2(-120, -125), new Vector2(440, 80), 12);
         codeField.onSubmit.AddListener(_ => Join());
         codeField.onValidateInput += (text, index, ch) => char.IsLetterOrDigit(ch) ? char.ToUpperInvariant(ch) : '\0';
-        joinButton = RuntimeUI.Button("JoinButton", c, "JOIN", center, new Vector2(250, -110), new Vector2(220, 80), Join);
+        joinButton = RuntimeUI.Button("JoinButton", c, "JOIN", center, new Vector2(235, -125), new Vector2(220, 100), Join);
 
-        statusText = RuntimeUI.Text("Status", c, "", 24, center, new Vector2(0, -195), new Vector2(760, 70));
+        statusText = RuntimeUI.Text("Status", c, "", 28, center, new Vector2(0, -215), new Vector2(840, 70));
         statusText.color = new Color(1f, 0.85f, 0.4f);
 
-        RuntimeUI.Button("BackButton", c, "BACK", center, new Vector2(0, -265), new Vector2(260, 64), ClosePanel);
+        RuntimeUI.Button("BackButton", c, "BACK", center, new Vector2(0, -310), new Vector2(300, 90), ClosePanel);
 
         // Room page: code, who's in, start / leave
-        roomPanel = RuntimeUI.Panel("RoomPanel", root, center, Vector2.zero, new Vector2(820, 680), RuntimeUI.PanelColor).gameObject;
+        roomPanel = RuntimeUI.Panel("RoomPanel", root, center, Vector2.zero, new Vector2(900, 800), RuntimeUI.PanelColor).gameObject;
         Transform r = roomPanel.transform;
-        codeText = RuntimeUI.Text("Code", r, "Room code: ...", 52, center, new Vector2(-60, 260), new Vector2(640, 80));
-        RuntimeUI.Button("CopyButton", r, "COPY", center, new Vector2(320, 260), new Vector2(140, 64), CopyCode);
-        playersText = RuntimeUI.Text("Players", r, "", 32, center, new Vector2(0, 50), new Vector2(700, 300), TextAlignmentOptions.Top);
-        roomStatusText = RuntimeUI.Text("RoomStatus", r, "", 24, center, new Vector2(0, -140), new Vector2(760, 50));
+        codeText = RuntimeUI.Text("Code", r, "Room code: ...", 56, center, new Vector2(-90, 310), new Vector2(640, 90));
+        RuntimeUI.Button("CopyButton", r, "COPY", center, new Vector2(330, 310), new Vector2(190, 85), CopyCode);
+        playersText = RuntimeUI.Text("Players", r, "", 36, center, new Vector2(0, 85), new Vector2(780, 320), TextAlignmentOptions.Top);
+        roomStatusText = RuntimeUI.Text("RoomStatus", r, "", 28, center, new Vector2(0, -125), new Vector2(840, 50));
         roomStatusText.color = new Color(1f, 0.85f, 0.4f);
-        startButton = RuntimeUI.Button("StartButton", r, "START PATROL", center, new Vector2(0, -215), new Vector2(720, 80), StartGame);
-        RuntimeUI.Button("LeaveButton", r, "LEAVE ROOM", center, new Vector2(0, -295), new Vector2(260, 64), Leave);
+        startButton = RuntimeUI.Button("StartButton", r, "START PATROL", center, new Vector2(0, -220), new Vector2(460, 110), StartGame);
+        RuntimeUI.Button("LeaveButton", r, "LEAVE ROOM", center, new Vector2(0, -330), new Vector2(320, 90), Leave);
 
         connectPanel.SetActive(false);
         roomPanel.SetActive(false);
