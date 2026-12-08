@@ -17,9 +17,25 @@ public class GunCamos : MonoBehaviour
     [Header("Muzzle Flash Renderer")]
     public ParticleSystemRenderer muzzleFlashRenderer;
 
+    /// <summary>The gun's own material before any camo (teammates' guns use it when they have no camo).</summary>
+    public Material DefaultMaterial { get; private set; }
+
     private void Start()
     {
+        CaptureDefault();
         Apply();
+    }
+
+    public void CaptureDefault()
+    {
+        if (DefaultMaterial != null)
+            return;
+        foreach (var r in meshRenderers)
+            if (r != null && r.sharedMaterial != null)
+            {
+                DefaultMaterial = r.sharedMaterial;
+                return;
+            }
     }
 
     /// <summary>Puts the selected camo on the gun (again after the camo shop, online).</summary>

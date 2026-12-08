@@ -14,6 +14,8 @@ public class CarPaintMemory : MonoBehaviour
         var coverage = new Dictionary<Material, long>();
         foreach (MeshRenderer r in car.GetComponentsInChildren<MeshRenderer>(true))
         {
+            if (IsWheel(r.transform, car.transform))
+                continue; // dense tyre meshes would outweigh the body
             MeshFilter filter = r.GetComponent<MeshFilter>();
             Mesh mesh = filter != null ? filter.sharedMesh : null;
             Material[] mats = r.sharedMaterials;
@@ -37,6 +39,8 @@ public class CarPaintMemory : MonoBehaviour
 
         foreach (MeshRenderer r in car.GetComponentsInChildren<MeshRenderer>(true))
         {
+            if (IsWheel(r.transform, car.transform))
+                continue;
             Material[] mats = r.sharedMaterials;
             for (int i = 0; i < mats.Length; i++)
                 if (mats[i] == bodyMaterial)
@@ -62,6 +66,18 @@ public class CarPaintMemory : MonoBehaviour
                 renderer.sharedMaterials = mats;
             }
         }
+    }
+
+    // Wheels are separate objects ("Tube001" on the Law Cruiser, "Wheel_FL"...): never paint them
+    private static bool IsWheel(Transform t, Transform car)
+    {
+        for (; t != null && t != car; t = t.parent)
+        {
+            string n = t.name.ToLowerInvariant();
+            if (n.Contains("tube") || n.Contains("wheel") || n.Contains("tire") || n.Contains("tyre"))
+                return true;
+        }
+        return false;
     }
 
     private static bool IsGlassOrLight(Material m)

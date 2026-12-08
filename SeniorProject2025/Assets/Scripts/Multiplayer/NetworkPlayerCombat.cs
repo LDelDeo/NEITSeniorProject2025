@@ -259,14 +259,18 @@ public class NetworkPlayerCombat : NetworkBehaviour
     {
         if (gunInHand == null)
             return false;
-        if (string.IsNullOrEmpty(camoName))
-            return true;
         GunCamos camos = FindFirstObjectByType<GunCamos>(FindObjectsInactive.Include);
         if (camos == null)
             return false; // not in the city yet
-        Material camo = GunCamos.FindMaterialByName(camos.camoMaterials, camoName);
+        // No camo bought (or an unknown one): the gun's normal colour, same as your own gun
+        Material camo = string.IsNullOrEmpty(camoName) ? null : GunCamos.FindMaterialByName(camos.camoMaterials, camoName);
         if (camo == null)
-            return true;
+        {
+            camos.CaptureDefault(); // in case your gun hasn't been drawn yet
+            camo = camos.DefaultMaterial;
+        }
+        if (camo == null)
+            return false; // your gun hasn't started yet
         foreach (MeshRenderer r in gunInHand.GetComponentsInChildren<MeshRenderer>(true))
         {
             Material[] mats = r.sharedMaterials;

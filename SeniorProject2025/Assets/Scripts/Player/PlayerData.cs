@@ -30,8 +30,6 @@ public class PlayerData : MonoBehaviour
 
     // New-game spawn outside the station; online co-op spreads players out from here
     private static readonly Vector3 DefaultSpawn = new Vector3(-0.53f, 0.13f, -11.45f);
-    private const float OnlineSpawnSpacing = 1.5f;
-    private const float OnlineCarSpacing = 4f;
     private static readonly Vector3 DefaultCarSpawn = new Vector3(2.5f, -1f, -3f);
 
     void Awake()
@@ -239,8 +237,8 @@ public class PlayerData : MonoBehaviour
     {
         if (playerTransform != null && MultiplayerSession.IsOnline)
         {
-            // Everyone starts together at the station, side by side
-            playerTransform.position = new Vector3(DefaultSpawn.x + MultiplayerSession.LocalSlot * OnlineSpawnSpacing, DefaultSpawn.y, DefaultSpawn.z);
+            // Everyone starts at the station, each next to their own car (see CoopSpawns)
+            playerTransform.position = CoopSpawns.PlayerSpot(CoopSpawns.LocalSlot);
             return;
         }
 
@@ -276,9 +274,17 @@ public class PlayerData : MonoBehaviour
     {
         if (carTransform != null && MultiplayerSession.IsOnline)
         {
-            // Everyone's car waits at the station, parked side by side (teammates see each other's cars)
-            Vector3 spot = DefaultCarSpawn + new Vector3(MultiplayerSession.LocalSlot * OnlineCarSpacing, 0f, 0f);
-            carTransform.SetPositionAndRotation(spot, Quaternion.identity);
+            // Everyone's car waits at the station in its own spot, well apart (see CoopSpawns)
+            CoopSpawns.CarSpot(CoopSpawns.LocalSlot, out Vector3 spot, out Quaternion facing);
+            carTransform.SetPositionAndRotation(spot, facing);
+            if (carTransform.TryGetComponent(out Rigidbody carBody))
+            {
+                // Move the physics body too, so it can't snap back or land inside another car
+                carBody.position = spot;
+                carBody.rotation = facing;
+                carBody.linearVelocity = Vector3.zero;
+                carBody.angularVelocity = Vector3.zero;
+            }
             return;
         }
 
