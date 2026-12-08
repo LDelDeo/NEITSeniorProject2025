@@ -1,4 +1,4 @@
-# Online co-op, Phases 1 to 5: lobby, players, combat, shared crimes, cars, shops and polish
+# Online co-op, Phases 1 to 6: lobby, players, combat, shared crimes, cars, shops, polish and extras
 
 Branch: `claude/project-thread-0e619c` (based on `PostNEITRemastered`). `main` and `PostNEITRemastered` are untouched.
 
@@ -166,10 +166,13 @@ These are the next phases:
 - **Harder tier 3 crimes.** Enemies get more health and deal more damage, so you need upgrades to compete. Tier 3 also pays a lot more (a big payday).
 - **Car paint in the car shop.** 200 credits per colour change. Many solid colours plus the animated gun-wrap ones.
 
-### Phase 6: multiplayer extras
+### Phase 6: multiplayer extras (done)
 
-- **Character customiser** for each player: skin tone, shirt colour and pants colour, synced to everyone.
-- **Weapon camos synced.** Teammates' guns show their real camo (right now they're white on other screens).
+- **Kills pay out.** Killing another player takes a random 10% to 50% of their credits.
+- **Character customiser.** On the co-op menu, MY OFFICER: skin tone, shirt colour and pants colour, seen by everyone. The uniform is one material on the model, so the game splits it at the waist the first time (needs Read/Write on `Assets/Multiplayer/OfficerBody.fbx`, now on; the setup tool keeps it on).
+- **Weapon camos synced.** Teammates' guns show the camo they picked in the camo shop.
+- **Co-op on the Play screen.** CO-OP is now under New Game and Continue (same look, slides in with them), instead of a corner button on the main menu.
+- **Readable co-op font.** The co-op UI (menus, room panel, nameplates, toasts) uses Liberation Sans instead of the Crime Syndicate font. Change `mainFont` in `Resources/Multiplayer/MultiplayerUIStyle` to try another.
 
 ## Code notes
 
@@ -190,6 +193,7 @@ All new code is in `Assets/Scripts/Multiplayer/`.
 | `NetworkPlayer.Car.cs`, `RemoteCar.cs` | Phase 4 shared cars: each player's car model, paint, lights and position, and the stripped-down copy other players see. |
 | `../Generic/GameSave.cs` | The save used everywhere instead of PlayerPrefs: single player uses PlayerPrefs as before, co-op uses its own file. |
 | `CoopRoster.cs` | Phase 5 room panel (hold P or pause): room code, players, host kick. |
+| `OfficerLook.cs`, `NetworkPlayer.Look.cs` | Phase 6 customiser (skin, shirt, pants) and synced gun camos. |
 | `OnlineOverlay.cs` | Phase 4: opens casino, upgrade and shop scenes on top of the city while online, and reloads the save when they close. |
 | `NetworkPlayer.World.cs` | The Phase 3 network messages (crimes and enemies). |
 | `Editor/MultiplayerSetup.cs` | The *Clocked In > Multiplayer > Set Up Multiplayer* tool. |

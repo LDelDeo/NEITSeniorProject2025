@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Text;
 using TMPro;
 using UnityEngine;
@@ -9,7 +10,8 @@ using UnityEngine.UI;
 /// then wait in the room until the host starts.
 ///
 /// Builds its own UI when the MainMenu scene loads, so the scene file doesn't need editing.
-/// It shows a button in the bottom-right corner while the normal main menu is showing.
+/// Its "CO-OP" button sits on the Play screen under New Game and Continue: it's a copy of the
+/// Continue button (same look and sound), and slides in with the other two.
 /// </summary>
 public class MultiplayerMenu : MonoBehaviour
 {
@@ -33,7 +35,17 @@ public class MultiplayerMenu : MonoBehaviour
 
     private Menu mainMenu;
     private Canvas canvas;
-    private Button openButton;
+    // Character customiser (Phase 6)
+    private GameObject lookPanel;
+    private readonly List<(Image swatch, int row, int index)> swatches = new List<(Image, int, int)>();
+    private RectTransform coopButton;
+    private RectTransform newGameRect;
+    private RectTransform continueRect;
+    private bool openedFromPlayScreen;
+
+    // Play screen layout (its canvas is 800 x 450): three buttons 76 apart, clear of the Back button
+    private const float FirstButtonY = 27f;
+    private const float ButtonSpacing = 76f;
     private GameObject connectPanel;
     private GameObject roomPanel;
 
@@ -49,6 +61,7 @@ public class MultiplayerMenu : MonoBehaviour
     private Button startButton;
 
     private bool panelOpen;
+    private bool lookOpen;
     private float rosterTimer;
     private MultiplayerSession session;
 
@@ -57,6 +70,7 @@ public class MultiplayerMenu : MonoBehaviour
         mainMenu = FindFirstObjectByType<Menu>();
         RuntimeUI.EnsureEventSystem();
         BuildUI();
+        BuildCoopButton();
 
         session = MultiplayerSession.Instance;
         session.StatusChanged += SetStatus;
@@ -75,8 +89,58 @@ public class MultiplayerMenu : MonoBehaviour
         }
         else
         {
-            ClosePanel();
+            HidePanel();
         }
+    }
+
+    // A copy of the Continue button on the Play screen, labelled CO-OP
+    private void BuildCoopButton()
+    {
+        if (mainMenu == null || mainMenu.continueButton == null)
+            return;
+
+        GameObject source = mainMenu.continueButton;
+        GameObject copy = Instantiate(source, source.transform.parent);
+        copy.name = "CoopGame";
+        copy.SetActive(true);
+        coopButton = copy.GetComponent<RectTransform>();
+        continueRect = source.GetComponent<RectTransform>();
+        newGameRect = mainMenu.newGameButton != null ? mainMenu.newGameButton.GetComponent<RectTransform>() : null;
+
+        TMP_Text label = copy.GetComponentInChildren<TMP_Text>(true);
+        if (label != null)
+            label.text = "CO-OP";
+
+        Button button = copy.GetComponent<Button>();
+        if (button != null)
+        {
+            button.onClick = new Button.ButtonClickedEvent(); // drop Continue's own click
+            button.onClick.AddListener(OpenFromPlayScreen);
+        }
+    }
+
+    // The Play screen's animation slides New Game and Continue in from the side (x only),
+    // so the CO-OP button copies Continue's x every frame to slide in with them
+    void LateUpdate()
+    {
+        if (coopButton == null || continueRect == null)
+            return;
+
+        bool continueShown = continueRect.gameObject.activeSelf;
+        float y = FirstButtonY;
+        if (newGameRect != null)
+        {
+            newGameRect.anchoredPosition = new Vector2(newGameRect.anchoredPosition.x, y);
+            y -= ButtonSpacing;
+        }
+        if (continueShown)
+        {
+            continueRect.anchoredPosition = new Vector2(continueRect.anchoredPosition.x, y);
+            y -= ButtonSpacing;
+        }
+        float x = continueShown ? continueRect.anchoredPosition.x
+            : newGameRect != null ? newGameRect.anchoredPosition.x : coopButton.anchoredPosition.x;
+        coopButton.anchoredPosition = new Vector2(x, y);
     }
 
     void OnDestroy()
@@ -87,14 +151,14 @@ public class MultiplayerMenu : MonoBehaviour
 
     void Update()
     {
-        // Only offer the button on the main menu page, not on options/credits/play screens
-        bool mainPageShowing = mainMenu == null || mainMenu.mainMenu == null || mainMenu.mainMenu.activeInHierarchy;
-        openButton.gameObject.SetActive(!panelOpen && mainPageShowing);
-
         if (!panelOpen)
             return;
 
         bool inRoom = MultiplayerSession.IsOnline;
+        if (lookOpen && !inRoom)
+            return; // customiser showing over the connect page
+        if (lookOpen)
+            CloseLook();
         connectPanel.SetActive(!inRoom);
         roomPanel.SetActive(inRoom);
 
@@ -115,22 +179,115 @@ public class MultiplayerMenu : MonoBehaviour
 
     // ---------------------------------------------------------------- Buttons
 
+    private void OpenFromPlayScreen()
+    {
+        openedFromPlayScreen = true;
+        OpenPanel();
+    }
+
     private void OpenPanel()
     {
         panelOpen = true;
         if (mainMenu != null && mainMenu.mainMenu != null)
             mainMenu.mainMenu.SetActive(false);
+        if (mainMenu != null && mainMenu.playScreen != null)
+            mainMenu.playScreen.SetActive(false);
         nameField.text = MultiplayerSession.PlayerName;
         SetStatus("");
     }
 
+    // ---------------------------------------------------------------- Character customiser
+
+    private void OpenLook()
+    {
+        connectPanel.SetActive(false);
+        lookPanel.SetActive(true);
+        lookOpen = true;
+        RefreshSwatches();
+    }
+
+    private void CloseLook()
+    {
+        lookPanel.SetActive(false);
+        lookOpen = false;
+    }
+
+    private void BuildLookPanel(Transform root)
+    {
+        Vector2 center = new Vector2(0.5f, 0.5f);
+        lookPanel = RuntimeUI.Panel("LookPanel", root, center, Vector2.zero, new Vector2(1000, 780), RuntimeUI.PanelColor).gameObject;
+        Transform p = lookPanel.transform;
+        TextMeshProUGUI title = RuntimeUI.Text("Title", p, "YOUR OFFICER", 72, center, new Vector2(0, 305), new Vector2(940, 90));
+        if (MultiplayerUIStyle.Current.titleFont != null)
+            title.font = MultiplayerUIStyle.Current.titleFont;
+        title.color = MultiplayerUIStyle.Current.accentColor;
+        RuntimeUI.Text("Subtitle", p, "How teammates see you in co-op", 30, center, new Vector2(0, 240), new Vector2(940, 45));
+
+        AddSwatchRow(p, "Skin", 0, OfficerLook.Skins, 140);
+        AddSwatchRow(p, "Shirt", 1, OfficerLook.Shirts, 20);
+        AddSwatchRow(p, "Pants", 2, OfficerLook.Pants, -100);
+
+        RuntimeUI.Text("Hint", p, "First swatch = the standard uniform", 24, center, new Vector2(0, -190), new Vector2(940, 40));
+        RuntimeUI.Button("DoneButton", p, "DONE", center, new Vector2(0, -300), new Vector2(300, 90), CloseLook);
+        lookPanel.SetActive(false);
+    }
+
+    private void AddSwatchRow(Transform parent, string label, int row, Color[] colours, float y)
+    {
+        Vector2 center = new Vector2(0.5f, 0.5f);
+        RuntimeUI.Text(label + "Label", parent, label, 36, center, new Vector2(-400, y), new Vector2(160, 70), TextAlignmentOptions.Left);
+        const float size = 58f, gap = 66f;
+        float x0 = -290f;
+        for (int i = 0; i < colours.Length; i++)
+        {
+            int index = i;
+            Color c = i == 0 ? new Color(0.35f, 0.35f, 0.38f) : colours[i];
+            Image img = RuntimeUI.Panel(label + i, parent, center, new Vector2(x0 + i * gap, y), new Vector2(size, size), c);
+            Button b = img.gameObject.AddComponent<Button>();
+            b.onClick.AddListener(() => PickLook(row, index));
+            if (i == 0)
+                RuntimeUI.Text("Std", img.transform, "STD", 20, center, Vector2.zero, new Vector2(size, size));
+            swatches.Add((img, row, i));
+        }
+    }
+
+    private void PickLook(int row, int index)
+    {
+        if (row == 0) OfficerLook.Skin = index;
+        else if (row == 1) OfficerLook.Shirt = index;
+        else OfficerLook.PantsChoice = index;
+        RefreshSwatches();
+    }
+
+    // The chosen swatch in each row is drawn bigger
+    private void RefreshSwatches()
+    {
+        int[] chosen = { OfficerLook.Skin, OfficerLook.Shirt, OfficerLook.PantsChoice };
+        foreach (var s in swatches)
+            if (s.swatch != null)
+                s.swatch.rectTransform.localScale = Vector3.one * (s.index == chosen[s.row] ? 1.3f : 1f);
+    }
+
+    // Back: return to the Play screen (or the main menu if we came from somewhere else)
     private void ClosePanel()
     {
+        HidePanel();
+        if (mainMenu == null)
+            return;
+        if (openedFromPlayScreen && mainMenu.playScreen != null)
+            mainMenu.playScreen.SetActive(true);
+        else if (mainMenu.mainMenu != null)
+            mainMenu.mainMenu.SetActive(true);
+        openedFromPlayScreen = false;
+    }
+
+    private void HidePanel()
+    {
         panelOpen = false;
+        if (lookPanel != null)
+            CloseLook();
         connectPanel.SetActive(false);
         roomPanel.SetActive(false);
-        if (mainMenu != null && mainMenu.mainMenu != null)
-            mainMenu.mainMenu.SetActive(true);
     }
 
     private async void Host()
@@ -213,9 +370,6 @@ public class MultiplayerMenu : MonoBehaviour
         Transform root = canvas.transform;
         Vector2 center = new Vector2(0.5f, 0.5f);
 
-        // Sized to match the main menu buttons (their canvas is 800x600, this one is 1920x1080)
-        openButton = RuntimeUI.Button("OnlineCoopButton", root, "ONLINE CO-OP", new Vector2(1f, 0f), new Vector2(-250, 90), new Vector2(420, 110), OpenPanel);
-
         // Connect page: name, host, join
         connectPanel = RuntimeUI.Panel("ConnectPanel", root, center, Vector2.zero, new Vector2(900, 780), RuntimeUI.PanelColor).gameObject;
         Transform c = connectPanel.transform;
@@ -239,7 +393,10 @@ public class MultiplayerMenu : MonoBehaviour
         statusText = RuntimeUI.Text("Status", c, "", 28, center, new Vector2(0, -215), new Vector2(840, 70));
         statusText.color = new Color(1f, 0.85f, 0.4f);
 
-        RuntimeUI.Button("BackButton", c, "BACK", center, new Vector2(0, -310), new Vector2(300, 90), ClosePanel);
+        RuntimeUI.Button("BackButton", c, "BACK", center, new Vector2(-170, -310), new Vector2(300, 90), ClosePanel);
+        RuntimeUI.Button("LookButton", c, "MY OFFICER", center, new Vector2(170, -310), new Vector2(300, 90), OpenLook);
+
+        BuildLookPanel(root);
 
         // Room page: code, who's in, start / leave
         roomPanel = RuntimeUI.Panel("RoomPanel", root, center, Vector2.zero, new Vector2(900, 800), RuntimeUI.PanelColor).gameObject;

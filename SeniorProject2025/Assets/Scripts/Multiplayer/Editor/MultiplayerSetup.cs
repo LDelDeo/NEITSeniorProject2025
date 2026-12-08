@@ -141,6 +141,7 @@ public static class MultiplayerSetup
         importer.animationType = ModelImporterAnimationType.Human;
         importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
         importer.importAnimation = withClips;
+        importer.isReadable = destination == BodyPath; // the co-op look (shirt/pants colours) reads the body mesh
         importer.SaveAndReimport();
 
         if (withClips)

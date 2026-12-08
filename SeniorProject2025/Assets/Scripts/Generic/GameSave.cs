@@ -22,6 +22,7 @@ public static class GameSave
     private static readonly HashSet<string> SharedKeys = new HashSet<string>
     {
         "SFXVolume", "MusicVolume", "Sensitivity", "Fullscreen", "OnlinePlayerName",
+        "LookSkin", "LookShirt", "LookPants", // co-op officer look
     };
 
     private const string FileName = "coop_save.json";

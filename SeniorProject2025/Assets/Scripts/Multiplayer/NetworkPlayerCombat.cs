@@ -251,6 +251,32 @@ public class NetworkPlayerCombat : NetworkBehaviour
         health.TakeDamage(damage);
     }
 
+    /// <summary>
+    /// Puts a camo (by name, as the camo shop saves it) on the gun in this officer's hand.
+    /// The materials come from your own gun's camo list. Returns false if it can't be done yet.
+    /// </summary>
+    public bool ApplyCamo(string camoName)
+    {
+        if (gunInHand == null)
+            return false;
+        if (string.IsNullOrEmpty(camoName))
+            return true;
+        GunCamos camos = FindFirstObjectByType<GunCamos>(FindObjectsInactive.Include);
+        if (camos == null)
+            return false; // not in the city yet
+        Material camo = GunCamos.FindMaterialByName(camos.camoMaterials, camoName);
+        if (camo == null)
+            return true;
+        foreach (MeshRenderer r in gunInHand.GetComponentsInChildren<MeshRenderer>(true))
+        {
+            Material[] mats = r.sharedMaterials;
+            for (int i = 0; i < mats.Length; i++)
+                mats[i] = camo;
+            r.sharedMaterials = mats;
+        }
+        return true;
+    }
+
     /// <summary>An enemy (run by the host) hit this player. Runs on this player's own machine.</summary>
     [Rpc(SendTo.Owner)]
     public void TakeEnemyDamageRpc(float damage)

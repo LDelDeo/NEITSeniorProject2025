@@ -298,6 +298,7 @@ public partial class NetworkPlayer : NetworkBehaviour
             if (IsServer)
                 EnemySync.HostTick(); // host: send the shared enemies' positions
             SyncOwnCar();
+            SyncOwnLook();
         }
         else
         {
@@ -307,6 +308,7 @@ public partial class NetworkPlayer : NetworkBehaviour
         WatchForTeleport();
 
         UpdateVisibility();
+        UpdateLook();
         UpdateAnimation();
         UpdateMapMarker();
     }

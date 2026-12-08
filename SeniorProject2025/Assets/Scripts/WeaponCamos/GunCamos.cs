@@ -51,7 +51,7 @@ public class GunCamos : MonoBehaviour
         }
     }
 
-    private Material FindMaterialByName(Material[] materials, string name)
+    public static Material FindMaterialByName(Material[] materials, string name)
     {
         foreach (var mat in materials)
         {

@@ -1,0 +1,140 @@
+# Clocked In: PostNEITRemastered changes
+
+Everything on the `PostNEITRemastered` branch since `main`, what still needs testing, and ideas for
+making the game more fun. Details on co-op setup and per-phase test steps are in `MULTIPLAYER.md`.
+
+Nothing in this branch has been run in the Unity editor by Claude. It was checked by compiling the
+scripts against stand-in Unity libraries, so the test list below is the real check.
+
+---
+
+## 1. Everything completed
+
+### Cleanup, bug fixes and performance (before co-op)
+
+- Steam achievements: one safe unlock that skips when Steam isn't running. Fixes errors without
+  Steam (stuck roulette, parked car crime not clearing) and stat spam at level 15 / 1M credits.
+- Player could respawn several times when hit during the death fade.
+- Stim heal could overheal if you died mid-heal; Q in the car (siren) also fired the stim.
+- Big XP rewards levelled you up using the old (cheaper) XP requirement.
+- Pausing over a crime screen, minigame or medical bill re-enabled the player.
+- Slots: winnings weren't saved, the credits display froze, and a spin with too few credits locked
+  the Spin button.
+- Blackjack: spamming Hit could pay out twice; blackjack vs dealer blackjack now pushes; the hidden
+  card no longer duplicates.
+- Ride the Bus no longer gives 1000 free credits to new saves.
+- Bomb plant: a second bomb auto-completed after defusing the first; the explosion sound was cut off.
+- Enemy bullets and boulders that missed were never cleaned up.
+- Knockback can't push enemies through walls.
+- Melee and the reticle no longer hit your own cop car.
+- Goblin handcuff tag fix; NPCs could "die" repeatedly; crashed NPC cars are replaced.
+- Grass culling never turned culled grass back on.
+- Sprint sway on the gun dropping out mid-sprint ("sliding" bug).
+- Performance: minimap camera at 30 fps without shadows, street lights only near the camera at
+  night, small props don't cast shadows, NPC animators skip work off-screen, HUD text only rebuilds
+  on change, options menu no longer reads the save every frame.
+- Lighter URP settings for PC (own commit, easy to revert): fewer shadow cascades, SSAO half res, etc.
+- NPC traffic cars no longer spawn on top of each other.
+
+### Online co-op (up to 4 players, room codes)
+
+**Phase 1: lobby and players**
+- Host a room or join with a code (Unity Lobby + Relay, no port forwarding).
+- Networked police officer bodies with walk/run/idle animation, nameplates (level, name, health
+  bar, money) and teammate arrows on the map.
+- Game-styled co-op UI built in code; one-click setup tool (Clocked In > Multiplayer > Set Up Multiplayer).
+- Many smoothness fixes: body size, grounding, no hovering, jitter or bobbing while standing,
+  network smoothing reset after spawning or teleporting.
+
+**Phase 2: combat**
+- Teammates see your weapon (pistol or baton), shots (muzzle flash, sound) and baton swings.
+- Friendly fire on, with per-player death, kill feed and respawn.
+- Mouse is freed properly when paused or dead online (medical bill).
+
+**Phase 3: shared crimes, plus single-player game changes**
+- The host picks crimes; everyone gets the same crime in the same spot, late joiners included.
+- The host runs the fighting enemies (street fighters, drug dealers, orcs); everyone else sees them
+  follow along, and everyone's hits count. Enemies go after the nearest player on foot.
+- Rogue cop rules: only players who helped (hit one of the crime's enemies) get paid when a crime is
+  cleared; no message if you didn't help. Graffiti and parking are solo. Doing it wrong fails it
+  for everyone. Killing a teammate steals 10% to 50% of their credits.
+- Level shown on nameplates.
+- Single player too: blackjack dealer always hits below 17; Ride the Bus payouts lowered
+  (2x, 3x, 4.5x, 15x); new Max Health upgrade and upgrades scale up to level 10; tougher tier 3
+  orcs with a 750-credit payday; car paint shop (20 colours + 10 animated wraps, 200 credits each).
+
+**Phase 4: cars, shops and saves**
+- Everyone sees everyone's cop car (model, paint, light bar), with the owner's name above it.
+- Casino games, upgrade store and shops work online: they open on top of the city, you stay
+  visible where you went in, and you're immune to damage while inside.
+- Separate co-op save (`coop_save.json`): co-op progress carries over between co-op games and never
+  touches the single-player save.
+
+**Phase 5: polish**
+- Join a game already in progress, or rejoin, with the room code.
+- Room panel: hold P (or pause) to see the code and every player; host can kick.
+- "The host ended the game" message; co-op progress saved on every way out.
+- Teammates' hits on enemies show blood, play the hurt sound, and knock back the right way.
+- Less network traffic for enemies standing still.
+
+**Phase 6: extras**
+- Character customiser (skin, shirt, pants), seen by everyone. On the co-op menu: MY OFFICER.
+- Teammates' guns show their real camo.
+- CO-OP moved onto the Play screen under New Game and Continue, sliding in with them.
+- Easier-to-read font for the co-op UI.
+
+---
+
+## 2. Still to test or check (needs Unity)
+
+Highest risk first.
+
+1. **Shops and casino online** (Phase 4): each opens on top of the city and returns cleanly (HUD,
+   map, controls, lights, cursor). Upgrades, money, car and camo bought there apply immediately.
+2. **Shared enemies** (Phase 3): enemies move smoothly on the teammate's screen, attacks land on the
+   right player, deaths and ragdolls show for everyone, crimes end for everyone.
+3. **Crime payouts**: helpers paid, non-helpers silent, failed crimes fail for all, bomb pays fighters.
+4. **Separate co-op save**: fresh start the first time, carries over, single player untouched.
+5. **Teammate cars**: visible, solid, name tag, correct paint, no stray scripts on the copy (watch the
+   Console for errors when a teammate joins).
+6. **Character customiser**: shirt and pants split at the waist in the right place on the model.
+7. **Co-op button on the Play screen**: position, slide-in animation, Back returns to the Play screen.
+8. **Join in progress / kick / host leaving** messages.
+9. **Idle bobbing** on teammates (not yet confirmed fixed).
+10. **Single-player regression pass**: new game, continue, every crime, casino, shops, upgrades,
+    car paint, death and medical bill. A lot of shared code changed (e.g. every save call now goes
+    through `GameSave`).
+11. **4-player session**: frame rate and network with four players, crimes and cars at once.
+12. **Known gaps**: late joiners spawn at the station rather than near the team; you can't ride in
+    or drive a teammate's car; running over a teammate doesn't hurt them.
+
+---
+
+## 3. Ideas to make it super fun
+
+Co-op and rogue cop
+- **Bounties and wanted level**: betray a teammate and you get a wanted level; other players earn a
+  bounty for taking you down. Makes betrayal a real choice instead of free money.
+- **Dirty cop jobs**: optional shady missions (take a bribe, let a dealer go, plant evidence) that
+  pay more but raise your wanted level or cost XP.
+- **Partner bonus**: crimes cleared within 20 m of a teammate pay +25%, so working together is
+  worth it even with betrayal on the table.
+- **Pursuits**: a getaway car crime where suspects drive off and you chase them, with sirens and
+  roadblocks. The driving and the cop cars are already there.
+- **Riding along**: a passenger seat, so one player drives and the other leans out and shoots.
+- **Shared heists for the bad guys**: a tier 4 bank robbery where enemies come in waves, needing the
+  whole team.
+
+Progression and replay
+- **Daily and weekly challenges** ("clear 3 drug deals without firing", "win 5 blackjack hands")
+  with credit or cosmetic rewards.
+- **Ranks**: Officer > Detective > Sergeant > Chief, each unlocking a car, a camo or a perk.
+- **Perks**: small passive upgrades (faster reload, cheaper medical bills, better casino odds).
+- **Police station hub**: a trophy wall, a garage to show off painted cars, a shooting range.
+
+Moment-to-moment
+- **Dispatch radio**: a voice or text line announcing crimes ("10-31 in progress on Main Street")
+  with the distance shown.
+- **Combo and style XP**: bonus for headshot-free arrests, no-damage clears, or clearing back to back.
+- **Dynamic events**: city-wide blackout, orc invasion night, festival with more NPCs and pickpockets.
+- **Hills and ramps** on some roads (the elevation idea, on hold) to make driving more exciting.
