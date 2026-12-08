@@ -29,7 +29,6 @@ public class NetworkPlayerCombat : NetworkBehaviour
 
     private static readonly int WeaponHash = Animator.StringToHash("Weapon");
     private static readonly int ShootHash = Animator.StringToHash("Shoot");
-    private static readonly int MeleeHash = Animator.StringToHash("Melee");
     private static readonly int DeadHash = Animator.StringToHash("Dead");
     private const int UpperBodyLayer = 1;
 
@@ -37,6 +36,15 @@ public class NetworkPlayerCombat : NetworkBehaviour
     private AudioSource audioSource;
     private Light muzzleLight;
     private float muzzleTimer;
+
+    // Baton swing, posed by hand on top of the animation (the mocap set has no swing clip)
+    [Header("Baton swing (degrees, around the shoulder)")]
+    [SerializeField] private float swingDuration = 0.45f;
+    [SerializeField] private float windUpAngle = 150f;  // arm raised forward and up, overhead
+    [SerializeField] private float strikeAngle = 40f;   // arm ends down in front of the body
+    [SerializeField] private float elbowCock = 70f;     // forearm bent back during the wind-up
+    private float swingStart = -100f;
+    private Transform upperArm, lowerArm;
 
     private bool wasDead;
     private ulong lastAttacker = ulong.MaxValue;
@@ -122,9 +130,61 @@ public class NetworkPlayerCombat : NetworkBehaviour
     [Rpc(SendTo.NotMe)]
     public void MeleeRpc()
     {
-        Animator anim = player.BodyAnimator;
-        if (anim != null && player.IsBodyVisible)
-            anim.SetTrigger(MeleeHash);
+        if (player.IsBodyVisible)
+            swingStart = Time.time;
+    }
+
+    // After the Animator: an overhand baton strike on the right arm.
+    // Wind up (arm raised overhead, elbow bent back), strike down in front, then ease back.
+    void LateUpdate()
+    {
+        float t = (Time.time - swingStart) / Mathf.Max(0.05f, swingDuration);
+        if (t < 0f || t >= 1f || player.IsDead.Value)
+            return;
+
+        if (upperArm == null)
+        {
+            Animator anim = player.BodyAnimator;
+            if (anim == null || !anim.isHuman)
+                return;
+            upperArm = anim.GetBoneTransform(HumanBodyBones.RightUpperArm);
+            lowerArm = anim.GetBoneTransform(HumanBodyBones.RightLowerArm);
+            if (upperArm == null)
+                return;
+        }
+
+        float arm, elbow;
+        if (t < 0.35f)
+        {
+            float k = Smooth(t / 0.35f);
+            arm = Mathf.Lerp(0f, windUpAngle, k);
+            elbow = Mathf.Lerp(0f, elbowCock, k);
+        }
+        else if (t < 0.6f)
+        {
+            float k = (t - 0.35f) / 0.25f;
+            k *= k; // speeds up into the hit
+            arm = Mathf.Lerp(windUpAngle, strikeAngle, k);
+            elbow = Mathf.Lerp(elbowCock, 0f, k);
+        }
+        else
+        {
+            float k = Smooth((t - 0.6f) / 0.4f);
+            arm = Mathf.Lerp(strikeAngle, 0f, k);
+            elbow = 0f;
+        }
+
+        // Around the body's right axis: a negative angle swings a hanging arm forward and up
+        Vector3 axis = transform.right;
+        upperArm.rotation = Quaternion.AngleAxis(-arm, axis) * upperArm.rotation;
+        if (lowerArm != null && elbow > 0f)
+            lowerArm.rotation = Quaternion.AngleAxis(-elbow, axis) * lowerArm.rotation;
+    }
+
+    private static float Smooth(float x)
+    {
+        x = Mathf.Clamp01(x);
+        return x * x * (3f - 2f * x);
     }
 
     private void FlashMuzzle()

@@ -60,6 +60,14 @@ public class PauseMenu : MonoBehaviour
         {
             inputModule.Process();
         }
+
+        // Online the game keeps running behind the menu, so a respawn can lock the cursor
+        // while the menu is open. Keep it free so the menu stays clickable.
+        if (isPaused && MultiplayerSession.IsOnline && Cursor.lockState != CursorLockMode.None)
+        {
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
     }
 
     public void Resume()
@@ -70,12 +78,23 @@ public class PauseMenu : MonoBehaviour
         pauseMenu.SetActive(false);
         Time.timeScale = 1f;
         isPaused = false;
+        FPController.InputBlocked = false;
+
+        // Online the game keeps running while paused. If something else turned movement off in
+        // the meantime (dying and getting the medical bill), that screen is in charge now:
+        // leave the mouse free and the controls off instead of restoring the old state.
+        if (MultiplayerSession.IsOnline && movementWasEnabled && !fPMovement.enabled)
+        {
+            Cursor.visible = true;
+            Cursor.lockState = CursorLockMode.None;
+            return;
+        }
+
         Cursor.visible = previousCursorVisible;
         Cursor.lockState = previousLockMode;
 
         fPShooting.enabled = shootingWasEnabled;
         fPMovement.enabled = movementWasEnabled;
-        FPController.InputBlocked = false;
     }
 
     void Pause()

@@ -43,7 +43,6 @@ public static class MultiplayerSetup
     private const string WalkClip = "HumanWalk_0_FBX";
     private const string RunClip = "HumanRun_FBX";
     private const string ShootClip = "HumanShooting1h_FBX";
-    private const string SwingClip = "HumanPullingOut1h_002_FBX";
     private const string DeathClip = "HumanDeath_FBX";
 
     private const string MaskPath = GeneratedFolder + "/OfficerUpperBody.mask";
@@ -213,12 +212,10 @@ public static class MultiplayerSetup
         // Phase 2 parameters (set by NetworkPlayerCombat)
         controller.AddParameter("Weapon", AnimatorControllerParameterType.Int); // 0 gun, 1 baton, 2 none
         controller.AddParameter("Shoot", AnimatorControllerParameterType.Trigger);
-        controller.AddParameter("Melee", AnimatorControllerParameterType.Trigger);
         controller.AddParameter("Dead", AnimatorControllerParameterType.Bool);
         controller.AddParameter("AimHold", AnimatorControllerParameterType.Float); // always 0: freezes the aim pose
 
         AnimationClip shoot = FindClip(clips, ShootClip, warnings);
-        AnimationClip swing = FindClip(clips, SwingClip, warnings);
         AnimationClip death = FindClip(clips, DeathClip, warnings);
 
         // Death on the whole body
@@ -235,7 +232,7 @@ public static class MultiplayerSetup
             revive.duration = 0.1f;
         }
 
-        // Upper body: aim the pistol, shoot, swing the baton. Legs keep walking underneath.
+        // Upper body: aim and shoot the pistol. Legs keep walking underneath.
         controller.AddLayer("UpperBody");
         AnimatorControllerLayer[] layers = controller.layers;
         layers[1].defaultWeight = 1f;
@@ -276,19 +273,7 @@ public static class MultiplayerSetup
             back.duration = 0.1f;
         }
 
-        if (swing != null)
-        {
-            AnimatorState melee = upper.AddState("BatonSwing");
-            melee.motion = swing;
-            melee.speed = 1.5f;
-            AnimatorStateTransition start = empty.AddTransition(melee);
-            start.AddCondition(AnimatorConditionMode.If, 0, "Melee");
-            start.duration = 0.05f;
-            AnimatorStateTransition done = melee.AddTransition(empty);
-            done.hasExitTime = true;
-            done.exitTime = 0.9f;
-            done.duration = 0.1f;
-        }
+        // The baton swing is posed in code (NetworkPlayerCombat): the mocap set has no swing clip
 
         EditorUtility.SetDirty(controller);
         return controller;

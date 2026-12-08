@@ -297,8 +297,13 @@ public class NetworkPlayer : NetworkBehaviour
             SetIfChanged(IsDead, stats.isRespawning);
 
         // Real movement speed from the CharacterController (not the camera bob or network smoothing)
+        // Only while the player is actually pressing a move key: standing still, the rig's
+        // Rigidbody and CharacterController nudge each other, and that noise read as a little
+        // walking speed, which blended the walk cycle into the idle (the idle "bob")
         float speed = 0f;
-        if (rigController != null && rigController.enabled && !LocalPlayer.IsInCar)
+        FPController mover = LocalPlayer.Controller;
+        bool tryingToMove = mover == null || mover.moveDirection.sqrMagnitude > 0.01f;
+        if (tryingToMove && rigController != null && rigController.enabled && !LocalPlayer.IsInCar)
         {
             Vector3 v = rigController.velocity;
             v.y = 0f;
@@ -477,6 +482,8 @@ public class NetworkPlayer : NetworkBehaviour
     {
         float dt = Time.deltaTime;
         smoothedSpeed = Mathf.Lerp(smoothedSpeed, MoveSpeed.Value, 1f - Mathf.Exp(-speedSmoothing * dt));
+        if (MoveSpeed.Value == 0f && smoothedSpeed < 0.05f)
+            smoothedSpeed = 0f; // settle on the pure idle instead of a sliver of walk
 
         if (bodyAnimator != null && bodyAnimator.isActiveAndEnabled && bodyAnimator.runtimeAnimatorController != null)
             bodyAnimator.SetFloat(SpeedHash, smoothedSpeed);
