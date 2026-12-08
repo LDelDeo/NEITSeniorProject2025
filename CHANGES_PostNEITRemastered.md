@@ -54,6 +54,8 @@ scripts against stand-in Unity libraries, so the test list below is the real che
 - Upgrade screen: title and upgrade rows moved down so nothing overlaps.
 - MY OFFICER (character creator) redone like the shops: SKIN / SHIRT / PANTS tabs at the top, a
   named colour list with Select buttons (all free), and a live turning 3D preview of your officer.
+- Smaller, cleaner nameplates: name with a small grey level tag, thin health bar, money only within
+  25 m, smaller BOUNTY label; teammates' car tags smaller too.
 
 ### Online co-op (up to 4 players, room codes)
 

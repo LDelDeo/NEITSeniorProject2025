@@ -2,19 +2,21 @@ using TMPro;
 using UnityEngine;
 
 /// <summary>
-/// Floating level and name, health bar and money above a teammate's head. Built in code, faces the camera,
+/// Floating level and name, a thin health bar and (up close) money above a teammate's head. Built in code, faces the camera,
 /// and only rewrites its text when the values change.
 /// </summary>
 public class PlayerNameplate : MonoBehaviour
 {
-    private const float BarWidth = 1.1f;
-    private const float BarHeight = 0.09f;
+    // Kept small and simple: name (with a quiet level tag), a thin health bar, and money only up close
+    private const float BarWidth = 0.8f;
+    private const float BarHeight = 0.05f;
     private const float HideDistance = 120f;
-    private const float WorldScale = 1f;
+    private const float MoneyDistance = 25f;  // money only shows when you're near them
+    private const float WorldScale = 0.85f;
 
-    private static readonly Color HealthHigh = new Color(0.3f, 0.9f, 0.35f);
-    private static readonly Color HealthLow = new Color(0.95f, 0.2f, 0.2f);
-    private static readonly Color MoneyColor = new Color(0.55f, 1f, 0.55f);
+    private static readonly Color HealthHigh = new Color(0.35f, 0.85f, 0.4f);
+    private static readonly Color HealthLow = new Color(0.9f, 0.25f, 0.2f);
+    private static readonly Color MoneyColor = new Color(0.75f, 0.95f, 0.75f, 0.9f);
 
     private NetworkPlayer player;
 
@@ -49,27 +51,27 @@ public class PlayerNameplate : MonoBehaviour
         visualRoot.SetParent(transform, false);
         visualRoot.localScale = Vector3.one * WorldScale;
 
-        nameText = MakeText("Name", 0.42f, 3.6f, FontStyles.Bold);
+        nameText = MakeText("Name", 0.26f, 2.4f, FontStyles.Bold);
         nameText.color = player.SlotColor;
 
-        // Health bar: dark background, coloured fill that shrinks from the right
-        SpriteRenderer bg = MakeBar("BarBackground", new Color(0f, 0f, 0f, 0.65f), 0);
-        bg.transform.localPosition = new Vector3(-BarWidth * 0.5f - 0.02f, 0.18f, 0f);
-        bg.transform.localScale = new Vector3(BarWidth + 0.04f, BarHeight + 0.04f, 1f);
+        // Health bar: thin, dark background, coloured fill that shrinks from the right
+        SpriteRenderer bg = MakeBar("BarBackground", new Color(0f, 0f, 0f, 0.5f), 0);
+        bg.transform.localPosition = new Vector3(-BarWidth * 0.5f - 0.015f, 0.1f, 0f);
+        bg.transform.localScale = new Vector3(BarWidth + 0.03f, BarHeight + 0.03f, 1f);
 
         barFill = MakeBar("BarFill", HealthHigh, 1);
         barFillTransform = barFill.transform;
-        barFillTransform.localPosition = new Vector3(-BarWidth * 0.5f, 0.18f, -0.001f);
+        barFillTransform.localPosition = new Vector3(-BarWidth * 0.5f, 0.1f, -0.001f);
         barFillTransform.localScale = new Vector3(BarWidth, BarHeight, 1f);
 
-        moneyText = MakeText("Money", 0f, 2.8f, FontStyles.Normal);
+        moneyText = MakeText("Money", -0.04f, 1.7f, FontStyles.Normal);
         moneyText.color = MoneyColor;
 
-        // Over the player with the most PvP kills
-        bountyText = MakeText("Bounty", 1.0f, 7f, FontStyles.Bold);
+        // Over the player with the most PvP kills: still the loudest thing, but not huge
+        bountyText = MakeText("Bounty", 0.55f, 4.2f, FontStyles.Bold);
         bountyText.text = "BOUNTY";
-        bountyText.color = new Color(1f, 0.1f, 0.05f);
-        bountyText.outlineWidth = 0.3f;
+        bountyText.color = new Color(1f, 0.12f, 0.08f);
+        bountyText.outlineWidth = 0.22f;
         bountyText.gameObject.SetActive(false);
     }
 
@@ -90,8 +92,8 @@ public class PlayerNameplate : MonoBehaviour
         tmp.rectTransform.pivot = new Vector2(0.5f, 0.5f);
         tmp.textWrappingMode = TextWrappingModes.NoWrap;
         tmp.rectTransform.sizeDelta = new Vector2(4f, 0.5f);
-        tmp.outlineWidth = 0.2f;
-        tmp.outlineColor = new Color32(0, 0, 0, 200);
+        tmp.outlineWidth = 0.15f;
+        tmp.outlineColor = new Color32(0, 0, 0, 170);
         return tmp;
     }
 
@@ -134,6 +136,10 @@ public class PlayerNameplate : MonoBehaviour
         // Billboard: same facing as the camera, so text is never mirrored
         transform.rotation = cachedCamera.transform.rotation;
 
+        bool showMoney = toCamera.sqrMagnitude < MoneyDistance * MoneyDistance;
+        if (moneyText.gameObject.activeSelf != showMoney)
+            moneyText.gameObject.SetActive(showMoney);
+
         RefreshValues();
     }
 
@@ -146,7 +152,8 @@ public class PlayerNameplate : MonoBehaviour
             bountyText.gameObject.SetActive(bounty);
         }
 
-        string name = "Lv " + player.Level.Value + "  " + player.DisplayName;
+        // The level as a small grey tag in front of the name
+        string name = "<size=70%><color=#BBBBBB>LV " + player.Level.Value + "</color></size>  " + player.DisplayName;
         if (name != shownName)
         {
             shownName = name;

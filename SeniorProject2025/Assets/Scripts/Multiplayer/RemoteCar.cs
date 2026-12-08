@@ -13,7 +13,7 @@ public class RemoteCar : MonoBehaviour
 {
     private const float FollowSharpness = 10f;
     private const float SnapDistance = 25f;
-    private const float TagHeight = 2.6f;
+    private const float TagHeight = 2.3f;
 
     private GameObject[] bodies;
     private GameObject defaultBody;
@@ -152,14 +152,14 @@ public class RemoteCar : MonoBehaviour
         TMP_FontAsset font = MultiplayerUIStyle.Current.mainFont;
         if (font != null)
             nameTag.font = font;
-        nameTag.fontSize = 4f;
+        nameTag.fontSize = 2.4f;
         nameTag.fontStyle = FontStyles.Bold;
         nameTag.alignment = TextAlignmentOptions.Center;
         nameTag.rectTransform.pivot = new Vector2(0.5f, 0.5f);
         nameTag.textWrappingMode = TextWrappingModes.NoWrap;
         nameTag.rectTransform.sizeDelta = new Vector2(6f, 0.8f);
-        nameTag.outlineWidth = 0.2f;
-        nameTag.outlineColor = new Color32(0, 0, 0, 200);
+        nameTag.outlineWidth = 0.15f;
+        nameTag.outlineColor = new Color32(0, 0, 0, 170);
         nameTag.color = color;
     }
 
@@ -183,7 +183,7 @@ public class RemoteCar : MonoBehaviour
         if (nameTag != null && ownerName != shownName)
         {
             shownName = ownerName;
-            nameTag.text = ownerName + "'s car";
+            nameTag.text = ownerName + "<size=75%><color=#BBBBBB>'s car</color></size>";
         }
 
         if (!hasShown || model != shownModel || paint != shownPaint)
