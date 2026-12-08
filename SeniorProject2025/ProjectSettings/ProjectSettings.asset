@@ -940,11 +940,11 @@ PlayerSettings:
   captureStartupLogs: {}
   activeInputHandler: 2
   windowsGamepadBackendHint: 0
-  cloudProjectId: 94f6da9c-07a4-4565-9507-c87819dc1d79
+  cloudProjectId: 3c80c79a-1762-4409-a8ec-2a8893d21bd7
   framebufferDepthMemorylessMode: 0
   qualitySettingsNames: []
-  projectName: SeniorProject2025 2025-04-06_11-04-53
-  organizationId: deldeoluke
+  projectName: cLocked In
+  organizationId: lukedeldeo
   cloudEnabled: 0
   legacyClampBlendShapeWeights: 0
   hmiLoadingImage: {fileID: 0}
