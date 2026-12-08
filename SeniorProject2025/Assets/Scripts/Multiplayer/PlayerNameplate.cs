@@ -20,6 +20,8 @@ public class PlayerNameplate : MonoBehaviour
 
     private TextMeshPro nameText;
     private TextMeshPro moneyText;
+    private TextMeshPro bountyText;
+    private bool shownBounty;
     private SpriteRenderer barFill;
     private Transform barFillTransform;
 
@@ -62,6 +64,13 @@ public class PlayerNameplate : MonoBehaviour
 
         moneyText = MakeText("Money", 0f, 2.8f, FontStyles.Normal);
         moneyText.color = MoneyColor;
+
+        // Over the player with the most PvP kills
+        bountyText = MakeText("Bounty", 1.0f, 7f, FontStyles.Bold);
+        bountyText.text = "BOUNTY";
+        bountyText.color = new Color(1f, 0.1f, 0.05f);
+        bountyText.outlineWidth = 0.3f;
+        bountyText.gameObject.SetActive(false);
     }
 
     private TextMeshPro MakeText(string name, float y, float fontSize, FontStyles style)
@@ -130,6 +139,13 @@ public class PlayerNameplate : MonoBehaviour
 
     private void RefreshValues()
     {
+        bool bounty = Bounty.Holder == player;
+        if (bounty != shownBounty)
+        {
+            shownBounty = bounty;
+            bountyText.gameObject.SetActive(bounty);
+        }
+
         string name = "Lv " + player.Level.Value + "  " + player.DisplayName;
         if (name != shownName)
         {

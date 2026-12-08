@@ -292,25 +292,34 @@ public class NetworkPlayerCombat : NetworkBehaviour
         if (dead && !wasDead)
         {
             bool byTeammate = lastAttacker != ulong.MaxValue && Time.time - lastAttackTime <= KillCreditSeconds;
-
-            // Rogue cops: whoever took you down takes 10% to 50% of your money
-            int stolen = 0;
             PlayerData data = LocalPlayer.Data;
-            if (byTeammate && data != null && data.credits > 0)
+
+            int stolen = 0;
+            int bounty = 0;
+            bool hadBounty = byTeammate && Bounty.Holder == player;
+            if (hadBounty)
             {
+                // Bounty claimed: the killer is paid your balance x (your PvP kills + 1), by the city
+                bounty = Bounty.Payout(player);
+            }
+            else if (byTeammate && data != null && data.credits > 0)
+            {
+                // Rogue cops: whoever took you down takes 10% to 50% of your money
                 stolen = Mathf.FloorToInt(data.credits * Random.Range(KillStealMin, KillStealMax));
                 if (stolen > 0)
                     data.SpendCredits(stolen);
             }
-            DiedRpc(byTeammate ? lastAttacker : ulong.MaxValue, stolen);
+
+            DiedRpc(byTeammate ? lastAttacker : ulong.MaxValue, stolen, hadBounty, bounty);
             lastAttacker = ulong.MaxValue;
+            player.ResetPvpKills(); // any death ends your kill streak (and your bounty)
         }
         wasDead = dead;
     }
 
     /// <summary>Kill feed: tells everyone (including the victim) who went down.</summary>
     [Rpc(SendTo.Everyone)]
-    public void DiedRpc(ulong killerClientId, int stolen)
+    public void DiedRpc(ulong killerClientId, int stolen, bool hadBounty, int bounty)
     {
         string victim = player.DisplayName;
         string message = victim + " went down";
@@ -324,6 +333,21 @@ public class NetworkPlayerCombat : NetworkBehaviour
                     message = p.IsOwner ? "You took down " + victim
                         : IsOwner ? p.DisplayName + " took you down"
                         : p.DisplayName + " took down " + victim;
+
+                    if (hadBounty)
+                    {
+                        // Claiming a bounty pays out but doesn't count as a PvP kill
+                        message = (p.IsOwner ? "You" : p.DisplayName) + " claimed the BOUNTY on "
+                            + (IsOwner ? "you" : victim) + ": $" + bounty.ToString("N0");
+                        if (p.IsOwner && LocalPlayer.Data != null && bounty > 0)
+                            LocalPlayer.Data.AddCredits(bounty);
+                        Bounty.ShowClaimed(message);
+                        return;
+                    }
+
+                    if (p.IsOwner)
+                        p.AddPvpKill(); // your kill streak (the highest streak has the bounty)
+
                     if (stolen > 0)
                     {
                         if (p.IsOwner)

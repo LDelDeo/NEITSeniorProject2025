@@ -201,6 +201,7 @@ public partial class NetworkPlayer : NetworkBehaviour
             // Your own collider stays off: it would block your own first-person CharacterController
             Local = this;
             CoopRoster.Ensure(); // hold P / pause: room code and player list
+            Bounty.Ensure();     // bounty banner at the top of the screen
         }
         else
         {

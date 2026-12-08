@@ -169,6 +169,7 @@ These are the next phases:
 ### Phase 6: multiplayer extras (done)
 
 - **Kills pay out.** Killing another player takes a random 10% to 50% of their credits.
+- **Bounty.** The player with the most PvP kills (teammates killed since they last died) has a bounty: a big red BOUNTY over their head and "BOUNTY: name (kills, worth $...)" at the top of everyone's screen. On a tie, whoever reached that number first keeps it; passing them takes it over. Killing the bounty holder pays the killer the holder's balance x (their PvP kills + 1), paid by the city (instead of the usual 10-50% steal). Claiming a bounty doesn't count as a PvP kill, and any death resets your streak.
 - **Character customiser.** On the co-op menu, MY OFFICER: skin tone, shirt colour and pants colour, seen by everyone. The uniform is one material on the model, so the game splits it at the waist the first time (needs Read/Write on `Assets/Multiplayer/OfficerBody.fbx`, now on; the setup tool keeps it on).
 - **Weapon camos synced.** Teammates' guns show the camo they picked in the camo shop.
 - **Co-op on the Play screen.** CO-OP is now under New Game and Continue (same look, slides in with them), instead of a corner button on the main menu.

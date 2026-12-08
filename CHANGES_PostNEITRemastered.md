@@ -78,6 +78,8 @@ scripts against stand-in Unity libraries, so the test list below is the real che
 - Less network traffic for enemies standing still.
 
 **Phase 6: extras**
+- Bounty on the player with the most PvP kills: red BOUNTY label over their head, their name at the
+  top of everyone's screen, and killing them pays their balance x (kills + 1).
 - Character customiser (skin, shirt, pants), seen by everyone. On the co-op menu: MY OFFICER.
 - Teammates' guns show their real camo.
 - CO-OP moved onto the Play screen under New Game and Continue, sliding in with them.
@@ -99,6 +101,7 @@ Highest risk first.
    Console for errors when a teammate joins).
 6. **Character customiser**: shirt and pants split at the waist in the right place on the model.
 7. **Co-op button on the Play screen**: position, slide-in animation, Back returns to the Play screen.
+7b. **Bounty**: label, banner, tie-break, payout, streak reset on death.
 8. **Join in progress / kick / host leaving** messages.
 9. **Idle bobbing** on teammates (not yet confirmed fixed).
 10. **Single-player regression pass**: new game, continue, every crime, casino, shops, upgrades,
@@ -113,8 +116,7 @@ Highest risk first.
 ## 3. Ideas to make it super fun
 
 Co-op and rogue cop
-- **Bounties and wanted level**: betray a teammate and you get a wanted level; other players earn a
-  bounty for taking you down. Makes betrayal a real choice instead of free money.
+- **Wanted level** on top of the bounty: police NPCs start shooting at the bounty holder.
 - **Dirty cop jobs**: optional shady missions (take a bribe, let a dealer go, plant evidence) that
   pay more but raise your wanted level or cost XP.
 - **Partner bonus**: crimes cleared within 20 m of a teammate pay +25%, so working together is
