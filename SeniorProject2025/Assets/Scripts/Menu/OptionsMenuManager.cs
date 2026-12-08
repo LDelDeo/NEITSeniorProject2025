@@ -37,11 +37,51 @@ public class OptionsMenuManager : MonoBehaviour
         OnMusicVolumeChanged(musicVolume);
         OnSFXVolumeChanged(sfxVolume);
 
-        // Fullscreen toggle setup
-        bool isFullscreen = GameSave.GetInt("Fullscreen", 1) == 1;
-        Screen.fullScreen = isFullscreen;
-        fullscreenToggle.SetIsOnWithoutNotify(isFullscreen);
-        fullscreenToggle.onValueChanged.AddListener(OnFullscreenToggled);
+        // Fullscreen toggle setup (the window itself is set up by GameSettings when the game starts)
+        if (fullscreenToggle != null)
+        {
+            fullscreenToggle.SetIsOnWithoutNotify(GameSettings.IsFullscreen);
+            fullscreenToggle.onValueChanged.AddListener(OnFullscreenToggled);
+        }
+
+        AddMoreSettingsButton();
+    }
+
+    void OnEnable()
+    {
+        // The settings screen may have changed these while this panel was hidden
+        if (fullscreenToggle != null)
+            fullscreenToggle.SetIsOnWithoutNotify(GameSettings.IsFullscreen);
+    }
+
+    // "MORE SETTINGS" opens the full settings screen. It's a copy of this panel's Back button,
+    // mirrored to the other side, so it looks like the rest of the panel.
+    private void AddMoreSettingsButton()
+    {
+        Button back = null;
+        foreach (Button b in GetComponentsInChildren<Button>(true))
+            if (b.name.ToLowerInvariant().Contains("back")) { back = b; break; }
+
+        Button more;
+        if (back != null)
+        {
+            more = Instantiate(back, back.transform.parent);
+            more.name = "MoreSettingsBTN";
+            more.onClick = new Button.ButtonClickedEvent(); // drop the copied Back action
+            RectTransform rt = (RectTransform)more.transform;
+            Vector2 pos = ((RectTransform)back.transform).anchoredPosition;
+            rt.anchoredPosition = Mathf.Abs(pos.x) > 50f ? new Vector2(-pos.x, pos.y) : new Vector2(pos.x + rt.sizeDelta.x + 20f, pos.y);
+            foreach (TMPro.TMP_Text t in more.GetComponentsInChildren<TMPro.TMP_Text>(true))
+                t.text = "MORE SETTINGS";
+            foreach (Text t in more.GetComponentsInChildren<Text>(true))
+                t.text = "MORE SETTINGS";
+        }
+        else
+        {
+            more = RuntimeUI.Button("MoreSettingsBTN", transform, "MORE SETTINGS", new Vector2(0.5f, 0.5f),
+                new Vector2(289f, -192f), new Vector2(260f, 50f), null);
+        }
+        more.onClick.AddListener(() => SettingsScreen.Open(this));
     }
 
     void Update()
@@ -112,19 +152,8 @@ public class OptionsMenuManager : MonoBehaviour
 
     public void OnFullscreenToggled(bool isFullscreen)
     {
-        if (isFullscreen)
-        {
-            Screen.fullScreenMode = FullScreenMode.FullScreenWindow;
-            Screen.fullScreen = true;
-        }
-        else
-        {
-            Screen.fullScreenMode = FullScreenMode.Windowed;
-            Screen.SetResolution(1280, 720, false); // Width, Height, fullscreen false
-        }
-
-        GameSave.SetInt("Fullscreen", isFullscreen ? 1 : 0);
-        GameSave.Save();
+        // Borderless or windowed, same as before; the Settings screen also offers exclusive fullscreen
+        GameSettings.Set(GameSettings.WindowMode, isFullscreen ? 1 : 2);
     }
 
 }

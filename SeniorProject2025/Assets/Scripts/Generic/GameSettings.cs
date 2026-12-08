@@ -1,0 +1,377 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.SceneManagement;
+
+/// <summary>
+/// Every setting on the Settings screen (display, graphics, audio, controls, gameplay), stored
+/// in PlayerPrefs under "Set_..." and applied by itself when the game starts. They're shared by
+/// single player and co-op and survive New Game (see <see cref="GameSave"/>).
+///
+/// The original three sliders and the fullscreen toggle keep their old keys ("SFXVolume",
+/// "MusicVolume", "Sensitivity", "Fullscreen"); the window mode here keeps "Fullscreen" in step.
+///
+/// Camera settings (field of view, anti-aliasing, shadows, post-processing) are applied to every
+/// game camera right before it draws, so they work for the on-foot camera, the car cameras and
+/// Cinemachine without touching any prefab. Brightness and motion blur come from a global
+/// post-processing volume this creates.
+/// </summary>
+public static class GameSettings
+{
+    // ---------------------------------------------------------------- Keys
+    // Display
+    public const string WindowMode = "Set_WindowMode";
+    public const string ResWidth = "Set_ResW";
+    public const string ResHeight = "Set_ResH";
+    public const string VSync = "Set_VSync";
+    public const string FrameCap = "Set_FrameCap";
+    public const string FieldOfView = "Set_FOV";
+    public const string Brightness = "Set_Brightness";
+    public const string ShowFps = "Set_ShowFPS";
+    // Graphics
+    public const string Preset = "Set_Preset";
+    public const string RenderScale = "Set_RenderScale";
+    public const string AntiAliasing = "Set_AA";
+    public const string Shadows = "Set_Shadows";
+    public const string ShadowDistance = "Set_ShadowDist";
+    public const string DrawDistance = "Set_DrawDist";
+    public const string Textures = "Set_Textures";
+    public const string Anisotropic = "Set_Aniso";
+    public const string PostProcessing = "Set_PostFX";
+    public const string MotionBlur = "Set_MotionBlur";
+    // Audio
+    public const string MuteInBackground = "Set_MuteBG";
+    // Controls
+    public const string InvertY = "Set_InvertY";
+    public const string CameraShake = "Set_Shake";
+    public const string HeadBob = "Set_HeadBob";
+    // Gameplay / HUD
+    public const string Crosshair = "Set_Crosshair";
+    public const string CrosshairSize = "Set_CrosshairSize";
+    public const string Nameplates = "Set_Nameplates";
+    public const string Chat = "Set_Chat";
+
+    private static readonly Dictionary<string, float> Defaults = new Dictionary<string, float>
+    {
+        { WindowMode, 1 }, { ResWidth, 0 }, { ResHeight, 0 }, { VSync, 0 }, { FrameCap, 7 },
+        { FieldOfView, BaseFov }, { Brightness, 0 }, { ShowFps, 1 },
+        { Preset, 4 }, { RenderScale, 1 }, { AntiAliasing, 0 }, { Shadows, 2 }, { ShadowDistance, 50 },
+        { DrawDistance, 450 }, { Textures, 0 }, { Anisotropic, 1 }, { PostProcessing, 1 }, { MotionBlur, 1 },
+        { MuteInBackground, 0 },
+        { InvertY, 0 }, { CameraShake, 1 }, { HeadBob, 1 },
+        { Crosshair, 1 }, { CrosshairSize, 1 }, { Nameplates, 1 }, { Chat, 1 },
+    };
+
+    /// <summary>All the keys above (New Game keeps these).</summary>
+    public static IEnumerable<string> AllKeys => Defaults.Keys;
+
+    // ---------------------------------------------------------------- Choices
+    public static readonly string[] WindowModeNames = { "Fullscreen", "Borderless", "Windowed" };
+    private static readonly FullScreenMode[] WindowModes =
+        { FullScreenMode.ExclusiveFullScreen, FullScreenMode.FullScreenWindow, FullScreenMode.Windowed };
+    public static readonly string[] FrameCapNames = { "30", "60", "75", "120", "144", "165", "240", "Unlimited" };
+    private static readonly int[] FrameCaps = { 30, 60, 75, 120, 144, 165, 240, -1 };
+    public static readonly string[] PresetNames = { "Low", "Medium", "High", "Ultra", "Custom" };
+    public const int CustomPreset = 4;
+    public static readonly string[] AntiAliasingNames = { "Off", "FXAA", "SMAA", "MSAA 2x", "MSAA 4x" };
+    public static readonly string[] ShadowNames = { "Off", "Low", "Medium", "High" };
+    private static readonly int[] ShadowResolutions = { 1024, 1024, 2048, 4096 };
+    public static readonly string[] TextureNames = { "Full", "Half", "Quarter" };
+    public static readonly string[] AnisotropicNames = { "Off", "On", "Forced" };
+
+    public const float BaseFov = 60f; // what the player and car cameras are built with
+
+    // What each preset sets: render scale, AA, shadows, shadow distance, draw distance, textures, anisotropic
+    private static readonly float[][] PresetValues =
+    {
+        new float[] { 0.7f,  0, 1, 25, 300,  1, 0 }, // Low
+        new float[] { 0.85f, 1, 2, 40, 400,  0, 1 }, // Medium
+        new float[] { 1f,    2, 2, 50, 450,  0, 1 }, // High
+        new float[] { 1f,    4, 3, 80, 700,  0, 2 }, // Ultra
+    };
+    private static readonly string[] PresetKeys = { RenderScale, AntiAliasing, Shadows, ShadowDistance, DrawDistance, Textures, Anisotropic };
+
+    // ---------------------------------------------------------------- Reading
+
+    public static float Get(string key)
+    {
+        if (key == WindowMode && !PlayerPrefs.HasKey(WindowMode))
+            return PlayerPrefs.GetInt("Fullscreen", 1) == 1 ? 1 : 2; // follow the old fullscreen toggle
+        return PlayerPrefs.GetFloat(key, Defaults.TryGetValue(key, out float d) ? d : 0f);
+    }
+
+    public static int GetInt(string key) => Mathf.RoundToInt(Get(key));
+    public static bool On(string key) => Get(key) > 0.5f;
+    public static float Default(string key) => Defaults.TryGetValue(key, out float d) ? d : 0f;
+
+    public static bool IsFullscreen => GetInt(WindowMode) != 2;
+
+    // ---------------------------------------------------------------- Writing
+
+    /// <summary>Saves a setting and applies it straight away.</summary>
+    public static void Set(string key, float value)
+    {
+        PlayerPrefs.SetFloat(key, value);
+
+        if (System.Array.IndexOf(PresetKeys, key) >= 0 && !applyingPreset)
+            PlayerPrefs.SetFloat(Preset, CustomPreset); // changed by hand
+
+        switch (key)
+        {
+            case WindowMode:
+                PlayerPrefs.SetInt("Fullscreen", value < 1.5f ? 1 : 0); // the old toggle
+                ApplyWindow();
+                break;
+            case ResWidth:
+            case ResHeight:
+                ApplyWindow();
+                break;
+            case VSync:
+            case FrameCap:
+                ApplyFrameRate();
+                break;
+            case Preset:
+                ApplyPreset(Mathf.RoundToInt(value));
+                break;
+            case RenderScale:
+            case AntiAliasing:
+            case Shadows:
+            case ShadowDistance:
+            case Textures:
+            case Anisotropic:
+                ApplyQuality();
+                break;
+            case DrawDistance:
+                CityPerformance.ApplyFog();
+                break;
+            case Brightness:
+            case MotionBlur:
+                ApplyVolume();
+                break;
+            case MuteInBackground:
+                GameAudio.ApplyMaster();
+                break;
+        }
+        PlayerPrefs.Save();
+    }
+
+    /// <summary>Puts every key in the list back to its default.</summary>
+    public static void ResetToDefaults(IEnumerable<string> keys)
+    {
+        foreach (string key in keys)
+            if (Defaults.TryGetValue(key, out float d))
+                Set(key, d);
+    }
+
+    private static bool applyingPreset;
+
+    private static void ApplyPreset(int preset)
+    {
+        if (preset < 0 || preset >= PresetValues.Length)
+            return; // Custom: leave everything as it is
+        applyingPreset = true;
+        for (int i = 0; i < PresetKeys.Length; i++)
+            PlayerPrefs.SetFloat(PresetKeys[i], PresetValues[preset][i]);
+        applyingPreset = false;
+        ApplyQuality();
+        CityPerformance.ApplyFog();
+    }
+
+    // ---------------------------------------------------------------- Applying
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    private static void ApplyOnStart()
+    {
+        ApplyWindow();
+        ApplyFrameRate();
+        ApplyQuality();
+
+        RenderPipelineManager.beginCameraRendering -= BeforeCamera;
+        RenderPipelineManager.beginCameraRendering += BeforeCamera;
+        RenderPipelineManager.endCameraRendering -= AfterCamera;
+        RenderPipelineManager.endCameraRendering += AfterCamera;
+        SceneManager.sceneLoaded -= OnSceneLoaded;
+        SceneManager.sceneLoaded += OnSceneLoaded;
+        Application.focusChanged -= OnFocusChanged;
+        Application.focusChanged += OnFocusChanged;
+        Application.quitting -= RestorePipelineAsset;
+        Application.quitting += RestorePipelineAsset;
+    }
+
+    private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        ApplyVolume();
+        cameras.Clear();
+    }
+
+    private static void OnFocusChanged(bool focused) => GameAudio.ApplyMaster();
+
+    /// <summary>True while "mute when in background" is on and the game window isn't focused.</summary>
+    public static bool MutedInBackground => On(MuteInBackground) && !Application.isFocused;
+
+    public static void ApplyWindow()
+    {
+        int modeIndex = Mathf.Clamp(GetInt(WindowMode), 0, WindowModes.Length - 1);
+        FullScreenMode mode = WindowModes[modeIndex];
+        int w = GetInt(ResWidth), h = GetInt(ResHeight);
+        if (w <= 0 || h <= 0)
+        {
+            if (mode == FullScreenMode.Windowed) { w = 1280; h = 720; } // what the old toggle used
+            else { w = Display.main.systemWidth; h = Display.main.systemHeight; }
+        }
+        Screen.SetResolution(w, h, mode);
+    }
+
+    public static void ApplyFrameRate()
+    {
+        QualitySettings.vSyncCount = On(VSync) ? 1 : 0;
+        int cap = Mathf.Clamp(GetInt(FrameCap), 0, FrameCaps.Length - 1);
+        Application.targetFrameRate = On(VSync) ? -1 : FrameCaps[cap];
+    }
+
+    /// <summary>The resolutions the monitor supports, biggest last, without refresh-rate duplicates.</summary>
+    public static List<Vector2Int> Resolutions()
+    {
+        var list = new List<Vector2Int>();
+        foreach (Resolution r in Screen.resolutions)
+        {
+            var size = new Vector2Int(r.width, r.height);
+            if (size.x >= 800 && !list.Contains(size))
+                list.Add(size);
+        }
+        list.Sort((a, b) => a.x != b.x ? a.x.CompareTo(b.x) : a.y.CompareTo(b.y));
+        return list;
+    }
+
+    // -------- Render pipeline (render scale, MSAA, shadows)
+
+    private static UniversalRenderPipelineAsset Pipeline => GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
+
+    // The asset's own values, put back when the game closes: in the editor, changing the asset
+    // at runtime would otherwise save into the project file
+    private static bool savedOriginal;
+    private static float originalScale, originalShadowDistance;
+    private static int originalMsaa, originalShadowRes;
+
+    public static void ApplyQuality()
+    {
+        QualitySettings.globalTextureMipmapLimit = Mathf.Clamp(GetInt(Textures), 0, 2);
+        QualitySettings.anisotropicFiltering = (AnisotropicFiltering)Mathf.Clamp(GetInt(Anisotropic), 0, 2);
+
+        UniversalRenderPipelineAsset asset = Pipeline;
+        if (asset == null)
+            return;
+        if (!savedOriginal)
+        {
+            savedOriginal = true;
+            originalScale = asset.renderScale;
+            originalShadowDistance = asset.shadowDistance;
+            originalMsaa = asset.msaaSampleCount;
+            originalShadowRes = asset.mainLightShadowmapResolution;
+        }
+
+        asset.renderScale = Mathf.Clamp(Get(RenderScale), 0.5f, 1f);
+        int aa = GetInt(AntiAliasing);
+        asset.msaaSampleCount = aa == 3 ? 2 : aa == 4 ? 4 : 1;
+        int shadows = Mathf.Clamp(GetInt(Shadows), 0, ShadowResolutions.Length - 1);
+        asset.mainLightShadowmapResolution = ShadowResolutions[shadows];
+        asset.shadowDistance = Mathf.Clamp(Get(ShadowDistance), 10f, 150f);
+    }
+
+    private static void RestorePipelineAsset()
+    {
+#if UNITY_EDITOR
+        UniversalRenderPipelineAsset asset = Pipeline;
+        if (asset == null || !savedOriginal)
+            return;
+        asset.renderScale = originalScale;
+        asset.shadowDistance = originalShadowDistance;
+        asset.msaaSampleCount = originalMsaa;
+        asset.mainLightShadowmapResolution = originalShadowRes;
+#endif
+    }
+
+    // -------- Brightness and motion blur (a global post-processing volume)
+
+    private static Volume volume;
+    private static ColorAdjustments colorAdjustments;
+    private static UnityEngine.Rendering.Universal.MotionBlur motionBlur;
+
+    public static void ApplyVolume()
+    {
+        if (volume == null)
+        {
+            var go = new GameObject("Settings Volume");
+            Object.DontDestroyOnLoad(go);
+            volume = go.AddComponent<Volume>();
+            volume.isGlobal = true;
+            volume.priority = 1000f; // above the scenes' own volumes
+            VolumeProfile profile = ScriptableObject.CreateInstance<VolumeProfile>();
+            volume.profile = profile;
+            colorAdjustments = profile.Add<ColorAdjustments>(false);
+            motionBlur = profile.Add<UnityEngine.Rendering.Universal.MotionBlur>(false);
+        }
+
+        float brightness = Get(Brightness);
+        colorAdjustments.active = Mathf.Abs(brightness) > 0.01f; // off: the scene's own look
+        colorAdjustments.postExposure.Override(brightness);
+
+        motionBlur.active = !On(MotionBlur); // on: leave the scene's motion blur alone
+        motionBlur.intensity.Override(0f);
+    }
+
+    // -------- Per camera (field of view, anti-aliasing, shadows, post-processing)
+
+    private class CameraState
+    {
+        public UniversalAdditionalCameraData data;
+        public bool shadows, postProcessing;
+        public float fovBefore;
+    }
+
+    private static readonly Dictionary<Camera, CameraState> cameras = new Dictionary<Camera, CameraState>();
+
+    private static bool IsGameCamera(Camera cam) =>
+        cam != null && cam.cameraType == CameraType.Game && cam.targetTexture == null && !cam.orthographic;
+
+    private static void BeforeCamera(ScriptableRenderContext context, Camera cam)
+    {
+        if (!IsGameCamera(cam))
+            return;
+
+        if (!cameras.TryGetValue(cam, out CameraState state))
+        {
+            state = new CameraState { data = cam.GetComponent<UniversalAdditionalCameraData>() };
+            if (state.data != null)
+            {
+                state.shadows = state.data.renderShadows;
+                state.postProcessing = state.data.renderPostProcessing;
+            }
+            cameras[cam] = state;
+        }
+
+        if (state.data != null)
+        {
+            int aa = GetInt(AntiAliasing);
+            state.data.antialiasing = aa == 1 ? AntialiasingMode.FastApproximateAntialiasing
+                                    : aa == 2 ? AntialiasingMode.SubpixelMorphologicalAntiAliasing
+                                    : AntialiasingMode.None;
+            state.data.antialiasingQuality = AntialiasingQuality.High;
+            state.data.renderShadows = state.shadows && GetInt(Shadows) > 0;
+            state.data.renderPostProcessing = state.postProcessing && On(PostProcessing);
+        }
+
+        // Field of view: added on top of whatever the game set this frame (the car widens it with
+        // speed), then put back after drawing so the game's own scripts never see the change
+        state.fovBefore = cam.fieldOfView;
+        if (LocalPlayer.Transform != null)
+            cam.fieldOfView = Mathf.Clamp(state.fovBefore + Get(FieldOfView) - BaseFov, 20f, 140f);
+    }
+
+    private static void AfterCamera(ScriptableRenderContext context, Camera cam)
+    {
+        if (IsGameCamera(cam) && cameras.TryGetValue(cam, out CameraState state))
+            cam.fieldOfView = state.fovBefore;
+    }
+}

@@ -12,6 +12,13 @@ public class FPSDisplay : MonoBehaviour
 
     void Update()
     {
+        // Settings > Display > Show FPS Counter
+        bool show = GameSettings.On(GameSettings.ShowFps);
+        if (fpsDisplayText.enabled != show)
+            fpsDisplayText.enabled = show;
+        if (!show)
+            return;
+
         deltaTime += (Time.unscaledDeltaTime - deltaTime) * 0.1f;
 
         refreshTimer -= Time.unscaledDeltaTime;

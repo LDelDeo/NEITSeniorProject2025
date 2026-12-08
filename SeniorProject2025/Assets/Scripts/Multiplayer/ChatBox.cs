@@ -93,6 +93,11 @@ public class ChatBox : MonoBehaviour
             }
         }
 
+        // Settings > Gameplay > Text Chat off: no chat lines either
+        bool show = GameSettings.On(GameSettings.Chat);
+        if (linesRoot.gameObject.activeSelf != show)
+            linesRoot.gameObject.SetActive(show);
+
         FadeLines();
     }
 
@@ -108,7 +113,7 @@ public class ChatBox : MonoBehaviour
 
     private static bool CanOpen()
     {
-        return LocalPlayer.Transform != null && !PauseMenu.IsPausedNow && !OnlineOverlay.IsOpen;
+        return GameSettings.On(GameSettings.Chat) && LocalPlayer.Transform != null && !PauseMenu.IsPausedNow && !OnlineOverlay.IsOpen;
     }
 
     private void Open()

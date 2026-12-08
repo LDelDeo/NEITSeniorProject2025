@@ -1,0 +1,447 @@
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+/// <summary>
+/// The full settings screen (Display / Graphics / Audio / Controls / Gameplay tabs), opened from
+/// the "MORE SETTINGS" button on the Options panel, in the main menu and in the pause menu.
+/// Built from code like the multiplayer menu. Every change saves and applies straight away
+/// (<see cref="GameSettings"/>). Escape or Back returns to the Options panel.
+///
+/// The volume and sensitivity rows drive the Options panel's own sliders, so the two stay in step
+/// and the music player follows the same way it always has.
+/// </summary>
+public class SettingsScreen : MonoBehaviour
+{
+    private static SettingsScreen instance;
+
+    /// <summary>Open right now (the pause menu leaves Escape to it).</summary>
+    public static bool IsOpen => instance != null && instance.canvas != null && instance.canvas.gameObject.activeSelf;
+
+    private static int closedFrame = -1;
+
+    /// <summary>Escape belongs to this screen this frame (open, or just closed by that same press).</summary>
+    public static bool BlocksEscape => IsOpen || Time.frameCount == closedFrame;
+
+    private static readonly string[] TabNames = { "DISPLAY", "GRAPHICS", "AUDIO", "CONTROLS", "GAMEPLAY" };
+
+    private const float RowHeight = 76f;
+    private const float ContentWidth = 1340f;
+
+    private OptionsMenuManager options;
+    private Canvas canvas;
+    private RectTransform content;
+    private ScrollRect scroll;
+    private readonly List<Button> tabButtons = new List<Button>();
+    private RectTransform tabMarker;
+    private int tab;
+    private int openedFrame;
+    private int rowCount;
+
+    // Rows on the current tab, refreshed when a preset or reset changes several at once
+    private readonly List<System.Action> refreshers = new List<System.Action>();
+    private readonly List<string> tabKeys = new List<string>();
+
+    public static void Open(OptionsMenuManager owner)
+    {
+        if (instance == null)
+        {
+            var go = new GameObject("SettingsScreen");
+            instance = go.AddComponent<SettingsScreen>();
+            instance.Build();
+        }
+        instance.options = owner;
+        instance.openedFrame = Time.frameCount;
+        instance.canvas.gameObject.SetActive(true);
+        instance.ShowTab(instance.tab);
+    }
+
+    public static void Close()
+    {
+        if (instance != null && instance.canvas != null && instance.canvas.gameObject.activeSelf)
+        {
+            instance.canvas.gameObject.SetActive(false);
+            closedFrame = Time.frameCount;
+        }
+    }
+
+    void OnEnable() => SceneManager.sceneLoaded += OnSceneLoaded;
+    void OnDisable() => SceneManager.sceneLoaded -= OnSceneLoaded;
+    private void OnSceneLoaded(Scene scene, LoadSceneMode mode) => Close();
+
+    void Update()
+    {
+        if (!IsOpen || Time.frameCount == openedFrame)
+            return;
+        Keyboard kb = Keyboard.current;
+        if (kb != null && kb.escapeKey.wasPressedThisFrame)
+            Close();
+    }
+
+    // ---------------------------------------------------------------- Building
+
+    private void Build()
+    {
+        RuntimeUI.EnsureEventSystem();
+        canvas = RuntimeUI.CreateOverlayCanvas("SettingsCanvas", 960);
+        canvas.transform.SetParent(transform, false);
+        Vector2 mid = new Vector2(0.5f, 0.5f);
+
+        // Dim everything behind (and catch clicks so they don't reach the menu underneath)
+        Image dim = RuntimeUI.Panel("Dim", canvas.transform, mid, Vector2.zero, Vector2.zero, new Color(0f, 0f, 0f, 0.65f));
+        RuntimeUI.Stretch(dim.rectTransform);
+        dim.raycastTarget = true;
+
+        Color panelColor = RuntimeUI.PanelColor;
+        panelColor.a = Mathf.Max(panelColor.a, 0.95f);
+        Image panel = RuntimeUI.Panel("Panel", canvas.transform, mid, Vector2.zero, new Vector2(1480f, 920f), panelColor);
+        Transform p = panel.transform;
+
+        RuntimeUI.Text("Title", p, "SETTINGS", 56, mid, new Vector2(0f, 405f), new Vector2(800f, 80f));
+
+        // Tabs
+        for (int i = 0; i < TabNames.Length; i++)
+        {
+            int index = i;
+            Button b = RuntimeUI.Button("Tab" + TabNames[i], p, TabNames[i], mid,
+                new Vector2(-560f + i * 280f, 320f), new Vector2(260f, 64f), () => ShowTab(index));
+            b.GetComponentInChildren<TextMeshProUGUI>().fontSize = 30;
+            tabButtons.Add(b);
+        }
+        tabMarker = RuntimeUI.Panel("TabMarker", p, mid, new Vector2(-560f, 282f), new Vector2(220f, 6f), Color.white).rectTransform;
+
+        // Scrolling list of rows
+        Image viewportImage = RuntimeUI.Panel("Viewport", p, mid, new Vector2(0f, -15f), new Vector2(ContentWidth + 40f, 590f), new Color(0f, 0f, 0f, 0.25f));
+        RectTransform viewport = viewportImage.rectTransform;
+        viewport.gameObject.AddComponent<RectMask2D>();
+
+        content = RuntimeUI.Rect("Content", viewport, new Vector2(0.5f, 1f), Vector2.zero, new Vector2(ContentWidth, 0f));
+        content.anchorMin = new Vector2(0f, 1f);
+        content.anchorMax = new Vector2(1f, 1f);
+        content.pivot = new Vector2(0.5f, 1f);
+        content.offsetMin = new Vector2(20f, content.offsetMin.y);
+        content.offsetMax = new Vector2(-20f, content.offsetMax.y);
+
+        scroll = viewport.gameObject.AddComponent<ScrollRect>();
+        scroll.viewport = viewport;
+        scroll.content = content;
+        scroll.horizontal = false;
+        scroll.vertical = true;
+        scroll.movementType = ScrollRect.MovementType.Clamped;
+        scroll.scrollSensitivity = 40f;
+
+        // Bottom buttons
+        RuntimeUI.Button("ResetTab", p, "RESET TAB", mid, new Vector2(-230f, -385f), new Vector2(360f, 70f), ResetTab);
+        RuntimeUI.Button("Back", p, "BACK", mid, new Vector2(230f, -385f), new Vector2(360f, 70f), Close);
+        TextMeshProUGUI hint = RuntimeUI.Text("Hint", p, "Changes save automatically", 22, mid, new Vector2(0f, -440f), new Vector2(800f, 30f));
+        hint.color = new Color(1f, 1f, 1f, 0.5f);
+
+        canvas.gameObject.SetActive(false);
+    }
+
+    private void ShowTab(int index)
+    {
+        tab = index;
+        tabMarker.anchoredPosition = new Vector2(-560f + index * 280f, 282f);
+        for (int i = 0; i < tabButtons.Count; i++)
+            tabButtons[i].GetComponentInChildren<TextMeshProUGUI>().alpha = i == index ? 1f : 0.55f;
+
+        for (int i = content.childCount - 1; i >= 0; i--)
+            Destroy(content.GetChild(i).gameObject);
+        refreshers.Clear();
+        tabKeys.Clear();
+        rowCount = 0;
+
+        switch (index)
+        {
+            case 0: BuildDisplay(); break;
+            case 1: BuildGraphics(); break;
+            case 2: BuildAudio(); break;
+            case 3: BuildControls(); break;
+            default: BuildGameplay(); break;
+        }
+
+        content.sizeDelta = new Vector2(content.sizeDelta.x, rowCount * RowHeight + 10f);
+        scroll.verticalNormalizedPosition = 1f;
+    }
+
+    private void RefreshRows()
+    {
+        foreach (System.Action refresh in refreshers)
+            refresh();
+    }
+
+    private void ResetTab()
+    {
+        GameSettings.ResetToDefaults(tabKeys);
+        // The original sliders' rows on this tab
+        if (tab == 2 && options != null)
+        {
+            options.audioSlider.value = 1f;
+            options.musicSlider.value = 1f;
+        }
+        if (tab == 3 && options != null)
+            options.sensitivitySlider.value = 1f;
+        if (tab == 0 && options != null && options.fullscreenToggle != null)
+            options.fullscreenToggle.SetIsOnWithoutNotify(GameSettings.IsFullscreen);
+        RefreshRows();
+    }
+
+    // ---------------------------------------------------------------- Tabs
+
+    private void BuildDisplay()
+    {
+        Header("WINDOW");
+        Choice("Window Mode", GameSettings.WindowMode, GameSettings.WindowModeNames, v =>
+        {
+            if (options != null && options.fullscreenToggle != null)
+                options.fullscreenToggle.SetIsOnWithoutNotify(v != 2);
+        });
+
+        // Resolution: the monitor's sizes, plus "Native" (the desktop size)
+        List<Vector2Int> sizes = GameSettings.Resolutions();
+        var names = new List<string> { "Native" };
+        foreach (Vector2Int s in sizes)
+            names.Add(s.x + " x " + s.y);
+        tabKeys.Add(GameSettings.ResWidth);
+        tabKeys.Add(GameSettings.ResHeight);
+        ChoiceRow("Resolution", names.ToArray(),
+            () =>
+            {
+                var current = new Vector2Int(GameSettings.GetInt(GameSettings.ResWidth), GameSettings.GetInt(GameSettings.ResHeight));
+                return sizes.IndexOf(current) + 1; // not found (or native) = 0
+            },
+            i =>
+            {
+                Vector2Int s = i == 0 ? Vector2Int.zero : sizes[i - 1];
+                PlayerPrefs.SetFloat(GameSettings.ResHeight, s.y);
+                GameSettings.Set(GameSettings.ResWidth, s.x);
+            });
+
+        Header("PERFORMANCE");
+        ToggleRow("V-Sync", GameSettings.VSync);
+        Choice("Max Frame Rate", GameSettings.FrameCap, GameSettings.FrameCapNames);
+        ToggleRow("Show FPS Counter", GameSettings.ShowFps);
+
+        Header("VIEW");
+        SliderRow("Field of View", GameSettings.FieldOfView, 60f, 100f, true, v => Mathf.RoundToInt(v).ToString());
+        SliderRow("Brightness", GameSettings.Brightness, -1f, 1f, false, v => (v >= 0 ? "+" : "") + Mathf.RoundToInt(v * 100f) + "%");
+    }
+
+    private void BuildGraphics()
+    {
+        Header("QUALITY");
+        Choice("Quality Preset", GameSettings.Preset, GameSettings.PresetNames, _ => RefreshRows());
+        SliderRow("Render Resolution", GameSettings.RenderScale, 0.5f, 1f, false, v => Mathf.RoundToInt(v * 100f) + "%", AfterGraphicsChange);
+        Choice("Anti-Aliasing", GameSettings.AntiAliasing, GameSettings.AntiAliasingNames, AfterGraphicsChange);
+
+        Header("DETAIL");
+        Choice("Shadow Quality", GameSettings.Shadows, GameSettings.ShadowNames, AfterGraphicsChange);
+        SliderRow("Shadow Distance", GameSettings.ShadowDistance, 10f, 150f, true, v => Mathf.RoundToInt(v) + " m", AfterGraphicsChange);
+        SliderRow("Draw Distance", GameSettings.DrawDistance, 250f, 1000f, true, v => Mathf.RoundToInt(v) + " m", AfterGraphicsChange);
+        Choice("Texture Quality", GameSettings.Textures, GameSettings.TextureNames, AfterGraphicsChange);
+        Choice("Anisotropic Filtering", GameSettings.Anisotropic, GameSettings.AnisotropicNames, AfterGraphicsChange);
+
+        Header("EFFECTS");
+        ToggleRow("Post-Processing", GameSettings.PostProcessing);
+        ToggleRow("Motion Blur", GameSettings.MotionBlur);
+    }
+
+    // After a graphics row changes by hand, the preset row reads "Custom"
+    private void AfterGraphicsChange(int _) => RefreshRows();
+    private void AfterGraphicsChange(float _) => RefreshRows();
+
+    private void BuildAudio()
+    {
+        Header("VOLUME");
+        if (options != null)
+        {
+            OriginalSlider("Master Volume", options.audioSlider);
+            OriginalSlider("Music Volume", options.musicSlider);
+        }
+        ToggleRow("Mute When In Background", GameSettings.MuteInBackground);
+    }
+
+    private void BuildControls()
+    {
+        Header("MOUSE");
+        if (options != null)
+            OriginalSlider("Mouse Sensitivity", options.sensitivitySlider);
+        ToggleRow("Invert Mouse Y", GameSettings.InvertY);
+
+        Header("CAMERA");
+        ToggleRow("Camera Shake", GameSettings.CameraShake);
+        ToggleRow("Head Bob", GameSettings.HeadBob);
+    }
+
+    private void BuildGameplay()
+    {
+        Header("HUD");
+        ToggleRow("Crosshair", GameSettings.Crosshair);
+        SliderRow("Crosshair Size", GameSettings.CrosshairSize, 0.5f, 2f, false, v => Mathf.RoundToInt(v * 100f) + "%");
+
+        Header("CO-OP");
+        ToggleRow("Teammate Name Tags", GameSettings.Nameplates);
+        ToggleRow("Text Chat", GameSettings.Chat);
+    }
+
+    // ---------------------------------------------------------------- Rows
+
+    private RectTransform Row(string label)
+    {
+        RectTransform row = RuntimeUI.Rect("Row " + label, content, new Vector2(0.5f, 1f),
+            new Vector2(0f, -rowCount * RowHeight - RowHeight * 0.5f), new Vector2(ContentWidth - 40f, RowHeight - 6f));
+        row.anchorMin = new Vector2(0f, 1f);
+        row.anchorMax = new Vector2(1f, 1f);
+        row.sizeDelta = new Vector2(0f, RowHeight - 6f);
+        Image bg = row.gameObject.AddComponent<Image>();
+        bg.color = new Color(1f, 1f, 1f, rowCount % 2 == 0 ? 0.05f : 0.02f);
+        rowCount++;
+
+        RuntimeUI.Text("Label", row, label, 32, new Vector2(0f, 0.5f), new Vector2(330f, 0f), new Vector2(600f, RowHeight), TextAlignmentOptions.Left);
+        return row;
+    }
+
+    private void Header(string title)
+    {
+        RectTransform row = RuntimeUI.Rect("Header " + title, content, new Vector2(0.5f, 1f),
+            new Vector2(0f, -rowCount * RowHeight - RowHeight * 0.5f), new Vector2(0f, RowHeight));
+        row.anchorMin = new Vector2(0f, 1f);
+        row.anchorMax = new Vector2(1f, 1f);
+        row.sizeDelta = new Vector2(0f, RowHeight);
+        rowCount++;
+        TextMeshProUGUI t = RuntimeUI.Text("Title", row, title, 26, new Vector2(0f, 0f), new Vector2(330f, 20f), new Vector2(600f, 40f), TextAlignmentOptions.Left);
+        t.color = new Color(1f, 1f, 1f, 0.55f);
+    }
+
+    private static readonly Vector2 ControlAnchor = new Vector2(1f, 0.5f);
+    private const float ControlCentre = -330f; // from the row's right edge
+
+    private void ToggleRow(string label, string key) =>
+        Choice(label, key, new[] { "Off", "On" });
+
+    private void Choice(string label, string key, string[] names, System.Action<int> after = null)
+    {
+        tabKeys.Add(key);
+        ChoiceRow(label, names, () => GameSettings.GetInt(key), i =>
+        {
+            GameSettings.Set(key, i);
+            after?.Invoke(i);
+        });
+    }
+
+    // A "<  value  >" picker
+    private void ChoiceRow(string label, string[] names, System.Func<int> read, System.Action<int> write)
+    {
+        RectTransform row = Row(label);
+        TextMeshProUGUI value = RuntimeUI.Text("Value", row, "", 32, ControlAnchor, new Vector2(ControlCentre, 0f), new Vector2(380f, RowHeight));
+
+        System.Action refresh = () => value.text = names[Mathf.Clamp(read(), 0, names.Length - 1)];
+        refreshers.Add(refresh);
+        refresh();
+
+        System.Action<int> step = dir =>
+        {
+            int next = (Mathf.Clamp(read(), 0, names.Length - 1) + dir + names.Length) % names.Length;
+            write(next);
+            refresh();
+        };
+        Arrow(row, "<", ControlCentre - 240f, () => step(-1));
+        Arrow(row, ">", ControlCentre + 240f, () => step(1));
+    }
+
+    private static void Arrow(RectTransform row, string label, float x, UnityEngine.Events.UnityAction onClick)
+    {
+        Button b = RuntimeUI.Button("Arrow" + label, row, label, ControlAnchor, new Vector2(x, 0f), new Vector2(70f, 56f), onClick);
+        b.GetComponentInChildren<TextMeshProUGUI>().fontSize = 34;
+    }
+
+    private void SliderRow(string label, string key, float min, float max, bool whole, System.Func<float, string> format,
+        System.Action<float> after = null)
+    {
+        tabKeys.Add(key);
+        RectTransform row = Row(label);
+        TextMeshProUGUI value = RuntimeUI.Text("Value", row, "", 30, ControlAnchor, new Vector2(-70f, 0f), new Vector2(130f, RowHeight));
+        Slider slider = MakeSlider(row, min, max, whole);
+
+        System.Action refresh = () =>
+        {
+            float v = GameSettings.Get(key);
+            slider.SetValueWithoutNotify(v);
+            value.text = format(v);
+        };
+        refreshers.Add(refresh);
+        refresh();
+
+        slider.onValueChanged.AddListener(v =>
+        {
+            GameSettings.Set(key, v);
+            value.text = format(v);
+            after?.Invoke(v);
+        });
+    }
+
+    // A row that drives one of the Options panel's own sliders (volume, sensitivity)
+    private void OriginalSlider(string label, Slider original)
+    {
+        if (original == null)
+            return;
+        RectTransform row = Row(label);
+        TextMeshProUGUI value = RuntimeUI.Text("Value", row, "", 30, ControlAnchor, new Vector2(-70f, 0f), new Vector2(130f, RowHeight));
+        Slider slider = MakeSlider(row, original.minValue, original.maxValue, original.wholeNumbers);
+        bool isPercent = original.maxValue <= 1.001f;
+        System.Func<float, string> format = v => isPercent ? Mathf.RoundToInt(v * 100f) + "%" : v.ToString("0.0");
+
+        System.Action refresh = () =>
+        {
+            slider.SetValueWithoutNotify(original.value);
+            value.text = format(original.value);
+        };
+        refreshers.Add(refresh);
+        refresh();
+
+        slider.onValueChanged.AddListener(v =>
+        {
+            original.value = v; // runs the Options panel's own listener (saves and applies)
+            value.text = format(v);
+        });
+    }
+
+    private static Slider MakeSlider(RectTransform row, float min, float max, bool whole)
+    {
+        Vector2 mid = new Vector2(0.5f, 0.5f);
+        RectTransform holder = RuntimeUI.Rect("Slider", row, ControlAnchor, new Vector2(ControlCentre - 30f, 0f), new Vector2(420f, 26f));
+
+        Image background = RuntimeUI.Panel("Background", holder, mid, Vector2.zero, Vector2.zero, RuntimeUI.FieldColor);
+        RuntimeUI.Stretch(background.rectTransform);
+        background.raycastTarget = true;
+
+        RectTransform fillArea = RuntimeUI.Rect("Fill Area", holder, mid, Vector2.zero, Vector2.zero);
+        RuntimeUI.Stretch(fillArea);
+        Image fill = RuntimeUI.Panel("Fill", fillArea, mid, Vector2.zero, Vector2.zero, MultiplayerUIStyle.Current.buttonColor);
+        fill.rectTransform.anchorMin = Vector2.zero;
+        fill.rectTransform.anchorMax = new Vector2(0f, 1f);
+        fill.rectTransform.sizeDelta = Vector2.zero;
+
+        RectTransform handleArea = RuntimeUI.Rect("Handle Slide Area", holder, mid, Vector2.zero, Vector2.zero);
+        RuntimeUI.Stretch(handleArea);
+        handleArea.offsetMin = new Vector2(12f, 0f);
+        handleArea.offsetMax = new Vector2(-12f, 0f);
+        Image handle = RuntimeUI.Panel("Handle", handleArea, mid, Vector2.zero, new Vector2(24f, 44f), Color.white);
+        handle.rectTransform.anchorMin = new Vector2(0f, 0.5f);
+        handle.rectTransform.anchorMax = new Vector2(0f, 0.5f);
+
+        Slider slider = holder.gameObject.AddComponent<Slider>();
+        slider.direction = UnityEngine.UI.Slider.Direction.LeftToRight;
+        slider.fillRect = fill.rectTransform;
+        slider.handleRect = handle.rectTransform;
+        slider.targetGraphic = handle;
+        slider.minValue = min;
+        slider.maxValue = max;
+        slider.wholeNumbers = whole;
+        return slider;
+    }
+}

@@ -82,6 +82,18 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
 
 - Big map (Tab): each teammate's name is written above their arrow, in their colour.
 
+**Settings screen (Options > MORE SETTINGS, main menu and pause menu)**
+- Five tabs, everything saves on change and survives New Game (`GameSettings`, `SettingsScreen`):
+  - Display: window mode (fullscreen / borderless / windowed), resolution, V-Sync, max frame rate,
+    field of view (60-100), brightness, FPS counter on/off.
+  - Graphics: quality preset (Low / Medium / High / Ultra / Custom), render resolution, anti-aliasing
+    (FXAA, SMAA, MSAA 2x/4x), shadow quality and distance, draw distance (250-1000 m, fog follows),
+    texture quality, anisotropic filtering, post-processing, motion blur.
+  - Audio: master and music (same sliders as the Options panel), mute when the game is in the background.
+  - Controls: mouse sensitivity, invert Y, camera shake, head bob.
+  - Gameplay: crosshair on/off and size, teammate name tags, text chat on/off.
+- Reset Tab, Back, and Escape to return. The old fullscreen toggle and the new window mode stay in step.
+
 **Living city (respawns out of sight)**
 - Pedestrians that die come back 30 s later at their start or one of their waypoints, walking their
   usual route (`NPCRespawner`, sets itself up).
@@ -166,6 +178,9 @@ Highest risk first.
     car paint, death and medical bill. A lot of shared code changed (e.g. every save call now goes
     through `GameSave`).
 11. **4-player session**: frame rate and network with four players, crimes and cars at once.
+11b. **Settings screen**: every row in each tab (window mode and resolution need a built game, not
+    the editor), presets switch the graphics rows, Escape in the pause menu closes only the settings.
+    Field of view on foot and in the car; brightness needs post-processing on.
 12. **Known gaps**: late joiners spawn at the station rather than near the team; you can't ride in
     or drive a teammate's car; running over a teammate doesn't hurt them.
 

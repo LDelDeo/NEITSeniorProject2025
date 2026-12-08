@@ -45,20 +45,20 @@ public class PauseMenu : MonoBehaviour
 
         inputModule = FindFirstObjectByType<InputSystemUIInputModule>();
 
-        bool isFullscreen = GameSave.GetInt("Fullscreen", 1) == 1;
-        Screen.fullScreen = isFullscreen;
-
+        // (The window itself is set up by GameSettings when the game starts)
         if (fullscreenToggle != null)
         {
-            fullscreenToggle.SetIsOnWithoutNotify(isFullscreen);
+            fullscreenToggle.SetIsOnWithoutNotify(GameSettings.IsFullscreen);
             fullscreenToggle.onValueChanged.AddListener(OnFullscreenToggled);
         }
     }
 
     void Update()
     {
-        // (Escape while typing in the chat just closes the chat)
-        if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame && !ChatBox.BlocksKeys)
+        // (Escape while typing in the chat just closes the chat, and on the settings screen it
+        // goes back to the options)
+        if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame && !ChatBox.BlocksKeys
+            && !SettingsScreen.BlocksEscape)
         {
             if (isPaused) Resume();
             else Pause();
@@ -170,19 +170,7 @@ public class PauseMenu : MonoBehaviour
 
     public void OnFullscreenToggled(bool isFullscreen)
     {
-        if (isFullscreen)
-        {
-            Screen.fullScreenMode = FullScreenMode.FullScreenWindow;
-            Screen.fullScreen = true;
-        }
-        else
-        {
-            Screen.fullScreenMode = FullScreenMode.Windowed;
-            Screen.SetResolution(1280, 720, false); 
-        }
-
-        GameSave.SetInt("Fullscreen", isFullscreen ? 1 : 0);
-        GameSave.Save();
+        GameSettings.Set(GameSettings.WindowMode, isFullscreen ? 1 : 2);
     }
 
 }

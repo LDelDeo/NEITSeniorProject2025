@@ -19,8 +19,10 @@ public static class GameAudio
     /// <summary>Volume for a music AudioSource (the master is applied on top by the listener).</summary>
     public static float Music => Curve(GameSave.GetFloat(MusicKey, 1f));
 
-    /// <summary>Puts the saved master volume on the listener.</summary>
-    public static void ApplyMaster() => AudioListener.volume = Curve(GameSave.GetFloat(MasterKey, 1f));
+    /// <summary>Puts the saved master volume on the listener (silent while the game is in the
+    /// background, if that setting is on).</summary>
+    public static void ApplyMaster() =>
+        AudioListener.volume = GameSettings.MutedInBackground ? 0f : Curve(GameSave.GetFloat(MasterKey, 1f));
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     private static void ApplyOnStart()

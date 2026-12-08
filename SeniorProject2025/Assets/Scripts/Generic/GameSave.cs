@@ -141,7 +141,9 @@ public static class GameSave
         var keepFloats = new Dictionary<string, float>();
         var keepInts = new Dictionary<string, int>();
         var keepStrings = new Dictionary<string, string>();
-        foreach (string key in SharedKeys)
+        var keep = new List<string>(SharedKeys);
+        keep.AddRange(GameSettings.AllKeys); // the Settings screen's options
+        foreach (string key in keep)
         {
             if (!PlayerPrefs.HasKey(key))
                 continue;

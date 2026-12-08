@@ -111,6 +111,8 @@ public class FPController : MonoBehaviour
 
         float mouseX = Input.GetAxis("Mouse X") * mouseSensitivity;
         float mouseY = Input.GetAxis("Mouse Y") * mouseSensitivity;
+        if (GameSettings.On(GameSettings.InvertY))
+            mouseY = -mouseY;
 
         xRotation -= mouseY;
         xRotation = Mathf.Clamp(xRotation, -90f, 90f);
@@ -157,6 +159,8 @@ public class FPController : MonoBehaviour
             bobTimer = Mathf.Repeat(bobTimer + Time.deltaTime * currentBobSpeed, Mathf.PI * 2f);
             float wave = Mathf.Sin(bobTimer);
             bobAndSwayOffset = new Vector3(wave * swayAmount, wave * bobAmount, 0f);
+            if (!GameSettings.On(GameSettings.HeadBob))
+                bobAndSwayOffset = Vector3.zero;
         }
         else
         {

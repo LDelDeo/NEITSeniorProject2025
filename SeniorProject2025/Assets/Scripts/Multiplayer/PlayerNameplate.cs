@@ -127,7 +127,7 @@ public class PlayerNameplate : MonoBehaviour
             return;
 
         Vector3 toCamera = transform.position - cachedCamera.transform.position;
-        bool inRange = toCamera.sqrMagnitude < HideDistance * HideDistance;
+        bool inRange = toCamera.sqrMagnitude < HideDistance * HideDistance && GameSettings.On(GameSettings.Nameplates);
         if (visualRoot.gameObject.activeSelf != inRange)
             visualRoot.gameObject.SetActive(inRange);
         if (!inRange)

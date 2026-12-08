@@ -170,6 +170,9 @@ public class RemoteCar : MonoBehaviour
             return;
         if (cachedCamera == null || !cachedCamera.isActiveAndEnabled)
             cachedCamera = Camera.main;
+        bool showTag = GameSettings.On(GameSettings.Nameplates);
+        if (nameTag.enabled != showTag)
+            nameTag.enabled = showTag;
         Transform t = nameTag.transform;
         t.position = transform.position + Vector3.up * TagHeight;
         if (cachedCamera != null)

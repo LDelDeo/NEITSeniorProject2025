@@ -192,6 +192,23 @@ public class FPShooting : MonoBehaviour
         }
 
         reticle.color = onTarget ? Color.red : Color.white;
+        ApplyCrosshairSettings();
+    }
+
+    // Settings > Gameplay: crosshair on/off and size
+    private Vector3 reticleBaseScale = Vector3.zero;
+
+    private void ApplyCrosshairSettings()
+    {
+        bool show = GameSettings.On(GameSettings.Crosshair);
+        if (reticle.enabled != show)
+            reticle.enabled = show;
+        if (reticleBaseScale == Vector3.zero)
+            reticleBaseScale = reticle.rectTransform.localScale; // as built in the prefab
+        Vector3 scale = reticleBaseScale * GameSettings.Get(GameSettings.CrosshairSize);
+        scale.z = reticleBaseScale.z;
+        if ((reticle.rectTransform.localScale - scale).sqrMagnitude > 0.000001f)
+            reticle.rectTransform.localScale = scale;
     }
 
     private static bool IsBatonTarget(Collider col)
@@ -549,6 +566,9 @@ public class FPShooting : MonoBehaviour
 
     private IEnumerator ShakeCamera()
     {
+        if (!GameSettings.On(GameSettings.CameraShake))
+            yield break;
+
         float elapsed = 0f;
 
         while (elapsed < shakeDuration)
