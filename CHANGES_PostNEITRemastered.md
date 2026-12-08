@@ -80,6 +80,8 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
 - City name banner shows at most once every 30 s per city (no replays on a border); the ambience
   no longer restarts when crossing back and forth.
 
+- Big map (Tab): each teammate's name is written above their arrow, in their colour.
+
 **Living city (respawns out of sight)**
 - Pedestrians that die come back 30 s later at their start or one of their waypoints, walking their
   usual route (`NPCRespawner`, sets itself up).
