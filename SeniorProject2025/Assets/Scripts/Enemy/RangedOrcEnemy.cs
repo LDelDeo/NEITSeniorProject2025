@@ -5,8 +5,10 @@ public class RangedOrcEnemy : MonoBehaviour
 {
     [Header("Enemy Values")]
     private float health;
-    private float maxHealth = 4.5f;
-    private float attackDamage = 35.0f;
+    // Tier 3 enemy: tough on purpose, so damage and max health upgrades matter.
+    // Base gun damage needs 12 hits; a fully upgraded gun (6x) needs 2.
+    private float maxHealth = 12f;
+    private float attackDamage = 50.0f; // 4 hits with no health upgrades, 10 at max health
     public bool isHostile = false;
 
     [Header("Script & Player Grabs")]

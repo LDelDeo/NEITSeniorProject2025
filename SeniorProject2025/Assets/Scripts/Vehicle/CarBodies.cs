@@ -50,6 +50,7 @@ public class CarBodies : MonoBehaviour
         }
 
         selectedCar.SetActive(true);
+        CarPaint.ApplySaved(selectedCar, selectedCar.name); // paint job from the car shop
 
         // The Hanna-R7 model has its own wheels, so hide the shared ones for it
         bool showSharedWheels = selectedCar.name != "Hanna-R7";

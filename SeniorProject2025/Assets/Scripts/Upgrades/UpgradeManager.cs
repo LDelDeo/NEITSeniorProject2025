@@ -31,6 +31,13 @@ public class UpgradeManager : MonoBehaviour
     public TMP_Text ammoLevelText;
     public Button ammoUpgradeButton;
 
+    [Header("UI - Max Health (built from the gun damage row if left empty)")]
+    public TMP_Text healthCostText;
+    public TMP_Text healthLevelText;
+    public Button healthUpgradeButton;
+    public Slider healthSlider;
+    public Animator animHealth;
+
     [Header("Upgrade Effects")]
     public AudioSource upgradeSoundEffects;
     public AudioClip upgradeSound;
@@ -38,16 +45,15 @@ public class UpgradeManager : MonoBehaviour
     public Animator animBaton;
     public Animator animAmmo;
 
-    private readonly float[] gunDamageLevels = { 1f, 1.5f, 2f, 2.5f };
-    private readonly float[] batonDamageLevels = { 1f, 2f, 3f, 4f };
-    private int maxUpgradeLevel = 3;
+    // Levels, effects and costs live in UpgradeLevels so the game uses the same numbers
+    private const int maxUpgradeLevel = UpgradeLevels.MaxDamageLevel;
+    private const int MaxHealthLevel = UpgradeLevels.MaxHealthLevel;
+    private const int MaxAmmoLevel = UpgradeLevels.MaxAmmoLevel;
 
     private int gunLevel;
     private int batonLevel;
     private int ammoLevel;
-
-    private int baseCost = 300;
-    private const int MaxAmmoLevel = 99;
+    private int healthLevel;
 
     void Start()
     {
@@ -61,6 +67,7 @@ public class UpgradeManager : MonoBehaviour
             PlayerPrefs.Save();
         }
 
+        BuildHealthRow();
         LoadUpgrades();
         UpdateUI();
         CheckAchievements(); // In case the gun was maxed before achievements existed
@@ -82,7 +89,7 @@ public class UpgradeManager : MonoBehaviour
         {
             playerData.credits -= cost;
             gunLevel++;
-            playerStats.playerRangedDamage = gunDamageLevels[gunLevel];
+            playerStats.playerRangedDamage = UpgradeLevels.GunDamage(gunLevel);
             upgradeSoundEffects.PlayOneShot(upgradeSound);
             animGun.SetTrigger("upgrade");
             SaveUpgrades();
@@ -101,7 +108,7 @@ public class UpgradeManager : MonoBehaviour
         {
             playerData.credits -= cost;
             batonLevel++;
-            playerStats.playerMeleeDamage = batonDamageLevels[batonLevel];
+            playerStats.playerMeleeDamage = UpgradeLevels.BatonDamage(batonLevel);
             upgradeSoundEffects.PlayOneShot(upgradeSound);
             animBaton.SetTrigger("upgrade");
             SaveUpgrades();
@@ -114,7 +121,7 @@ public class UpgradeManager : MonoBehaviour
         if (ammoLevel >= MaxAmmoLevel)
             return;
 
-        int cost = GetUpgradeCost(ammoLevel);
+        int cost = UpgradeLevels.AmmoCost(ammoLevel);
         if (playerData.credits >= cost)
         {
             playerData.credits -= cost;
@@ -126,6 +133,82 @@ public class UpgradeManager : MonoBehaviour
         }
     }
 
+    public void UpgradeMaxHealth()
+    {
+        if (healthLevel >= MaxHealthLevel)
+            return;
+
+        int cost = GetUpgradeCost(healthLevel);
+        if (playerData.credits >= cost)
+        {
+            playerData.credits -= cost;
+            healthLevel++;
+            playerStats.maxHealth = UpgradeLevels.MaxHealth(healthLevel);
+            upgradeSoundEffects.PlayOneShot(upgradeSound);
+            if (animHealth != null)
+                animHealth.SetTrigger("upgrade");
+            SaveUpgrades();
+            UpdateUI();
+        }
+    }
+
+    /// <summary>
+    /// The store scene only has rows for gun damage, baton damage and ammo. If no health row was
+    /// set up in the scene, copy the gun damage row (button, text and slider) and place the copy
+    /// one row above it, in the empty space under the title.
+    /// </summary>
+    private void BuildHealthRow()
+    {
+        if (healthUpgradeButton != null || gunUpgradeButton == null || gunLevelText == null)
+            return;
+
+        // One row's spacing in each column, from the gun row to the baton row
+        Vector2 Step(Component gun, Component baton)
+        {
+            if (gun == null || baton == null)
+                return new Vector2(0f, 72f);
+            return ((RectTransform)gun.transform).anchoredPosition - ((RectTransform)baton.transform).anchoredPosition;
+        }
+
+        GameObject Copy(Component original, Vector2 step, string name)
+        {
+            GameObject copy = Instantiate(original.gameObject, original.transform.parent);
+            copy.name = name;
+            ((RectTransform)copy.transform).anchoredPosition = ((RectTransform)original.transform).anchoredPosition + step;
+            return copy;
+        }
+
+        // Button
+        GameObject button = Copy(gunUpgradeButton, Step(gunUpgradeButton, batonUpgradeButton), "UpgradeMaxHealthBtn");
+        healthUpgradeButton = button.GetComponent<Button>();
+        healthUpgradeButton.onClick = new Button.ButtonClickedEvent(); // drop the copied "upgrade gun" click
+        healthUpgradeButton.onClick.AddListener(UpgradeMaxHealth);
+
+        // Title + level + cost texts (the gun row's title object holds the other two)
+        Transform gunRow = gunLevelText.transform.parent;
+        Transform batonRow = batonLevelText != null ? batonLevelText.transform.parent : null;
+        GameObject row = Copy(gunRow, Step(gunRow, batonRow), "UpgradeMaxHealthTxt");
+        TMP_Text title = row.GetComponent<TMP_Text>();
+        if (title != null)
+            title.text = "Max Health";
+        Transform level = row.transform.Find(gunLevelText.name);
+        if (level != null)
+        {
+            healthLevelText = level.GetComponent<TMP_Text>();
+            animHealth = level.GetComponent<Animator>();
+        }
+        if (gunCostText != null)
+        {
+            Transform cost = row.transform.Find(gunCostText.name);
+            if (cost != null)
+                healthCostText = cost.GetComponent<TMP_Text>();
+        }
+
+        // Progress bar
+        if (gunDamageSlider != null)
+            healthSlider = Copy(gunDamageSlider, Step(gunDamageSlider, batonDamageSlider), "MaxHealthSlider").GetComponent<Slider>();
+    }
+
     public void OnExit()
     {
         SceneHelper.SaveAndLoadScene("MainScene");
@@ -133,7 +216,7 @@ public class UpgradeManager : MonoBehaviour
 
     private int GetUpgradeCost(int level)
     {
-        return baseCost + (level * 100);
+        return UpgradeLevels.Cost(level);
     }
 
     private void UpdateUI()
@@ -247,9 +330,51 @@ public class UpgradeManager : MonoBehaviour
         else
         {
             if (ammoCostText != null)
-                ammoCostText.text = $"Cost: {GetUpgradeCost(ammoLevel)}";
+                ammoCostText.text = $"Cost: {UpgradeLevels.AmmoCost(ammoLevel)}";
             if (ammoUpgradeButton != null)
-                ammoUpgradeButton.interactable = playerData.credits >= GetUpgradeCost(ammoLevel);
+                ammoUpgradeButton.interactable = playerData.credits >= UpgradeLevels.AmmoCost(ammoLevel);
+        }
+
+        // Max health
+        if (healthLevelText != null)
+        {
+            if (healthLevel >= MaxHealthLevel)
+            {
+                healthLevelText.text = "MAX";
+                healthLevelText.color = Color.green;
+            }
+            else
+            {
+                healthLevelText.text = $"Level: {healthLevel}";
+                healthLevelText.color = Color.white;
+            }
+        }
+
+        if (healthLevel >= MaxHealthLevel)
+        {
+            if (healthUpgradeButton != null)
+            {
+                Destroy(healthUpgradeButton.gameObject);
+                healthUpgradeButton = null;
+            }
+            if (healthCostText != null)
+            {
+                Destroy(healthCostText.gameObject);
+                healthCostText = null;
+            }
+        }
+        else
+        {
+            if (healthCostText != null)
+                healthCostText.text = $"Cost: {GetUpgradeCost(healthLevel)}";
+            if (healthUpgradeButton != null)
+                healthUpgradeButton.interactable = playerData.credits >= GetUpgradeCost(healthLevel);
+        }
+
+        if (healthSlider != null)
+        {
+            healthSlider.maxValue = MaxHealthLevel;
+            healthSlider.value = healthLevel;
         }
 
         if (gunDamageSlider != null)
@@ -276,6 +401,7 @@ public class UpgradeManager : MonoBehaviour
         PlayerPrefs.SetInt("GunLevel", gunLevel);
         PlayerPrefs.SetInt("BatonLevel", batonLevel);
         PlayerPrefs.SetInt("AmmoLevel", ammoLevel);
+        PlayerPrefs.SetInt("HealthLevel", healthLevel);
         PlayerPrefs.SetInt("Credits", playerData.credits);
         PlayerPrefs.Save();
     }
@@ -285,10 +411,12 @@ public class UpgradeManager : MonoBehaviour
         gunLevel = PlayerPrefs.GetInt("GunLevel", 0);
         batonLevel = PlayerPrefs.GetInt("BatonLevel", 0);
         ammoLevel = PlayerPrefs.GetInt("AmmoLevel", 0);
+        healthLevel = UpgradeLevels.HealthLevel;
         playerData.credits = PlayerPrefs.GetInt("Credits", 0);
 
-        playerStats.playerRangedDamage = gunDamageLevels[Mathf.Clamp(gunLevel, 0, maxUpgradeLevel)];
-        playerStats.playerMeleeDamage = batonDamageLevels[Mathf.Clamp(batonLevel, 0, maxUpgradeLevel)];
+        playerStats.playerRangedDamage = UpgradeLevels.GunDamage(gunLevel);
+        playerStats.playerMeleeDamage = UpgradeLevels.BatonDamage(batonLevel);
+        playerStats.maxHealth = UpgradeLevels.MaxHealth(healthLevel);
     }
 
     public void ResetUpgrades()
@@ -296,14 +424,17 @@ public class UpgradeManager : MonoBehaviour
         gunLevel = 0;
         batonLevel = 0;
         ammoLevel = 0;
+        healthLevel = 0;
 
         PlayerPrefs.DeleteKey("GunLevel");
+        PlayerPrefs.DeleteKey("HealthLevel");
         PlayerPrefs.DeleteKey("BatonLevel");
         PlayerPrefs.DeleteKey("AmmoLevel");
         PlayerPrefs.DeleteKey("Bullets");
 
         playerStats.playerRangedDamage = 1f;
         playerStats.playerMeleeDamage = 1f;
+        playerStats.maxHealth = UpgradeLevels.BaseMaxHealth;
         playerStats.bullets = 16;
 
         PlayerPrefs.Save();

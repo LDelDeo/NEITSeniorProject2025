@@ -199,6 +199,25 @@ public class CarShopUI : MonoBehaviour
         }
 
         DisplayCar(defaultCar);
+
+        // Paint shop (built in code, under the car list)
+        CarPaintShop.Create(this);
+    }
+
+    public PlayerData Data => playerData;
+    public GameObject CurrentDisplayCar => currentDisplayCar;
+
+    /// <summary>Shows the currently selected car on the stand and returns its name.</summary>
+    public string ShowSelectedCar()
+    {
+        string selectedName = PlayerPrefs.GetString("SelectedCar", "");
+        GameObject car = purchaseableCars.FirstOrDefault(c => c.name == selectedName);
+        if (car == null && purchaseableCars.Length > 0)
+            car = purchaseableCars[0];
+        if (car == null)
+            return "";
+        DisplayCar(car);
+        return car.name;
     }
 
     private void Update()
@@ -272,6 +291,7 @@ public class CarShopUI : MonoBehaviour
         currentDisplayCar = Instantiate(carPrefab, displayAnchor.position, displayAnchor.rotation, displayAnchor);
         currentDisplayCar.transform.localPosition = Vector3.zero;
         currentDisplayCar.transform.localRotation = Quaternion.identity;
+        CarPaint.ApplySaved(currentDisplayCar, carPrefab.name);
     }
 
     private void RefreshSelectButtons()

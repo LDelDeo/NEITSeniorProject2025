@@ -358,12 +358,8 @@ public class BlackjackManager : MonoBehaviour
             yield break;
         }
 
-        // Dealer already beats player without drawing
-        if (dealerTotal > playerTotal && dealerTotal <= 21)
-        {
-            yield return StartCoroutine(EndGame(false));
-            yield break;
-        }
+        // No early stand when ahead: the dealer always draws to 17 (house rules), even if that
+        // risks busting. Standing on e.g. 15 just because it beat the player's 14 was unfair.
         yield return new WaitForSeconds(2f);
         // Dealer hits on soft 17 or if under 17
         while (GetHandValue(dealerHand) < 17 || IsSoft17(dealerHand))

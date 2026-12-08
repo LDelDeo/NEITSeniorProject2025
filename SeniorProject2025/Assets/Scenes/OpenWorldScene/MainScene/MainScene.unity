@@ -448583,7 +448583,7 @@ MonoBehaviour:
   tierThreeXP: 600
   tierOneCredits: 25
   tierTwoCredits: 95
-  tierThreeCredits: 145
+  tierThreeCredits: 750
   failedXP: 5
   failedCredits: 0
 --- !u!114 &1532029135

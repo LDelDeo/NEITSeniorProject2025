@@ -29,6 +29,14 @@ public class RideTheBusGameManager : MonoBehaviour
     [Header("Game Values")]
     private float currentMultiplier = 1f;
 
+    // Payout per stage, as a multiple of the bet. Higher/lower and inside/outside can be played
+    // well above 50% odds, so the old 4x / 8x / 35x paid out far more than they cost.
+    [Header("Payouts (x bet)")]
+    [SerializeField] private float redBlackMultiplier = 2f;
+    [SerializeField] private float higherLowerMultiplier = 3f;
+    [SerializeField] private float insideOutsideMultiplier = 4.5f;
+    [SerializeField] private float suitMultiplier = 15f;
+
     [Header("Sound Effects")]
     public AudioSource audioSource;
     public AudioClip placeBetSFX;
@@ -211,7 +219,7 @@ public class RideTheBusGameManager : MonoBehaviour
         if (correct)
         {
             SetGameState(GameState.HigherOrLower);
-            currentMultiplier = 2f;
+            currentMultiplier = redBlackMultiplier;
             cashOutButton.gameObject.SetActive(true);
             cashOutText.gameObject.SetActive(true);
             UpdateCashOutText();
@@ -237,7 +245,7 @@ public class RideTheBusGameManager : MonoBehaviour
         if (correct)
         {
             SetGameState(GameState.InsideOrOutside);
-            currentMultiplier = 4f;
+            currentMultiplier = higherLowerMultiplier;
             UpdateCashOutText();
         }
         else
@@ -266,7 +274,7 @@ public class RideTheBusGameManager : MonoBehaviour
         if (correct)
         {
             SetGameState(GameState.GuessSuit);
-            currentMultiplier = 8f; 
+            currentMultiplier = insideOutsideMultiplier;
             UpdateCashOutText();
         }
         else
@@ -287,7 +295,7 @@ public class RideTheBusGameManager : MonoBehaviour
 
         if (correct)
         {
-            int winnings = betAmount * 35;
+            int winnings = Mathf.RoundToInt(betAmount * suitMultiplier);
             Credits += winnings;
             UpdateCreditsUI();
             feedbackText.text = "You won! +" + winnings + " credits.";

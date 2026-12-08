@@ -24,7 +24,7 @@ public class CrimeCompletion : MonoBehaviour
 
     public int tierOneCredits = 25;
     public int tierTwoCredits = 95;
-    public int tierThreeCredits = 145;
+    public int tierThreeCredits = 750; // big payday: tier 3 is where upgrades get paid for
 
     public int failedXP = 5;
     public int failedCredits = 0;

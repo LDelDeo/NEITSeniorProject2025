@@ -78,8 +78,6 @@ public class FPShooting : MonoBehaviour
     private const int BulletsPerAmmoLevel = 2;
     private const int LowAmmoWarning = 3;
 
-    private static readonly float[] GunDamageLevels = { 1f, 1.5f, 2f, 2.5f };
-    private static readonly float[] BatonDamageLevels = { 1f, 2f, 3f, 4f };
 
     private bool HasAmmo => playerStats.bullets > 0;
 
@@ -404,14 +402,12 @@ public class FPShooting : MonoBehaviour
 
     private float LoadRangedDamage()
     {
-        int gunLevel = PlayerPrefs.GetInt("GunLevel", 0);
-        return GunDamageLevels[Mathf.Clamp(gunLevel, 0, GunDamageLevels.Length - 1)];
+        return UpgradeLevels.GunDamage(UpgradeLevels.GunLevel);
     }
 
     private float LoadMeleeDamage()
     {
-        int batonLevel = PlayerPrefs.GetInt("BatonLevel", 0);
-        return BatonDamageLevels[Mathf.Clamp(batonLevel, 0, BatonDamageLevels.Length - 1)];
+        return UpgradeLevels.BatonDamage(UpgradeLevels.BatonLevel);
     }
 
     private void Reload()

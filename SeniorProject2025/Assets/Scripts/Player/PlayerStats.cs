@@ -35,5 +35,6 @@ public class PlayerStats : MonoBehaviour
     void Awake()
     {
         LocalPlayer.Register(this);
+        maxHealth = UpgradeLevels.MaxHealth(UpgradeLevels.HealthLevel); // max health upgrade
     }
 }

@@ -184,6 +184,7 @@ public class PlayerData : MonoBehaviour
         PlayerPrefs.DeleteKey("AmmoLevel");
         PlayerPrefs.DeleteKey("GunLevel");
         PlayerPrefs.DeleteKey("BatonLevel");
+        PlayerPrefs.DeleteKey("HealthLevel");
         PlayerPrefs.DeleteKey("Bullets");
         PlayerPrefs.DeleteKey("HasStarted");
         PlayerPrefs.DeleteKey("TimeOfDay");
@@ -202,6 +203,7 @@ public class PlayerData : MonoBehaviour
         playerStats.bullets = 16;
         playerStats.playerRangedDamage = 1f;
         playerStats.playerMeleeDamage = 1f;
+        playerStats.maxHealth = UpgradeLevels.BaseMaxHealth;
 
         PlayerPrefs.SetInt("ResetUpgrades", 1);
         PlayerPrefs.Save();
