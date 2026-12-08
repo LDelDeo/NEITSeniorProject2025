@@ -149,7 +149,10 @@ public static class MultiplayerSetup
                 clip.lockRootHeightY = true;
                 clip.lockRootPositionXZ = true;
                 clip.keepOriginalOrientation = true;
-                clip.keepOriginalPositionY = true;
+                // Height "Based Upon: Feet": keeps the feet on the ground in every clip. The idle
+                // clip's original root height is higher than walk/run, so it floated.
+                clip.keepOriginalPositionY = false;
+                clip.heightFromFeet = true;
                 clip.keepOriginalPositionXZ = true;
             }
             importer.clipAnimations = clips;
