@@ -218,8 +218,8 @@ public class MultiplayerSession : MonoBehaviour
     // ---------------------------------------------------------------- Scene rules while online
 
     /// <summary>
-    /// Casino, shops and upgrade scenes are separate scenes, which would pull you out of the shared city.
-    /// They become in-world overlays in a later phase; until then they're blocked while online.
+    /// Any other scene would pull you out of the shared city. Casino, shops and upgrades open on top of
+    /// the city instead (see OnlineOverlay); anything else is blocked while online.
     /// Returns true if the load was blocked.
     /// </summary>
     public static bool BlockSceneLoadIfOnline(string sceneName)
@@ -293,6 +293,7 @@ public class MultiplayerSession : MonoBehaviour
     {
         Session = null;
         CrimeNet.Reset(); // shared crime ids belong to that session
+        OnlineOverlay.Reset();
 
         if (leavingOnPurpose || Time.unscaledTime < ignoreStopUntil)
             return;

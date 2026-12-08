@@ -14,6 +14,12 @@ public class CarBodies : MonoBehaviour
 
     private void Start()
     {
+        ApplySelected();
+    }
+
+    /// <summary>Shows the selected car with its paint (again after the car shop, online).</summary>
+    public void ApplySelected()
+    {
         // Load selected car name
         string selectedCarName = PlayerPrefs.GetString("SelectedCar", "");
 

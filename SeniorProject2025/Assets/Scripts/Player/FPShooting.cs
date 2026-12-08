@@ -429,6 +429,14 @@ public class FPShooting : MonoBehaviour
         PlayerPrefs.Save();
     }
 
+    /// <summary>Online, after the upgrade store closes on top of the city: pick up the new levels.</summary>
+    public void ReloadUpgrades()
+    {
+        playerStats.playerRangedDamage = LoadRangedDamage();
+        playerStats.playerMeleeDamage = LoadMeleeDamage();
+        playerStats.bullets = Mathf.Min(playerStats.bullets, GetMaxBullets());
+    }
+
     public int GetMaxBullets()
     {
         int ammoLevel = PlayerPrefs.GetInt("AmmoLevel", 0); // from UpgradeManager

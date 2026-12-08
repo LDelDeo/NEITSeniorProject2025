@@ -142,10 +142,14 @@ public static class CrimeNet
 
         if (paid)
         {
-            CrimeCompletion completion = Object.FindFirstObjectByType<CrimeCompletion>();
-            if (completion != null && LocalPlayer.Transform != null)
-                completion.CrimeStopped(xp, credits, incorrect, tier);
-            CrimeCompletion.TryGetRecentStop(out _); // that payout was ours, not a crime ending here
+            // In a shop or casino game: show the reward screen when you come back out
+            OnlineOverlay.WhenClosed(() =>
+            {
+                CrimeCompletion completion = Object.FindFirstObjectByType<CrimeCompletion>();
+                if (completion != null && LocalPlayer.Transform != null)
+                    completion.CrimeStopped(xp, credits, incorrect, tier);
+                CrimeCompletion.TryGetRecentStop(out _); // that payout was ours, not a crime ending here
+            });
         }
     }
 

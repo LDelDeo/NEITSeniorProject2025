@@ -221,6 +221,7 @@ public partial class NetworkPlayer : NetworkBehaviour
             Destroy(nameplate.gameObject);
         if (mapMarker != null)
             Destroy(mapMarker.gameObject);
+        DestroyRemoteCar();
 
         RosterChanged?.Invoke();
     }
@@ -293,6 +294,11 @@ public partial class NetworkPlayer : NetworkBehaviour
             FollowLocalRig();
             if (IsServer)
                 EnemySync.HostTick(); // host: send the shared enemies' positions
+            SyncOwnCar();
+        }
+        else
+        {
+            UpdateRemoteCar();
         }
 
         WatchForTeleport();
@@ -335,7 +341,7 @@ public partial class NetworkPlayer : NetworkBehaviour
             PlayerName.Value = new FixedString32Bytes(wanted);
 
         Transform rig = LocalPlayer.Transform;
-        SetIfChanged(InCity, rig != null);
+        SetIfChanged(InCity, rig != null && !OnlineOverlay.IsOpen); // in a shop or casino game: "inside"
         if (rig == null)
             return;
 

@@ -24,7 +24,7 @@ public static class EnemyTargets
 
         GameObject local = LocalPlayer.GameObject;
         PlayerStats stats = LocalPlayer.Stats;
-        if (local != null && (stats == null || !stats.isRespawning) && !LocalPlayer.IsInCar)
+        if (local != null && (stats == null || !stats.isRespawning) && !LocalPlayer.IsInCar && !OnlineOverlay.IsOpen)
             Consider(local, from, current, ref best, ref bestDistance, ref currentDistance);
 
         foreach (NetworkPlayer p in NetworkPlayer.All)

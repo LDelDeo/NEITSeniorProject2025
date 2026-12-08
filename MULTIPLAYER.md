@@ -1,4 +1,4 @@
-# Online co-op, Phases 1 to 3: lobby, players, combat and shared crimes
+# Online co-op, Phases 1 to 4: lobby, players, combat, shared crimes, cars and shops
 
 Branch: `claude/project-thread-0e619c` (based on `PostNEITRemastered`). `main` and `PostNEITRemastered` are untouched.
 
@@ -115,13 +115,29 @@ The host's game picks when and where crimes spawn, and every player gets the sam
 7. Tier 3 (orcs): check the boulders, the damage (50 a hit) and that it takes a lot of shots. The reward should be 750 credits for each player who helped.
 8. Leave and rejoin a room. Crimes from the old room shouldn't carry over.
 
-## Not in Phase 3 (on purpose)
+## Phase 4: cars, shops and money
+
+- **Shared cop cars.** Everyone sees everyone's car, parked or driving, with the right model, paint and light bar. A teammate's car is solid. Online, the cars start parked side by side at the station (4 m apart, `OnlineCarSpacing` in PlayerData).
+- **Casino, upgrade store and shops work online.** They open on top of the city instead of loading a new scene, so you stay in the room. The city keeps going underneath. While you're inside, teammates don't see you and enemies ignore you. When you leave, your money, XP, upgrades, car, paint and camo are picked up straight away.
+- **A crime reward that comes in while you're in a shop** (a teammate cleared a crime you helped with) shows when you come out.
+- **Money, XP and upgrades are per player** already: each player plays on their own PC with their own save, so co-op earnings and spending go to your own save, the same one as single player.
+
+### Phase 4 test checklist (host + one teammate)
+
+1. Both of you start a room. Your two cars should be parked side by side, and each of you should see both.
+2. Drive around. The teammate should see your car move smoothly, with the light bar when you press Q. Bump into their car: it should be solid.
+3. Buy a different car and a paint job in the car shop (online). Back in the city, the teammate should see the new car and colour within a second or two.
+4. Open each casino game, the upgrade store, the car shop and the camo shop while online. Each should open, work and return you to where you were, with the city as you left it (HUD, map, controls, lights).
+5. Buy a max health or damage upgrade online. Back in the city it should apply right away (no restart).
+6. While one of you is in a shop, the other should not see them, and enemies should go for the other player only.
+7. Have the host stay in a shop for a minute. Crimes and enemies should keep running for the teammate.
+
+## Not in Phase 4 (on purpose)
 
 These are the next phases:
 
-- **Cars** aren't shared yet (Phase 4). You only see your own car, so a teammate who is driving shows as a map arrow only.
-- **Money, XP and upgrades** still use the single-player save (Phase 4 splits them per player). Your co-op earnings go into your normal save. Your saved position and car spot aren't overwritten by co-op.
-- **Casino, shops and upgrades** are blocked online, because they're separate scenes (Phase 4 turns them into overlays).
+- **Running people over** doesn't hurt teammates, and teammates can't ride in your car.
+- Your saved single-player position and car spot aren't overwritten by co-op.
 - **Polish** (Phase 5): players leaving and rejoining, lobby extras, performance with 4 players.
 
 ### Phase 3 extras (single-player game changes, moved up from Phase 6). Done:
@@ -153,6 +169,8 @@ All new code is in `Assets/Scripts/Multiplayer/`.
 | `CrimeNet.cs`, `CrimeInstance.cs` | Phase 3 shared crimes: ids, spawning the host's crimes on every machine, ending them for the team and sharing the reward. |
 | `EnemySync.cs` | Phase 3 shared enemies: the host sends positions and animations; other machines' copies follow and forward their hits to the host. |
 | `EnemyTargets.cs` | Which player an enemy goes after, and hurting a teammate on their own machine. |
+| `NetworkPlayer.Car.cs`, `RemoteCar.cs` | Phase 4 shared cars: each player's car model, paint, lights and position, and the stripped-down copy other players see. |
+| `OnlineOverlay.cs` | Phase 4: opens casino, upgrade and shop scenes on top of the city while online, and reloads the save when they close. |
 | `NetworkPlayer.World.cs` | The Phase 3 network messages (crimes and enemies). |
 | `Editor/MultiplayerSetup.cs` | The *Clocked In > Multiplayer > Set Up Multiplayer* tool. |
 

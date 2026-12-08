@@ -1,0 +1,210 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+/// <summary>
+/// A teammate's cop car on your screen (Phase 4). It's a copy of your own car with everything that
+/// makes it drivable taken out (scripts, physics, cameras, UI, sounds), so it's just the body,
+/// wheels and lights. It follows the position the teammate's game sends, and shows their model,
+/// paint and light bar. It's solid, so you can't drive through it.
+/// </summary>
+public class RemoteCar : MonoBehaviour
+{
+    private const float FollowSharpness = 10f;
+    private const float SnapDistance = 25f;
+
+    private GameObject[] bodies;
+    private GameObject defaultBody;
+    private GameObject[] sharedWheels;
+    private GameObject lights;
+    private Rigidbody body;
+
+    private string shownModel;
+    private string shownPaint;
+    private bool shownLights;
+    private bool hasShown;
+
+    // ---------------------------------------------------------------- Building
+
+    /// <summary>Copies your own car for a teammate. Returns null if your car isn't loaded yet.</summary>
+    public static RemoteCar Create(NetworkPlayer owner)
+    {
+        EnterCarScript enter = LocalPlayer.Car;
+        if (enter == null || enter.car == null)
+            return null;
+        GameObject source = enter.car;
+
+        // Copy under a switched-off holder, so none of the copy's scripts wake up
+        var holder = new GameObject("RemoteCarHolder");
+        holder.SetActive(false);
+        GameObject copy = Instantiate(source, holder.transform);
+        copy.name = owner.DisplayName + "'s car";
+
+        var remote = copy.AddComponent<RemoteCar>();
+        remote.ReadLayout(copy);
+        Strip(copy);
+        remote.body = copy.AddComponent<Rigidbody>();
+        remote.body.isKinematic = true;
+        remote.body.interpolation = RigidbodyInterpolation.Interpolate;
+
+        copy.transform.SetParent(null, false);
+        Destroy(holder);
+        return remote;
+    }
+
+    // Grab what we need from the copy's car scripts before they're removed
+    private void ReadLayout(GameObject copy)
+    {
+        CarBodies cars = copy.GetComponentInChildren<CarBodies>(true);
+        if (cars != null)
+        {
+            bodies = cars.cars;
+            defaultBody = cars.defaultCar;
+            sharedWheels = cars.wheels;
+        }
+        EnterCarScript enter = copy.GetComponentInChildren<EnterCarScript>(true);
+        if (enter != null)
+            lights = enter.carLights;
+
+        // Our own car may be painted: put the factory paint back on the copy's bodies
+        if (bodies != null)
+        {
+            foreach (GameObject b in bodies)
+            {
+                if (b == null)
+                    continue;
+                CarPaintMemory memory = b.GetComponent<CarPaintMemory>();
+                if (memory == null || memory.bodyMaterial == null)
+                    continue;
+                Material factory = memory.bodyMaterial;
+                foreach (Renderer r in b.GetComponentsInChildren<Renderer>(true))
+                {
+                    Material[] mats = r.sharedMaterials;
+                    bool changed = false;
+                    for (int i = 0; i < mats.Length; i++)
+                    {
+                        Material m = mats[i];
+                        if (m != null && m != factory && (m.name.StartsWith("CarPaint ") || CarPaintCatalog.Current.FindWrap(m.name) != null))
+                        {
+                            mats[i] = factory;
+                            changed = true;
+                        }
+                    }
+                    if (changed)
+                        r.sharedMaterials = mats;
+                }
+            }
+        }
+    }
+
+    // Leaves only what you see (and solid colliders)
+    private static void Strip(GameObject copy)
+    {
+        var doomed = new List<Component>();
+        foreach (Component c in copy.GetComponentsInChildren<Component>(true))
+        {
+            if (c == null || c is Transform || c is Renderer || c is MeshFilter || c is Light
+                || c is ParticleSystem || c is LODGroup || c is RemoteCar)
+                continue;
+            if (c is Collider col)
+            {
+                if (col.isTrigger || col is WheelCollider)
+                    doomed.Add(c);
+                continue;
+            }
+            doomed.Add(c);
+        }
+
+        // Some components need others (RequireComponent), so remove in passes until done
+        for (int pass = 0; pass < 6 && doomed.Count > 0; pass++)
+        {
+            for (int i = doomed.Count - 1; i >= 0; i--)
+            {
+                Component c = doomed[i];
+                if (c == null)
+                {
+                    doomed.RemoveAt(i);
+                    continue;
+                }
+                DestroyImmediate(c);
+                if (c == null)
+                    doomed.RemoveAt(i);
+            }
+        }
+
+        // UI over the car (its HUD canvas) has no business on a teammate's car
+        foreach (Transform t in copy.GetComponentsInChildren<Transform>(true))
+            if (t != null && t != copy.transform && t.GetComponent<RectTransform>() != null)
+                Destroy(t.gameObject);
+    }
+
+    // ---------------------------------------------------------------- Showing
+
+    public void Show(string model, string paint, bool lightsOn)
+    {
+        if (!hasShown || model != shownModel || paint != shownPaint)
+        {
+            hasShown = true;
+            shownModel = model;
+            shownPaint = paint;
+            ShowModel(model, paint);
+        }
+        if (lights != null && lightsOn != shownLights)
+        {
+            shownLights = lightsOn;
+            lights.SetActive(lightsOn);
+        }
+    }
+
+    private void ShowModel(string model, string paint)
+    {
+        if (bodies == null)
+            return;
+        GameObject chosen = null;
+        foreach (GameObject b in bodies)
+            if (b != null && b.name == model)
+                chosen = b;
+        if (chosen == null)
+            chosen = defaultBody;
+
+        foreach (GameObject b in bodies)
+            if (b != null)
+                b.SetActive(b == chosen);
+        if (chosen == null)
+            return;
+        chosen.SetActive(true);
+        CarPaint.Apply(chosen, paint ?? "");
+
+        // Same rule as CarBodies: the Hanna-R7 has its own wheels
+        bool showSharedWheels = chosen.name != "Hanna-R7";
+        if (sharedWheels != null)
+            foreach (GameObject w in sharedWheels)
+                if (w != null)
+                    w.SetActive(showSharedWheels);
+    }
+
+    public void SnapTo(Vector3 position, Quaternion rotation)
+    {
+        transform.SetPositionAndRotation(position, rotation);
+    }
+
+    public void MoveTowards(Vector3 position, Quaternion rotation)
+    {
+        if ((position - transform.position).sqrMagnitude > SnapDistance * SnapDistance)
+        {
+            SnapTo(position, rotation);
+            return;
+        }
+        float k = 1f - Mathf.Exp(-FollowSharpness * Time.deltaTime);
+        Vector3 p = Vector3.Lerp(transform.position, position, k);
+        Quaternion r = Quaternion.Slerp(transform.rotation, rotation, k);
+        if (body != null)
+        {
+            body.MovePosition(p);
+            body.MoveRotation(r);
+        }
+        else
+        {
+            transform.SetPositionAndRotation(p, r);
+        }
+    }
+}

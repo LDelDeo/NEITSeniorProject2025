@@ -37,4 +37,14 @@ public class PlayerStats : MonoBehaviour
         LocalPlayer.Register(this);
         maxHealth = UpgradeLevels.MaxHealth(UpgradeLevels.HealthLevel); // max health upgrade
     }
+
+    /// <summary>Online, after the upgrade store closes on top of the city: pick up a new max health.</summary>
+    public void ReloadUpgrades()
+    {
+        float newMax = UpgradeLevels.MaxHealth(UpgradeLevels.HealthLevel);
+        if (newMax > maxHealth && !isRespawning)
+            health += newMax - maxHealth; // the extra health comes filled in
+        maxHealth = newMax;
+        health = Mathf.Min(health, maxHealth);
+    }
 }

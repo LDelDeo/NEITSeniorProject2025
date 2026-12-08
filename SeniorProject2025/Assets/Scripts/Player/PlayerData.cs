@@ -31,6 +31,7 @@ public class PlayerData : MonoBehaviour
     // New-game spawn outside the station; online co-op spreads players out from here
     private static readonly Vector3 DefaultSpawn = new Vector3(-0.53f, 0.13f, -11.45f);
     private const float OnlineSpawnSpacing = 1.5f;
+    private const float OnlineCarSpacing = 4f;
     private static readonly Vector3 DefaultCarSpawn = new Vector3(2.5f, -1f, -3f);
 
     void Awake()
@@ -49,6 +50,16 @@ public class PlayerData : MonoBehaviour
 
         LoadPlayerPosition();
         LoadCarPosition();
+        UpdateUI();
+    }
+
+    /// <summary>Online, after a shop or casino closes on top of the city: it had its own copy of the save.</summary>
+    public void ReloadFromSave()
+    {
+        credits = PlayerPrefs.GetInt("Credits", 0);
+        xp = PlayerPrefs.GetInt("XP", 0);
+        level = PlayerPrefs.GetInt("Level", 1);
+        xpToNextLevel = GetXPRequiredForLevel(level);
         UpdateUI();
     }
 
@@ -265,8 +276,9 @@ public class PlayerData : MonoBehaviour
     {
         if (carTransform != null && MultiplayerSession.IsOnline)
         {
-            // Your car waits at the station too (only you see it until cars are shared in a later phase)
-            carTransform.SetPositionAndRotation(DefaultCarSpawn, Quaternion.identity);
+            // Everyone's car waits at the station, parked side by side (teammates see each other's cars)
+            Vector3 spot = DefaultCarSpawn + new Vector3(MultiplayerSession.LocalSlot * OnlineCarSpacing, 0f, 0f);
+            carTransform.SetPositionAndRotation(spot, Quaternion.identity);
             return;
         }
 
