@@ -108,6 +108,13 @@ public class NetworkPlayer : NetworkBehaviour
     private bool sizeApplied;
     private int animatedFrames;
 
+    // Feet kept on the ground locally (see KeepFeetOnGround)
+    private float bodyBaseY;
+    private bool bodyBaseSet;
+    private const float GroundLookUp = 0.5f;    // ray starts this far above the synced feet
+    private const float GroundMaxGap = 0.4f;    // further than this from the ground = jumping/falling
+    private static readonly RaycastHit[] groundHits = new RaycastHit[8];
+
     // Proportions of a standing person, as a fraction of their height
     private const float HeadBoneToFootBone = 0.845f; // head bone (base of skull) above the ankle bones
     private const float AnkleHeight = 0.045f;        // ankle bones above the ground
@@ -220,6 +227,52 @@ public class NetworkPlayer : NetworkBehaviour
     {
         if (IsSpawned && !sizeApplied)
             ApplySize();
+        if (IsSpawned && sizeApplied && !IsOwner)
+            KeepFeetOnGround();
+    }
+
+    /// <summary>
+    /// Each machine puts a teammate's feet on the ground it sees under them, instead of trusting
+    /// the synced height exactly. The synced height could drift up and down by a few centimetres on
+    /// a player who was standing still, which showed as the body bobbing. Only the visible body moves;
+    /// jumps and falls (more than <see cref="GroundMaxGap"/> off the ground) use the synced height.
+    /// </summary>
+    private void KeepFeetOnGround()
+    {
+        if (body == null)
+            return;
+        if (!bodyBaseSet)
+        {
+            bodyBaseY = body.localPosition.y;
+            bodyBaseSet = true;
+        }
+
+        float offset = 0f;
+        Vector3 feet = transform.position;
+        int count = Physics.RaycastNonAlloc(feet + Vector3.up * GroundLookUp, Vector3.down, groundHits,
+            GroundLookUp + GroundMaxGap, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+        float best = float.MaxValue;
+        for (int i = 0; i < count; i++)
+        {
+            Collider c = groundHits[i].collider;
+            // Skip players: this body, other teammates and your own first-person rig
+            if (c == null || c.GetComponentInParent<NetworkPlayer>() != null || c is CharacterController
+                || c.transform.IsChildOf(transform))
+                continue;
+            if (groundHits[i].distance < best)
+            {
+                best = groundHits[i].distance;
+                offset = groundHits[i].point.y - feet.y;
+            }
+        }
+
+        Vector3 local = body.localPosition;
+        float wanted = bodyBaseY + offset / Mathf.Max(0.0001f, transform.lossyScale.y);
+        if (!Mathf.Approximately(local.y, wanted))
+        {
+            local.y = wanted;
+            body.localPosition = local;
+        }
     }
 
     void Update()
