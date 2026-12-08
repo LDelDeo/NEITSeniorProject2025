@@ -19,7 +19,23 @@ public class EnemySync : MonoBehaviour
     /// <summary>True while the host applies a teammate's hit, so the host doesn't get the hitmarker.</summary>
     public static bool ApplyingRemoteHit;
 
+    // Where the teammate whose hit is being applied is standing (for the knockback direction)
+    private static Vector3 remoteHitterPosition;
+
+    /// <summary>Where the hit on this enemy came from: the teammate who hit it, or you.</summary>
+    public static Vector3 HitFrom(Transform enemy)
+    {
+        if (ApplyingRemoteHit)
+            return remoteHitterPosition;
+        Transform you = LocalPlayer.Transform;
+        return you != null ? you.position : enemy.position - enemy.forward;
+    }
+
     private const float SendInterval = 0.1f;
+    // Enemies that haven't moved are only re-sent this often (saves traffic with 4 players)
+    private const float FullRefreshInterval = 1f;
+    private const float MoveEpsilon = 0.03f;
+    private const float TurnEpsilon = 2f;
     private const float FollowSharpness = 12f;
     private const float MaxRemoteDamage = 20f;
 
@@ -28,6 +44,7 @@ public class EnemySync : MonoBehaviour
 
     private static readonly List<EnemySync> all = new List<EnemySync>();
     private static float nextSend;
+    private static float nextFullRefresh;
 
     public CrimeInstance Crime { get; private set; }
     public int Index { get; private set; }
@@ -43,6 +60,13 @@ public class EnemySync : MonoBehaviour
     private int appliedState;
     private bool hasState;
     private bool shownHostile;
+
+    // Host: what was last sent for this enemy
+    private Vector3 sentPosition;
+    private float sentYaw;
+    private int sentState;
+    private bool sentHostile;
+    private bool everSent;
 
     // ---------------------------------------------------------------- Setup
 
@@ -133,11 +157,33 @@ public class EnemySync : MonoBehaviour
         if (!CrimeNet.IsHost || NetworkPlayer.Local == null || Time.time < nextSend)
             return;
         nextSend = Time.time + SendInterval;
+        bool full = Time.time >= nextFullRefresh;
+        if (full)
+            nextFullRefresh = Time.time + FullRefreshInterval;
 
-        int count = 0;
+        var changed = new List<EnemySync>();
         foreach (EnemySync e in all)
-            if (e != null && !e.IsDead && e.Crime != null)
-                count++;
+        {
+            if (e == null || e.IsDead || e.Crime == null)
+                continue;
+            int state = e.animator != null && e.animator.isActiveAndEnabled
+                ? e.animator.GetCurrentAnimatorStateInfo(0).fullPathHash : 0;
+            bool isHostile = e.IsHostileOnHost();
+            Vector3 pos = e.transform.position;
+            float yaw = e.transform.eulerAngles.y;
+            bool moved = !e.everSent || (pos - e.sentPosition).sqrMagnitude > MoveEpsilon * MoveEpsilon
+                || Mathf.Abs(Mathf.DeltaAngle(yaw, e.sentYaw)) > TurnEpsilon
+                || state != e.sentState || isHostile != e.sentHostile;
+            if (!moved && !full)
+                continue;
+            e.everSent = true;
+            e.sentPosition = pos;
+            e.sentYaw = yaw;
+            e.sentState = state;
+            e.sentHostile = isHostile;
+            changed.Add(e);
+        }
+        int count = changed.Count;
         if (count == 0)
             return;
 
@@ -147,19 +193,15 @@ public class EnemySync : MonoBehaviour
         var yaws = new float[count];
         var states = new int[count];
         var hostile = new bool[count];
-        int i = 0;
-        foreach (EnemySync e in all)
+        for (int i = 0; i < count; i++)
         {
-            if (e == null || e.IsDead || e.Crime == null)
-                continue;
+            EnemySync e = changed[i];
             crimeIds[i] = e.Crime.Id;
             indices[i] = (byte)e.Index;
-            positions[i] = e.transform.position;
-            yaws[i] = e.transform.eulerAngles.y;
-            states[i] = e.animator != null && e.animator.isActiveAndEnabled
-                ? e.animator.GetCurrentAnimatorStateInfo(0).fullPathHash : 0;
-            hostile[i] = e.IsHostileOnHost();
-            i++;
+            positions[i] = e.sentPosition;
+            yaws[i] = e.sentYaw;
+            states[i] = e.sentState;
+            hostile[i] = e.sentHostile;
         }
         NetworkPlayer.Local.EnemyStatesRpc(crimeIds, indices, positions, yaws, states, hostile);
     }
@@ -253,7 +295,10 @@ public class EnemySync : MonoBehaviour
         if (!baton && !e.IsDead && (e.ai is MeleeHumanEnemy || e.ai is RangedHumanEnemy))
             e.Crime.MarkFailed();
         if (!e.IsDead)
+        {
             e.Crime.LocalHelped = true;
+            e.PlayHurt(); // straight away, no waiting for the host
+        }
         if (!e.IsDead && NetworkPlayer.Local != null)
             NetworkPlayer.Local.EnemyHitRpc(e.Crime.Id, e.Index, baton, damage);
         return true;
@@ -262,15 +307,44 @@ public class EnemySync : MonoBehaviour
     /// <summary>Host: you hit one of a crime's enemies yourself, so you've helped with that crime.</summary>
     public static void NoteLocalHit(GameObject target)
     {
-        if (ApplyingRemoteHit || !CrimeNet.Online || target == null)
+        if (!CrimeNet.Online || target == null)
             return;
         EnemySync e = target.GetComponentInParent<EnemySync>();
-        if (e != null && e.Crime != null && !e.IsDead)
+        if (e == null || e.Crime == null || e.IsDead)
+            return;
+
+        // Host: everyone else sees the blood and hears the hit
+        if (CrimeNet.IsHost && NetworkPlayer.Local != null)
+            NetworkPlayer.Local.EnemyHurtRpc(e.Crime.Id, e.Index);
+
+        if (!ApplyingRemoteHit)
             e.Crime.LocalHelped = true;
     }
 
+    /// <summary>Blood and a hurt sound on this machine's copy (the real hit happens on the host).</summary>
+    public static void OnHurt(int crimeId, int index)
+    {
+        EnemySync e = Find(crimeId, index);
+        if (e != null && e.IsPuppet && !e.IsDead)
+            e.PlayHurt();
+    }
+
+    private void PlayHurt()
+    {
+        if (ai == null)
+            return;
+        System.Type t = ai.GetType();
+        const BindingFlags all = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+        foreach (string name in new[] { "bloodShed", "bloodSplat" })
+            if (t.GetField(name, all)?.GetValue(ai) is ParticleSystem ps && ps != null)
+                ps.Play();
+        if (t.GetField("healthAudioSource", all)?.GetValue(ai) is AudioSource source && source != null
+            && t.GetField("takeDamageSound", all)?.GetValue(ai) is AudioClip[] clips && clips.Length > 0)
+            source.PlayOneShot(clips[Random.Range(0, clips.Length)]);
+    }
+
     /// <summary>Host: a teammate hit one of the enemies. Applied exactly as if the host had hit it.</summary>
-    public static void OnHit(int crimeId, int index, bool baton, float damage)
+    public static void OnHit(int crimeId, int index, bool baton, float damage, ulong hitter)
     {
         if (!CrimeNet.IsHost)
             return;
@@ -278,6 +352,11 @@ public class EnemySync : MonoBehaviour
         FPShooting shooter = LocalPlayer.Shooting;
         if (e == null || e.IsDead || shooter == null)
             return;
+
+        remoteHitterPosition = e.transform.position - e.transform.forward;
+        foreach (NetworkPlayer p in NetworkPlayer.All)
+            if (p != null && p.OwnerClientId == hitter)
+                remoteHitterPosition = p.transform.position;
 
         damage = Mathf.Clamp(damage, 0f, MaxRemoteDamage);
         ApplyingRemoteHit = true;

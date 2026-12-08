@@ -200,6 +200,7 @@ public partial class NetworkPlayer : NetworkBehaviour
         {
             // Your own collider stays off: it would block your own first-person CharacterController
             Local = this;
+            CoopRoster.Ensure(); // hold P / pause: room code and player list
         }
         else
         {

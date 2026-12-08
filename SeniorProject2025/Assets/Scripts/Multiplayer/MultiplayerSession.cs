@@ -81,6 +81,9 @@ public class MultiplayerSession : MonoBehaviour
     /// <summary>Shown on the menu after being sent back to it (host left, connection lost...).</summary>
     public static string LastDisconnectReason;
 
+    /// <summary>Set when the host tells us it's closing the room (so we can say so instead of "connection lost").</summary>
+    public static bool HostEndedGame;
+
     /// <summary>Status text for the menu ("Connecting...", errors).</summary>
     public event Action<string> StatusChanged;
 
@@ -192,6 +195,14 @@ public class MultiplayerSession : MonoBehaviour
 
     public async Task LeaveAsync()
     {
+        // Host: tell everyone it's on purpose, and give the message a moment to go out
+        if (IsHost && NetworkPlayer.Local != null && NetworkPlayer.Local.IsSpawned && NetworkManager.Singleton.ConnectedClientsIds.Count > 1)
+        {
+            NetworkPlayer.Local.HostLeavingRpc();
+            await Task.Delay(300);
+        }
+        GameSave.Save(); // co-op progress is safe before anything is torn down
+
         leavingOnPurpose = true;
         ignoreStopUntil = Time.unscaledTime + LeaveGraceSeconds;
         ISession session = Session;
@@ -294,19 +305,37 @@ public class MultiplayerSession : MonoBehaviour
         Session = null;
         CrimeNet.Reset(); // shared crime ids belong to that session
         OnlineOverlay.Reset();
+        GameSave.Save(); // keep co-op progress, whatever happened
 
+        bool hostEnded = HostEndedGame;
+        HostEndedGame = false;
         if (leavingOnPurpose || Time.unscaledTime < ignoreStopUntil)
             return;
 
+        string serverReason = NetworkManager.Singleton != null ? NetworkManager.Singleton.DisconnectReason : null;
+        string reason = !string.IsNullOrEmpty(serverReason) ? serverReason
+            : hostEnded ? "The host ended the game. Your co-op progress was saved."
+            : wasHost ? "The room was closed."
+            : "Lost connection to the room (the host may have left). Your co-op progress was saved.";
+
         if (SceneManager.GetActiveScene().name != MenuScene)
         {
-            LastDisconnectReason = wasHost ? "The room was closed." : "Disconnected from the room (the host may have left).";
+            LastDisconnectReason = reason;
             LoadMenu();
         }
         else
         {
-            SetStatus(wasHost ? "The room was closed." : "Disconnected from the room.");
+            SetStatus(reason);
         }
+    }
+
+    /// <summary>Host: remove a player from the room. They can rejoin with the code.</summary>
+    public void Kick(ulong clientId, string playerName)
+    {
+        if (!IsHost || clientId == NetworkManager.ServerClientId)
+            return;
+        NetworkManager.Singleton.DisconnectClient(clientId, "You were removed from the room by the host.");
+        MultiplayerToast.Show(playerName + " was removed from the room");
     }
 
     private async Task CleanUpAfterFailure()

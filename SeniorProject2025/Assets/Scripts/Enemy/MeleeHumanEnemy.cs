@@ -177,7 +177,7 @@ public class MeleeHumanEnemy : MonoBehaviour
 
         fpShooting.Hitmarker();
         EnemyUtils.PlayRandomReplacing(healthAudioSource, takeDamageSound);
-        StartCoroutine(ApplyKnockback());
+        StartCoroutine(ApplyKnockback(EnemySync.HitFrom(transform))); // pushed away from whoever hit it
     }
 
     private void Die()
@@ -193,10 +193,10 @@ public class MeleeHumanEnemy : MonoBehaviour
         Destroy(this);
     }
 
-    private IEnumerator ApplyKnockback()
+    private IEnumerator ApplyKnockback(Vector3 hitFrom)
     {
         isKnockedBack = true;
-        yield return EnemyUtils.Knockback(transform, agent, playerTransform.transform.position, knockbackForce, knockbackDuration);
+        yield return EnemyUtils.Knockback(transform, agent, hitFrom, knockbackForce, knockbackDuration);
         isKnockedBack = false;
     }
 }

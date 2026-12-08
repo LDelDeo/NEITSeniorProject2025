@@ -7,6 +7,13 @@ using UnityEngine;
 /// </summary>
 public partial class NetworkPlayer
 {
+    // Host -> clients: the host is closing the room on purpose
+    [Rpc(SendTo.NotServer)]
+    public void HostLeavingRpc()
+    {
+        MultiplayerSession.HostEndedGame = true;
+    }
+
     // Host -> clients: a crime spawned (or the list of running crimes, one message each)
     [Rpc(SendTo.NotServer)]
     public void CrimeSpawnedRpc(int id, string prefabName, int location)
@@ -37,9 +44,16 @@ public partial class NetworkPlayer
 
     // Client -> host: hit a shared enemy
     [Rpc(SendTo.Server)]
-    public void EnemyHitRpc(int crimeId, int index, bool baton, float damage)
+    public void EnemyHitRpc(int crimeId, int index, bool baton, float damage, RpcParams rpcParams = default)
     {
-        EnemySync.OnHit(crimeId, index, baton, damage);
+        EnemySync.OnHit(crimeId, index, baton, damage, rpcParams.Receive.SenderClientId);
+    }
+
+    // Host -> clients: an enemy was hit (blood and a hurt sound on everyone's copy)
+    [Rpc(SendTo.NotServer)]
+    public void EnemyHurtRpc(int crimeId, int index)
+    {
+        EnemySync.OnHurt(crimeId, index);
     }
 
     // Host -> clients, 10 times a second: where the enemies are and what they're doing

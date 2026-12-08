@@ -1,4 +1,4 @@
-# Online co-op, Phases 1 to 4: lobby, players, combat, shared crimes, cars and shops
+# Online co-op, Phases 1 to 5: lobby, players, combat, shared crimes, cars, shops and polish
 
 Branch: `claude/project-thread-0e619c` (based on `PostNEITRemastered`). `main` and `PostNEITRemastered` are untouched.
 
@@ -133,7 +133,24 @@ The host's game picks when and where crimes spawn, and every player gets the sam
 6. While one of you is in a shop or casino game, the other should still see them standing where they went in. Shooting them should do nothing, and enemies should go for the other player only.
 7. Have the host stay in a shop for a minute. Crimes and enemies should keep running for the teammate.
 
-## Not in Phase 4 (on purpose)
+## Phase 5: polish
+
+- **Join a game in progress, or rejoin.** The room stays open with the same code while you play. A friend (or someone who dropped) joins with the code and lands in the city at the station with their co-op save. They get the crimes already running, without the enemies that are already down, plus everyone's cars.
+- **Room panel.** Hold **P** in the city (Tab is the map), or open the pause menu, to see the room code and every player's level, name, health and money, plus who is down or in a shop.
+- **Kick.** While paused, the host has a Kick button next to each player. The kicked player goes back to the menu with "You were removed from the room by the host" and can rejoin with the code.
+- **Host leaving.** When the host quits, everyone else gets "The host ended the game. Your co-op progress was saved." instead of a generic disconnect. Co-op progress is saved on every way out of a room (leaving, kicked, dropped).
+- **Enemy hit feedback.** When a teammate hits an enemy, everyone sees the blood and hears the hurt sound, and the knockback pushes the enemy away from whoever hit it (it used to push away from the host).
+- **Less network traffic.** Enemies that are standing still are only re-sent once a second instead of 10 times.
+
+### Phase 5 test checklist (host + one teammate)
+
+1. Host starts a game alone. The teammate then joins with the code mid-game. They should arrive in the city with the running crimes and the host's car visible.
+2. Kill some enemies in a crime, then have the teammate leave and rejoin. The dead enemies shouldn't be standing there for them.
+3. Hold P: the room panel should show the code and both players. Pause as host: Kick buttons appear. Kick the teammate: they get the message on the menu.
+4. Host quits to the menu. The teammate should get "The host ended the game".
+5. Teammate hits a street fighter with the baton: both screens show blood, and it's knocked back away from the teammate.
+
+## Not in Phase 5 (on purpose)
 
 These are the next phases:
 
@@ -172,6 +189,7 @@ All new code is in `Assets/Scripts/Multiplayer/`.
 | `EnemyTargets.cs` | Which player an enemy goes after, and hurting a teammate on their own machine. |
 | `NetworkPlayer.Car.cs`, `RemoteCar.cs` | Phase 4 shared cars: each player's car model, paint, lights and position, and the stripped-down copy other players see. |
 | `../Generic/GameSave.cs` | The save used everywhere instead of PlayerPrefs: single player uses PlayerPrefs as before, co-op uses its own file. |
+| `CoopRoster.cs` | Phase 5 room panel (hold P or pause): room code, players, host kick. |
 | `OnlineOverlay.cs` | Phase 4: opens casino, upgrade and shop scenes on top of the city while online, and reloads the save when they close. |
 | `NetworkPlayer.World.cs` | The Phase 3 network messages (crimes and enemies). |
 | `Editor/MultiplayerSetup.cs` | The *Clocked In > Multiplayer > Set Up Multiplayer* tool. |

@@ -18,6 +18,7 @@ public class PauseMenu : MonoBehaviour
     public Toggle fullscreenToggle;
 
     private bool isPaused = false;
+    public bool IsPaused => isPaused;
     private InputSystemUIInputModule inputModule;
 
     // What was going on before pausing, so resuming puts it back exactly

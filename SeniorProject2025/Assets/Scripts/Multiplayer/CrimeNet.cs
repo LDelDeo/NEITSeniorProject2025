@@ -88,8 +88,17 @@ public static class CrimeNet
         if (!IsHost || NetworkPlayer.Local == null)
             return;
         foreach (var pair in active)
-            if (pair.Value != null)
-                NetworkPlayer.Local.CrimeSpawnedRpc(pair.Key, pair.Value.PrefabName, pair.Value.Location);
+        {
+            CrimeInstance crime = pair.Value;
+            if (crime == null)
+                continue;
+            NetworkPlayer.Local.CrimeSpawnedRpc(pair.Key, crime.PrefabName, crime.Location);
+
+            // Someone joining late shouldn't see enemies that are already down standing around
+            foreach (EnemySync enemy in crime.Enemies)
+                if (enemy != null && enemy.IsDead)
+                    NetworkPlayer.Local.EnemyDiedRpc(pair.Key, enemy.Index, !crime.FoughtCorrectly());
+        }
     }
 
     private static void Build(CrimeSpawner spawner, int id, string prefabName, int location)
