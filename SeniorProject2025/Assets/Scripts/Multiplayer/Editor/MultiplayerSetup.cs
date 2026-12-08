@@ -228,15 +228,17 @@ public static class MultiplayerSetup
             nt.SyncScaleY = false;
             nt.SyncScaleZ = false;
             nt.Interpolate = true;
+            // Smoother, more responsive than the default "legacy" lerp for walking characters
+            nt.PositionInterpolationType = NetworkTransform.InterpolationTypes.SmoothDampening;
+            nt.RotationInterpolationType = NetworkTransform.InterpolationTypes.Lerp;
+            nt.PositionMaxInterpolationTime = 0.1f;
+            nt.RotationMaxInterpolationTime = 0.1f;
 
             // Body collider, so teammates are solid (and shootable in Phase 2)
             CapsuleCollider capsule = root.AddComponent<CapsuleCollider>();
             capsule.height = BodyHeight;
             capsule.radius = 0.35f;
             capsule.center = new Vector3(0f, BodyHeight * 0.5f, 0f);
-            Rigidbody rb = root.AddComponent<Rigidbody>();
-            rb.isKinematic = true;
-            rb.useGravity = false;
 
             // Visual body
             var body = (GameObject)PrefabUtility.InstantiatePrefab(bodyModel);
@@ -326,6 +328,8 @@ public static class MultiplayerSetup
             nm.NetworkConfig.NetworkTransport = transport;
             nm.NetworkConfig.PlayerPrefab = playerPrefab;
             nm.NetworkConfig.EnableSceneManagement = true;
+            // 60 position updates a second instead of 30: smoother teammates, still tiny for 4 players
+            nm.NetworkConfig.TickRate = 60;
             nm.NetworkConfig.ConnectionApproval = false;
             nm.NetworkConfig.Prefabs.NetworkPrefabsLists.Clear();
             nm.NetworkConfig.Prefabs.NetworkPrefabsLists.Add(list);

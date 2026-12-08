@@ -70,6 +70,13 @@ public class NetworkPlayer : NetworkBehaviour
         false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
     public readonly NetworkVariable<bool> InCar = new NetworkVariable<bool>(
         false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+    // How fast the owner is really moving (m/s), for the walk/run animation. Working it out from the
+    // smoothed network position on each machine made the animation flicker.
+    public readonly NetworkVariable<float> MoveSpeed = new NetworkVariable<float>(
+        0f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+
+    // Only resend the speed when it changes this much
+    private const float SpeedSendStep = 0.25f;
 
     private static readonly int SpeedHash = Animator.StringToHash("Speed");
 
@@ -87,7 +94,6 @@ public class NetworkPlayer : NetworkBehaviour
     private bool sizeApplied;
     private float bodyHeight;
 
-    private Vector3 lastPosition;
     private float smoothedSpeed;
     private bool bodyVisible;
     private ShadowCastingMode currentShadowMode = (ShadowCastingMode)(-1);
@@ -154,7 +160,6 @@ public class NetworkPlayer : NetworkBehaviour
         }
 
         PlayerName.OnValueChanged += OnNameChanged;
-        lastPosition = transform.position;
         RosterChanged?.Invoke();
     }
 
@@ -222,7 +227,6 @@ public class NetworkPlayer : NetworkBehaviour
         if ((feet - transform.position).sqrMagnitude > TeleportDistance * TeleportDistance && networkTransform != null)
         {
             networkTransform.Teleport(feet, facing, transform.localScale);
-            lastPosition = feet;
         }
         else
         {
@@ -241,6 +245,17 @@ public class NetworkPlayer : NetworkBehaviour
             SetIfChanged(Credits, data.credits);
 
         SetIfChanged(InCar, LocalPlayer.IsInCar);
+
+        // Real movement speed from the CharacterController (not the camera bob or network smoothing)
+        float speed = 0f;
+        if (rigController != null && rigController.enabled && !LocalPlayer.IsInCar)
+        {
+            Vector3 v = rigController.velocity;
+            v.y = 0f;
+            speed = v.magnitude;
+        }
+        if (Mathf.Abs(speed - MoveSpeed.Value) >= SpeedSendStep || (speed == 0f && MoveSpeed.Value != 0f))
+            MoveSpeed.Value = speed;
     }
 
     private static void SetIfChanged<T>(NetworkVariable<T> variable, T value) where T : IEquatable<T>
@@ -323,17 +338,8 @@ public class NetworkPlayer : NetworkBehaviour
 
     private void UpdateAnimation()
     {
-        Vector3 pos = transform.position;
         float dt = Time.deltaTime;
-        if (dt > 0f)
-        {
-            Vector3 delta = pos - lastPosition;
-            delta.y = 0f;
-            float speed = delta.magnitude / dt;
-            if (speed > 20f) speed = 0f; // a teleport, not running
-            smoothedSpeed = Mathf.Lerp(smoothedSpeed, speed, 1f - Mathf.Exp(-speedSmoothing * dt));
-        }
-        lastPosition = pos;
+        smoothedSpeed = Mathf.Lerp(smoothedSpeed, MoveSpeed.Value, 1f - Mathf.Exp(-speedSmoothing * dt));
 
         if (bodyAnimator != null && bodyAnimator.isActiveAndEnabled && bodyAnimator.runtimeAnimatorController != null)
             bodyAnimator.SetFloat(SpeedHash, smoothedSpeed);
