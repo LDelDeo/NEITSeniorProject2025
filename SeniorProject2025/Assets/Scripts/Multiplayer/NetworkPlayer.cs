@@ -64,6 +64,8 @@ public partial class NetworkPlayer : NetworkBehaviour
         200, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
     public readonly NetworkVariable<int> Credits = new NetworkVariable<int>(
         0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+    public readonly NetworkVariable<int> Level = new NetworkVariable<int>(
+        1, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
     public readonly NetworkVariable<bool> InCity = new NetworkVariable<bool>(
         false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
     public readonly NetworkVariable<bool> InCar = new NetworkVariable<bool>(
@@ -374,7 +376,10 @@ public partial class NetworkPlayer : NetworkBehaviour
 
         PlayerData data = LocalPlayer.Data;
         if (data != null)
+        {
             SetIfChanged(Credits, data.credits);
+            SetIfChanged(Level, data.level);
+        }
 
         SetIfChanged(InCar, LocalPlayer.IsInCar);
 

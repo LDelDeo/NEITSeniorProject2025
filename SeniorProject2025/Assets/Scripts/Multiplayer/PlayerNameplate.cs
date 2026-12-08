@@ -2,7 +2,7 @@ using TMPro;
 using UnityEngine;
 
 /// <summary>
-/// Floating name, health bar and money above a teammate's head. Built in code, faces the camera,
+/// Floating level and name, health bar and money above a teammate's head. Built in code, faces the camera,
 /// and only rewrites its text when the values change.
 /// </summary>
 public class PlayerNameplate : MonoBehaviour
@@ -130,7 +130,7 @@ public class PlayerNameplate : MonoBehaviour
 
     private void RefreshValues()
     {
-        string name = player.DisplayName;
+        string name = "Lv " + player.Level.Value + "  " + player.DisplayName;
         if (name != shownName)
         {
             shownName = name;
