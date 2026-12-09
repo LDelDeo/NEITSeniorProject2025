@@ -164,6 +164,15 @@ public class MultiplayerMenu : MonoBehaviour
 
     void Update()
     {
+        // Accepted a Steam invite: open the co-op screen and join that room
+        if (!MultiplayerSession.IsOnline && session != null && !session.IsBusy && SteamInvites.PendingCode != null && SteamInvites.TakePendingCode(out string inviteCode))
+        {
+            if (!panelOpen)
+                OpenPanel();
+            codeField.text = inviteCode;
+            Join();
+        }
+
         if (!panelOpen)
             return;
 
@@ -514,7 +523,14 @@ public class MultiplayerMenu : MonoBehaviour
         roomStatusText = RuntimeUI.Text("RoomStatus", r, "", 28, center, new Vector2(0, -125), new Vector2(840, 50));
         roomStatusText.color = new Color(1f, 0.85f, 0.4f);
         startButton = RuntimeUI.Button("StartButton", r, "START PATROL", center, new Vector2(0, -220), new Vector2(460, 110), StartGame);
-        RuntimeUI.Button("LeaveButton", r, "LEAVE ROOM", center, new Vector2(0, -330), new Vector2(320, 90), Leave);
+        Button leave = RuntimeUI.Button("LeaveButton", r, "LEAVE ROOM", center, new Vector2(0, -330), new Vector2(320, 90), Leave);
+        if (SteamInvites.Available)
+        {
+            // Through Steam: invite friends straight from here (the code still works for everyone else)
+            ((RectTransform)leave.transform).anchoredPosition = new Vector2(-185, -330);
+            Button invite = RuntimeUI.Button("InviteButton", r, "INVITE STEAM FRIENDS", center, new Vector2(185, -330), new Vector2(340, 90), SteamInvites.OpenInviteDialog);
+            invite.GetComponentInChildren<TextMeshProUGUI>().fontSize = 30;
+        }
 
         connectPanel.SetActive(false);
         roomPanel.SetActive(false);
