@@ -1,0 +1,371 @@
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+/// <summary>
+/// The on-foot HUD in the same card style as ACTIVE CRIMES: dark cards with an accent stripe and a
+/// header, coloured badges and bars.
+///   Top left:     PROFILE (level badge, rank, credits, XP bar, key hints), above ACTIVE CRIMES
+///   Bottom left:  VITALS (health bar, shield charges and cooldown, stim)
+///   Bottom right: WEAPON (ammo, lethal / non-lethal, reload hint)
+///
+/// The game's own HUD scripts keep running and writing to the original texts and icons; those are
+/// just made invisible and this reads from them, so nothing about how health, shields or ammo work
+/// changes. Shows and hides with the original HUD (car, map, crime complete screen).
+/// </summary>
+public class HudTheme : MonoBehaviour
+{
+    private static HudTheme instance;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    private static void Init()
+    {
+        if (instance != null)
+            return;
+        var go = new GameObject("HudTheme");
+        DontDestroyOnLoad(go);
+        instance = go.AddComponent<HudTheme>();
+    }
+
+    private static readonly Color RowColor = new Color(0.05f, 0.07f, 0.12f, 0.82f);
+    private static readonly Color Gold = new Color(1f, 0.84f, 0.3f);
+    private static readonly Color Dim = new Color(0.8f, 0.83f, 0.88f);
+    private static readonly Color HealthGreen = new Color(0.35f, 0.9f, 0.45f);
+    private static readonly Color ShieldBlue = new Color(0.35f, 0.65f, 1f);
+    private static readonly Color LethalRed = new Color(0.95f, 0.25f, 0.25f);
+
+    // The original HUD we read from
+    private PlayerHealth health;
+    private FPShooting shooting;
+    private PlayerStats stats;
+    private PlayerData data;
+    private Canvas hudCanvas;
+
+    // Ours
+    private Canvas canvas;
+    private CanvasGroup group;
+    private RectTransform profile, vitals, weapon;
+    private TextMeshProUGUI levelNum, rankName, credits, xpText;
+    private Image levelBadge, xpFill;
+    private Image hpFill, hpTrail, vitalsFlash;
+    private TextMeshProUGUI hpText;
+    private Image[] pips = new Image[3];
+    private Image shieldBar;
+    private TextMeshProUGUI shieldText, stimText;
+    private Image stimFill;
+    private TextMeshProUGUI ammo, mode, reload;
+    private Image modeBadge;
+
+    private float shownHp = -1f, trailHp = -1f, lastHp = -1f, flash;
+    private int shownCredits = -1, shownLevel = -1;
+    private float creditsAnim, levelPop, ammoPop;
+    private string lastAmmo;
+
+    private const float Pad = 28f, ProfileW = 360f, ProfileH = 168f, VitalsW = 400f, VitalsH = 178f, WeaponW = 300f, WeaponH = 150f;
+
+    private void Update()
+    {
+        if (LocalPlayer.Health != health || health == null)
+        {
+            if (!Bind())
+            {
+                if (canvas != null) canvas.gameObject.SetActive(false);
+                return;
+            }
+        }
+
+        bool show = hudCanvas != null && hudCanvas.gameObject.activeInHierarchy && hudCanvas.enabled
+                    && !PauseMenu.IsPausedNow && !ProgressScreen.IsOpen && !OnlineOverlay.IsOpen;
+        if (canvas.gameObject.activeSelf != show)
+            canvas.gameObject.SetActive(show);
+        if (!show)
+            return;
+
+        float dt = Time.unscaledDeltaTime;
+        UpdateProfile(dt);
+        UpdateVitals(dt);
+        UpdateWeapon(dt);
+    }
+
+    // ---------------------------------------------------------------- Setup
+
+    private bool Bind()
+    {
+        health = LocalPlayer.Health;
+        shooting = LocalPlayer.Shooting;
+        stats = LocalPlayer.Stats;
+        data = LocalPlayer.Data;
+        if (health == null || shooting == null || stats == null || health.HealthText == null)
+            return false;
+        Canvas c = health.HealthText.GetComponentInParent<Canvas>(true);
+        hudCanvas = c != null ? c.rootCanvas : null;
+        if (hudCanvas == null)
+            return false;
+
+        // Hide the old readouts (their scripts still update them)
+        Transform root = hudCanvas.transform;
+        Hide(health.HealthText != null ? health.HealthText.transform : null);
+        Hide(Find(root, "PlayerValues"));
+        Hide(Find(root, "ShieldText"));
+        Hide(Find(root, "ShieldCoolDownBar"));
+        Hide(Find(root, "ShieldIcons"));
+        Hide(shooting.bulletsText != null ? shooting.bulletsText.transform : null);
+        Hide(shooting.reloadText != null ? shooting.reloadText.transform : null);
+        Hide(Find(root, "StimIcon"));
+        Hide(Find(root, "MapIcon"));
+        Hide(Find(root, "Lethal/NonLethal Text"));
+
+        if (canvas == null)
+            Build();
+        shownHp = trailHp = lastHp = -1f;
+        shownCredits = shownLevel = -1;
+        return true;
+    }
+
+    private static Transform Find(Transform root, string name)
+    {
+        foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+            if (t.name == name)
+                return t;
+        return null;
+    }
+
+    private static void Hide(Transform t)
+    {
+        if (t == null)
+            return;
+        CanvasGroup g = t.GetComponent<CanvasGroup>();
+        if (g == null)
+            g = t.gameObject.AddComponent<CanvasGroup>();
+        g.alpha = 0f;
+        g.blocksRaycasts = false;
+        g.interactable = false;
+        g.ignoreParentGroups = false;
+    }
+
+    private RectTransform Card(string title, Vector2 anchor, Vector2 pos, float w, float h, out TextMeshProUGUI header)
+    {
+        RectTransform card = RuntimeUI.Rect(title, canvas.transform, anchor, pos, new Vector2(w, h));
+        card.pivot = anchor;
+        Image bg = RuntimeUI.Panel("Body", card, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, RowColor);
+        RuntimeUI.Stretch(bg.rectTransform);
+        Image head = RuntimeUI.Panel("Header", card, new Vector2(0f, 1f), Vector2.zero, new Vector2(w, 36f), RuntimeUI.PanelColor);
+        head.rectTransform.pivot = new Vector2(0f, 1f);
+        Image stripe = RuntimeUI.Panel("Stripe", head.transform, new Vector2(0f, 0.5f), new Vector2(3f, 0f), new Vector2(6f, 36f), MultiplayerUIStyle.Current.accentColor);
+        stripe.rectTransform.pivot = new Vector2(0f, 0.5f);
+        header = RuntimeUI.Text("Title", head.transform, title, 20, new Vector2(0f, 0.5f), new Vector2(20f, 0f), new Vector2(w - 30f, 36f), TextAlignmentOptions.Left);
+        header.rectTransform.pivot = new Vector2(0f, 0.5f);
+        header.richText = true;
+        return card;
+    }
+
+    private static Image Bar(Transform parent, Vector2 pos, float w, float h, Color color, out Image back)
+    {
+        back = RuntimeUI.Panel("BarBack", parent, new Vector2(0f, 1f), pos, new Vector2(w, h), new Color(1f, 1f, 1f, 0.12f));
+        back.rectTransform.pivot = new Vector2(0f, 0.5f);
+        Image fill = RuntimeUI.Panel("BarFill", back.transform, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(w, h), color);
+        fill.rectTransform.pivot = new Vector2(0f, 0.5f);
+        return fill;
+    }
+
+    private static TextMeshProUGUI Label(Transform parent, string text, float size, Vector2 pos, float w, TextAlignmentOptions align = TextAlignmentOptions.Left)
+    {
+        TextMeshProUGUI t = RuntimeUI.Text(text, parent, text, size, new Vector2(0f, 1f), pos, new Vector2(w, 32f), align);
+        t.rectTransform.pivot = new Vector2(0f, 0.5f);
+        t.textWrappingMode = TextWrappingModes.NoWrap;
+        t.richText = true;
+        return t;
+    }
+
+    private static TextMeshProUGUI KeyChip(Transform parent, string key, Vector2 pos)
+    {
+        Image chip = RuntimeUI.Panel("Key " + key, parent, new Vector2(0f, 1f), pos, new Vector2(16f + key.Length * 12f, 26f), new Color(1f, 1f, 1f, 0.9f));
+        chip.rectTransform.pivot = new Vector2(0f, 0.5f);
+        TextMeshProUGUI t = RuntimeUI.Text("Key", chip.transform, key, 16, new Vector2(0.5f, 0.5f), Vector2.zero, chip.rectTransform.sizeDelta);
+        t.color = new Color(0.08f, 0.08f, 0.1f);
+        t.fontStyle = FontStyles.Bold;
+        return t;
+    }
+
+    private void Build()
+    {
+        canvas = RuntimeUI.CreateOverlayCanvas("HudThemeCanvas", 13);
+        canvas.transform.SetParent(transform, false);
+        group = canvas.gameObject.AddComponent<CanvasGroup>();
+        group.blocksRaycasts = false;
+        group.interactable = false;
+
+        // PROFILE, top left, right above ACTIVE CRIMES
+        profile = Card("PROFILE", new Vector2(0f, 1f), new Vector2(Pad, -Pad), ProfileW, ProfileH, out _);
+        levelBadge = RuntimeUI.Panel("LevelBadge", profile, new Vector2(0f, 1f), new Vector2(14f, -46f), new Vector2(62f, 62f), Gold);
+        levelBadge.rectTransform.pivot = new Vector2(0f, 1f);
+        levelNum = RuntimeUI.Text("Level", levelBadge.transform, "1", 32, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(62f, 62f));
+        levelNum.color = new Color(0.08f, 0.08f, 0.1f);
+        levelNum.fontStyle = FontStyles.Bold;
+        rankName = Label(profile, "OFFICER", 24, new Vector2(90f, -62f), 250f);
+        credits = Label(profile, "$0", 24, new Vector2(90f, -92f), 250f);
+        credits.color = new Color(0.45f, 0.95f, 0.55f);
+        xpFill = Bar(profile, new Vector2(14f, -122f), ProfileW - 28f, 8f, Gold, out _);
+        xpText = Label(profile, "", 15, new Vector2(14f, -138f), ProfileW - 28f, TextAlignmentOptions.Right);
+        xpText.color = Dim;
+        KeyChip(profile, "TAB", new Vector2(14f, -150f));
+        Label(profile, "Map", 16, new Vector2(70f, -150f), 60f).color = Dim;
+        KeyChip(profile, ProgressScreen.Hotkey, new Vector2(120f, -150f));
+        Label(profile, "Career", 16, new Vector2(150f, -150f), 80f).color = Dim;
+
+        // VITALS, bottom left
+        vitals = Card("VITALS", new Vector2(0f, 0f), new Vector2(Pad, Pad), VitalsW, VitalsH, out _);
+        vitalsFlash = RuntimeUI.Panel("Flash", vitals, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, new Color(1f, 0.15f, 0.15f, 0f));
+        RuntimeUI.Stretch(vitalsFlash.rectTransform);
+        Label(vitals, "HP", 20, new Vector2(16f, -60f), 60f).color = Dim;
+        hpTrail = Bar(vitals, new Vector2(80f, -60f), 220f, 16f, new Color(1f, 1f, 1f, 0.75f), out Image hpBack);
+        hpFill = RuntimeUI.Panel("HpFill", hpBack.transform, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(220f, 16f), HealthGreen);
+        hpFill.rectTransform.pivot = new Vector2(0f, 0.5f);
+        hpText = Label(vitals, "", 22, new Vector2(310f, -60f), 80f, TextAlignmentOptions.Right);
+
+        Label(vitals, "SHIELD", 18, new Vector2(16f, -102f), 80f).color = Dim;
+        for (int i = 0; i < pips.Length; i++)
+        {
+            pips[i] = RuntimeUI.Panel("Pip" + i, vitals, new Vector2(0f, 1f), new Vector2(96f + i * 32f, -102f), new Vector2(26f, 14f), ShieldBlue);
+            pips[i].rectTransform.pivot = new Vector2(0f, 0.5f);
+        }
+        shieldBar = Bar(vitals, new Vector2(96f, -114f), 90f, 3f, ShieldBlue, out _);
+        shieldText = Label(vitals, "", 17, new Vector2(196f, -102f), 190f, TextAlignmentOptions.Right);
+
+        KeyChip(vitals, "Q", new Vector2(16f, -144f));
+        Label(vitals, "STIM", 18, new Vector2(48f, -144f), 70f).color = Dim;
+        stimFill = Bar(vitals, new Vector2(110f, -144f), 120f, 8f, HealthGreen, out _);
+        stimText = Label(vitals, "", 17, new Vector2(236f, -144f), 150f, TextAlignmentOptions.Right);
+
+        // WEAPON, bottom right
+        weapon = Card("WEAPON", new Vector2(1f, 0f), new Vector2(-Pad, Pad), WeaponW, WeaponH, out _);
+        modeBadge = RuntimeUI.Panel("Mode", weapon, new Vector2(1f, 1f), new Vector2(-8f, -18f), new Vector2(130f, 26f), LethalRed);
+        modeBadge.rectTransform.pivot = new Vector2(1f, 0.5f);
+        mode = RuntimeUI.Text("ModeText", modeBadge.transform, "LETHAL", 16, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(130f, 26f));
+        mode.color = new Color(0.08f, 0.08f, 0.1f);
+        mode.fontStyle = FontStyles.Bold;
+        ammo = RuntimeUI.Text("Ammo", weapon, "", 58, new Vector2(0f, 1f), new Vector2(20f, -82f), new Vector2(WeaponW - 40f, 70f), TextAlignmentOptions.Left);
+        ammo.rectTransform.pivot = new Vector2(0f, 0.5f);
+        ammo.fontStyle = FontStyles.Bold;
+        reload = Label(weapon, "", 18, new Vector2(20f, -128f), WeaponW - 40f);
+        reload.color = Gold;
+    }
+
+    // ---------------------------------------------------------------- Live
+
+    private void UpdateProfile(float dt)
+    {
+        if (data == null)
+            data = LocalPlayer.Data;
+        if (data == null)
+            return;
+
+        if (shownLevel != data.level)
+        {
+            if (shownLevel > 0)
+                levelPop = 1f;
+            shownLevel = data.level;
+            levelNum.text = data.level.ToString();
+            rankName.text = Ranks.Name(Ranks.For(data.level)).ToUpper();
+        }
+        levelPop = Mathf.MoveTowards(levelPop, 0f, dt * 1.5f);
+        levelBadge.rectTransform.localScale = Vector3.one * (1f + 0.25f * Mathf.Sin(levelPop * Mathf.PI));
+
+        // Credits count up (or down) instead of jumping
+        if (shownCredits < 0)
+            creditsAnim = shownCredits = data.credits;
+        if (shownCredits != data.credits)
+        {
+            creditsAnim = Mathf.MoveTowards(creditsAnim, data.credits, Mathf.Max(1f, Mathf.Abs(data.credits - creditsAnim) * 6f) * dt);
+            int now = Mathf.RoundToInt(creditsAnim);
+            if (now != shownCredits)
+                shownCredits = now;
+            credits.color = data.credits > shownCredits || Mathf.Abs(data.credits - creditsAnim) > 0.5f ? Gold : new Color(0.45f, 0.95f, 0.55f);
+        }
+        else
+            credits.color = new Color(0.45f, 0.95f, 0.55f);
+        credits.text = "$" + shownCredits.ToString("N0");
+
+        float k = data.xpToNextLevel > 0 ? Mathf.Clamp01((float)data.xp / data.xpToNextLevel) : 0f;
+        RectTransform fr = xpFill.rectTransform;
+        float w = Mathf.Lerp(fr.sizeDelta.x, (ProfileW - 28f) * k, 1f - Mathf.Exp(-8f * dt));
+        fr.sizeDelta = new Vector2(w, fr.sizeDelta.y);
+        xpText.text = data.xp + " / " + data.xpToNextLevel + " XP";
+    }
+
+    private void UpdateVitals(float dt)
+    {
+        float max = Mathf.Max(1f, stats.maxHealth);
+        float hp = Mathf.Clamp(stats.health, 0f, max);
+        if (shownHp < 0f) shownHp = trailHp = lastHp = hp;
+        if (hp < lastHp - 0.01f)
+            flash = 1f; // took damage
+        lastHp = hp;
+
+        shownHp = Mathf.Lerp(shownHp, hp, 1f - Mathf.Exp(-14f * dt));
+        // The white trail catches up after a moment, showing the chunk you just lost
+        trailHp = hp > trailHp ? hp : Mathf.MoveTowards(trailHp, hp, max * 0.5f * dt);
+        float k = shownHp / max;
+        hpFill.rectTransform.sizeDelta = new Vector2(220f * k, 16f);
+        hpTrail.rectTransform.sizeDelta = new Vector2(220f * Mathf.Max(trailHp, shownHp) / max, 16f);
+        hpFill.color = k > 0.6f ? HealthGreen : k > 0.3f ? new Color(1f, 0.85f, 0.25f) : LethalRed;
+        hpText.text = Mathf.CeilToInt(hp).ToString();
+        hpText.color = k > 0.3f ? Color.white : Color.Lerp(LethalRed, Color.white, Mathf.PingPong(Time.unscaledTime * 3f, 1f));
+
+        flash = Mathf.MoveTowards(flash, 0f, dt * 3f);
+        vitalsFlash.color = new Color(1f, 0.15f, 0.15f, flash * 0.35f);
+        vitals.anchoredPosition = new Vector2(Pad + Random.Range(-1f, 1f) * 5f * flash, Pad + Random.Range(-1f, 1f) * 5f * flash);
+
+        // Shield charges: the old icons are bright while a charge is left
+        Image[] icons = health.shieldIcons;
+        for (int i = 0; i < pips.Length; i++)
+        {
+            bool exists = icons != null && i < icons.Length && icons[i] != null;
+            pips[i].gameObject.SetActive(exists);
+            if (!exists) continue;
+            bool on = icons[i].enabled && icons[i].color.a > 0.6f;
+            pips[i].color = on ? ShieldBlue : new Color(1f, 1f, 1f, icons[i].enabled ? 0.15f : 0.05f);
+        }
+        bool cooling = shooting.shieldCooldownBar != null && shooting.shieldCooldownBar.gameObject.activeSelf && shooting.shieldCooldownBar.fillAmount > 0f;
+        shieldBar.transform.parent.gameObject.SetActive(cooling);
+        if (cooling)
+            shieldBar.rectTransform.sizeDelta = new Vector2(90f * Mathf.Clamp01(shooting.shieldCooldownBar.fillAmount), 3f);
+        string st = shooting.shieldStatusText != null ? shooting.shieldStatusText.text : "";
+        shieldText.text = st.Replace("Shield ", "").ToUpper();
+        shieldText.color = st.Contains("Ready") ? ShieldBlue : st.Contains("Active") ? Color.white : Gold;
+
+        // Stim
+        float stim = health.stimCooldownIcon != null ? Mathf.Clamp01(health.stimCooldownIcon.fillAmount) : 1f;
+        stimFill.rectTransform.sizeDelta = new Vector2(120f * stim, 8f);
+        bool stimReady = health.stimStatus == null || health.stimStatus.text.Contains("Ready");
+        stimFill.color = stimReady ? HealthGreen : Gold;
+        stimText.text = health.stimStatus != null ? health.stimStatus.text.ToUpper() : "";
+        stimText.color = stimReady ? HealthGreen : Gold;
+    }
+
+    private void UpdateWeapon(float dt)
+    {
+        string a = shooting.bulletsText != null ? shooting.bulletsText.text : "";
+        bool melee = shooting.currentWeapon != FPShooting.WeaponType.Gun;
+        if (a != lastAmmo)
+        {
+            if (!melee && lastAmmo != null)
+                ammoPop = 1f;
+            lastAmmo = a;
+        }
+        ammoPop = Mathf.MoveTowards(ammoPop, 0f, dt * 6f);
+        FPShooting.WeaponType w = shooting.currentWeapon;
+        ammo.text = w == FPShooting.WeaponType.Melee ? "BATON" : w == FPShooting.WeaponType.None ? "UNARMED" : melee ? "-" : a;
+        ammo.fontSize = melee ? 44 : 58;
+        ammo.rectTransform.localScale = Vector3.one * (1f + 0.12f * ammoPop);
+        bool low = !melee && int.TryParse(a, out int n) && n <= 3;
+        ammo.color = low ? Color.Lerp(LethalRed, Color.white, Mathf.PingPong(Time.unscaledTime * 3f, 1f)) : Color.white;
+
+        string r = shooting.reloadText != null && shooting.reloadText.gameObject.activeInHierarchy ? shooting.reloadText.text : "";
+        reload.text = r;
+        reload.alpha = 0.6f + 0.4f * Mathf.PingPong(Time.unscaledTime * 2f, 1f);
+
+        mode.text = w == FPShooting.WeaponType.Gun ? "LETHAL" : w == FPShooting.WeaponType.Melee ? "NON-LETHAL" : "UNARMED";
+        modeBadge.color = w == FPShooting.WeaponType.Gun ? LethalRed : w == FPShooting.WeaponType.Melee ? ShieldBlue : new Color(0.6f, 0.6f, 0.65f);
+    }
+}

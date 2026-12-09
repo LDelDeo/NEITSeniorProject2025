@@ -100,7 +100,7 @@ public class CrimesHud : MonoBehaviour
     private void Update()
     {
         bool show = CrimeSpawner.Instance != null && !PauseMenu.IsPausedNow && !OnlineOverlay.IsOpen
-                    && !(LocalPlayer.Map != null && LocalPlayer.Map.isMapOpen) && !SettingsScreen.BlocksEscape;
+                    && !(LocalPlayer.Map != null && LocalPlayer.Map.isMapOpen) && !SettingsScreen.BlocksEscape && !ProgressScreen.IsOpen;
         float targetAlpha = show ? 1f : 0f;
         cardGroup.alpha = Mathf.MoveTowards(cardGroup.alpha, targetAlpha, Time.unscaledDeltaTime * 6f);
 

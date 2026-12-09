@@ -143,7 +143,7 @@ public class UnlockPopup : MonoBehaviour
 }
 
 /// <summary>
-/// CAREER screen (from the pause menu): your level and XP, every rank with its perk, every crime
+/// CAREER screen (C in the city, or the button in the pause menu): your level and XP, every rank with its perk, every crime
 /// with the level it unlocks at, your active perks and what's coming up next.
 /// </summary>
 public class ProgressScreen : MonoBehaviour
@@ -160,17 +160,35 @@ public class ProgressScreen : MonoBehaviour
     private CanvasGroup group;
     private RectTransform content;
     private float shownFor;
+    private bool fromPause;
 
-    private static readonly Color Locked = new Color(1f, 1f, 1f, 0.35f);
-    private static readonly Color Gold = new Color(1f, 0.84f, 0.3f, 1f);
+    public const string Hotkey = "C";
 
-    public static void Open()
+    // C in the city opens it as a quick look: the game keeps going, C or Escape closes it
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    private static void Init()
     {
         if (instance == null)
         {
             var go = new GameObject("ProgressScreen");
+            DontDestroyOnLoad(go);
             instance = go.AddComponent<ProgressScreen>();
         }
+    }
+
+    private static bool CanPeek =>
+        LocalPlayer.Transform != null && !PauseMenu.IsPausedNow && !ChatBox.BlocksKeys && !OnlineOverlay.IsOpen
+        && !SettingsScreen.IsOpen && UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == MultiplayerSession.GameScene;
+
+    private static readonly Color Locked = new Color(1f, 1f, 1f, 0.35f);
+    private static readonly Color Gold = new Color(1f, 0.84f, 0.3f, 1f);
+
+    public static void Open() => Open(true);
+
+    private static void Open(bool fromPauseMenu)
+    {
+        Init();
+        instance.fromPause = fromPauseMenu;
         instance.Show();
     }
 
@@ -189,11 +207,13 @@ public class ProgressScreen : MonoBehaviour
             canvas = RuntimeUI.CreateOverlayCanvas("CareerCanvas", 950);
             canvas.transform.SetParent(transform, false);
             group = canvas.gameObject.AddComponent<CanvasGroup>();
+            group.alpha = 0f;
             RuntimeUI.EnsureEventSystem();
         }
         if (content != null)
             Destroy(content.gameObject);
         Build();
+        group.blocksRaycasts = fromPause; // the quick look doesn't catch clicks
         canvas.gameObject.SetActive(true);
         openedFrame = Time.frameCount;
         shownFor = 0f;
@@ -204,8 +224,10 @@ public class ProgressScreen : MonoBehaviour
         content = RuntimeUI.Rect("Content", canvas.transform, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
         RuntimeUI.Stretch(content);
 
-        Image dim = RuntimeUI.Panel("Dim", content, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, new Color(0.02f, 0.03f, 0.06f, 0.94f));
+        Image dim = RuntimeUI.Panel("Dim", content, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero,
+            new Color(0.02f, 0.03f, 0.06f, fromPause ? 0.94f : 0.86f));
         RuntimeUI.Stretch(dim.rectTransform); // also stops clicks reaching the pause menu
+        dim.raycastTarget = fromPause;
 
         int level = Progression.Level;
         Ranks.Rank rank = Ranks.For(level);
@@ -229,9 +251,15 @@ public class ProgressScreen : MonoBehaviour
         BuildCrimes(Column("CRIME UNLOCKS", 0f), level);
         BuildPerks(Column("YOUR PERKS", 580f), level, rank);
 
-        Button back = RuntimeUI.Button("Back", content, "BACK", new Vector2(0.5f, 0f), new Vector2(0f, 64f), new Vector2(300f, 60f), Close);
-        back.GetComponentInChildren<TextMeshProUGUI>().fontSize = 28;
-        ButtonJuice.Add(back);
+        if (fromPause)
+        {
+            Button back = RuntimeUI.Button("Back", content, "BACK", new Vector2(0.5f, 0f), new Vector2(0f, 64f), new Vector2(300f, 60f), Close);
+            back.GetComponentInChildren<TextMeshProUGUI>().fontSize = 28;
+            ButtonJuice.Add(back);
+        }
+        else
+            RuntimeUI.Text("Close", content, "[" + Hotkey + "]  CLOSE", 24, new Vector2(0.5f, 0f), new Vector2(0f, 64f), new Vector2(400f, 40f))
+                .color = new Color(1f, 1f, 1f, 0.7f);
     }
 
     private RectTransform Column(string heading, float x)
@@ -337,8 +365,13 @@ public class ProgressScreen : MonoBehaviour
 
     private void Update()
     {
+        bool hotkey = Keyboard.current != null && Keyboard.current.cKey.wasPressedThisFrame && !ChatBox.BlocksKeys;
         if (!IsOpen)
+        {
+            if (hotkey && CanPeek)
+                Open(false);
             return;
+        }
 
         // Fades and rises in
         shownFor += Time.unscaledDeltaTime;
@@ -346,10 +379,12 @@ public class ProgressScreen : MonoBehaviour
         group.alpha = k;
         content.anchoredPosition = new Vector2(0f, Mathf.Lerp(-40f, 0f, k));
 
-        // Escape (or leaving the pause menu) closes it
-        bool esc = Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame && Time.frameCount != openedFrame;
+        // Escape (or C for the quick look, or leaving the pause menu) closes it
+        bool fresh = Time.frameCount == openedFrame;
+        bool esc = Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame && !fresh;
         PauseMenu pause = PauseMenu.Current;
-        if (esc || (pause != null && !pause.IsPaused))
+        if (esc || (!fromPause && hotkey && !fresh) || (fromPause && pause != null && !pause.IsPaused)
+            || (!fromPause && (PauseMenu.IsPausedNow || LocalPlayer.Transform == null)))
             Close();
     }
 }

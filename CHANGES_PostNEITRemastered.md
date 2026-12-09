@@ -252,6 +252,17 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
   when leaving a paused game, waits for the new scene's first frames before fading out, and a
   watchdog finishes or clears the load if anything goes wrong (60 s limit). The host starting an
   online game now shows it on every player's screen too.
+- Fixed: the crime complete screen (XP, credits, level) stopped showing. Hiding the old crime list
+  switched off its whole canvas, which is also where the complete screen goes. Now only the old
+  list is hidden.
+- C opens the CAREER screen in the city as a quick look, without pausing (the game keeps going;
+  C or Escape closes it). The pause menu button still works.
+- HUD restyled in the ACTIVE CRIMES card style: PROFILE card top left (level badge that pops on
+  level up, rank, credits that count up, XP bar, TAB Map / C Career hints), VITALS bottom left
+  (health bar that changes colour with a white trail for damage taken and a red flash and shake
+  when hit, shield charges and cooldown, Q stim with its recharge), WEAPON bottom right (ammo that
+  pops per shot and flashes when low, LETHAL / NON-LETHAL badge, reload hint). The original HUD
+  scripts still run underneath; their old texts and icons are just made invisible.
 
 ---
 
@@ -259,7 +270,10 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
 
 Highest risk first.
 
-0. **Newest screens**: the loading screen (every scene change, plus the host starting online),
+0. **New HUD**: the three cards don't overlap the minimap, ACTIVE CRIMES or the city event banner;
+   health, shields, stim, ammo and credits all follow the game; the crime complete screen shows
+   again; C opens CAREER without pausing.
+   **Newest screens**: the loading screen (every scene change, plus the host starting online),
    the CAREER screen from the pause menu (Escape closes it, not the pause menu), the level-up
    popup, the POLICE OFFICERS screen in the store, and the PURSUIT/HEIST map text size. Tier II and
    III officers clearing fights, robberies and bombs (enemies vanish with the crime).

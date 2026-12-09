@@ -26,10 +26,17 @@ public class ObjectivesList : MonoBehaviour
         CrimesHud.Ensure(gameObject);
         foreach (GameObject entry in new[] { objectiveIP, objectiveG, objectiveA, objectiveDD, objectiveV, objectiveAR, objectiveBP })
         {
-            Canvas c = entry != null ? entry.GetComponentInParent<Canvas>() : null;
-            if (c != null)
+            // Hide only the old list's container: the crime complete screen is also put on this
+            // canvas, so switching the whole canvas off hid that too
+            Transform list = entry != null ? entry.transform.parent : null;
+            if (list != null && list.GetComponent<Canvas>() == null)
             {
-                c.enabled = false;
+                CanvasGroup g = list.GetComponent<CanvasGroup>();
+                if (g == null)
+                    g = list.gameObject.AddComponent<CanvasGroup>();
+                g.alpha = 0f;
+                g.blocksRaycasts = false;
+                g.interactable = false;
                 break;
             }
         }
