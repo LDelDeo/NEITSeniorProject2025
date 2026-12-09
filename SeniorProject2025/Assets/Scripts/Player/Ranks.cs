@@ -42,7 +42,7 @@ public static class Ranks
 
     public static bool FastReload => Current >= Rank.Detective;
     public static bool MedicalDiscount => Current >= Rank.Sergeant;
-    public static bool CasinoLuck => Current >= Rank.Chief || Races.CasinoLuck; // goblins get it too
+    public static bool CasinoLuck => Current >= Rank.Chief || Races.CasinoLuck; // elves get it too
 
     public static int MedicalBillCost(int baseCost) =>
         MedicalDiscount ? Mathf.RoundToInt(baseCost * (1f - SergeantMedicalDiscount)) : baseCost;
