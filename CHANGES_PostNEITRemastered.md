@@ -352,6 +352,7 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
   extra cameras (character preview, officer preview, map) confuse it. Small-mesh culling stays on.
 - Your race now shows on teammates' screens: the race was saved in the single-player save only, so
   co-op read "Human". It's shared like skin, shirt and pants now (pick it again once if needed).
+- The character customiser opens on the RACE tab.
 - Elves and goblins swapped perks: elves get the better casino odds, goblins the 15% faster
   reloads (health and speed unchanged).
 - A teammate who gets revived no longer floats: getting up resets their body like a respawn does.

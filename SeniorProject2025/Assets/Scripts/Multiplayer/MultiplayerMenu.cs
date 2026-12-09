@@ -257,7 +257,7 @@ public class MultiplayerMenu : MonoBehaviour
                 previewImage.color = Color.white;
             }
         }
-        ShowLookTab(lookTab);
+        ShowLookTab(3); // always opens on RACE
     }
 
     private void CloseLook()
@@ -284,7 +284,7 @@ public class MultiplayerMenu : MonoBehaviour
     private OfficerPreview preview;
     private RaceStatsCard raceStats;
     private RawImage previewImage;
-    private int lookTab;
+    private int lookTab = 3; // opens on RACE
     private readonly List<Button> lookTabButtons = new List<Button>();
     private readonly List<GameObject> lookLists = new List<GameObject>();
     private readonly List<(int tab, int index, Button select, TextMeshProUGUI label)> lookRows =
