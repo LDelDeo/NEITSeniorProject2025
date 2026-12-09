@@ -474660,9 +474660,9 @@ MonoBehaviour:
   vandalismPrefab: {fileID: 4455611224453664920, guid: 49239c08d0e3a0e4f8005f9594d54120, type: 3}
   armedRobberyPrefab: {fileID: 4455611224453664920, guid: d46dd80e0233b1c42b2cd8b36c7461a4, type: 3}
   bombPlantPrefab: {fileID: 4455611224453664920, guid: 34e43c0b67b30284085751a9431fe0e1, type: 3}
-  tierOneInterval: 15
-  tierTwoInterval: 45
-  tierThreeInterval: 75
+  tierOneInterval: 40
+  tierTwoInterval: 70
+  tierThreeInterval: 110
   crimeSpawnerAudioSource: {fileID: 1525314678}
   spawnCrimeSound: {fileID: 8300000, guid: f4c5d0d3972fa5145bfa26cecee6e9c7, type: 3}
 --- !u!114 &1532029137

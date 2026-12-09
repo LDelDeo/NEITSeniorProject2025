@@ -35,9 +35,22 @@ public class CrimeSpawner : MonoBehaviour
     public GameObject bombPlantPrefab;
 
     [Header("Spawning Intervals")]
-    public float tierOneInterval = 45f;
-    public float tierTwoInterval = 60f;
-    public float tierThreeInterval = 75f;
+    public float tierOneInterval = 40f;
+    public float tierTwoInterval = 70f;
+    public float tierThreeInterval = 110f;
+
+    [Header("Pacing (so crimes don't pile up)")]
+    [Tooltip("Seconds between any two new crimes (shorter with more players online)")]
+    public float minGapBetweenCrimes = 25f;
+    [Tooltip("Seconds of calm after a crime is finished before the next one can appear")]
+    public float breatherAfterClear = 15f;
+
+    private float gapTimer;
+    private float countTimer;
+    private int activeCount;
+
+    private static readonly string[] CrimeTags =
+        { "crimeOne", "crimeTwo", "crimeThree", "crimeFour", "crimeFive", "crimeSix", "crimeSeven" };
 
     private float tierOneTimer;
     private float tierTwoTimer;
@@ -83,7 +96,8 @@ public class CrimeSpawner : MonoBehaviour
         tierThreeTimer = tierThreeInterval;
 
         // Start the game with a tier 1 crime (no sound for the first one)
-        TrySpawnCrime(1, playSound: false);
+        if (TrySpawnCrime(1, playSound: false))
+            gapTimer = MinGap();
     }
 
     void Update()
@@ -112,19 +126,74 @@ public class CrimeSpawner : MonoBehaviour
         }
 #endif
 
-        if (Tick(ref tierOneTimer, tierOneInterval)) spawnCrime(1);
-        if (Tick(ref tierTwoTimer, tierTwoInterval)) spawnCrime(2);
-        if (Tick(ref tierThreeTimer, tierThreeInterval)) spawnCrime(3);
+        // How many crimes are running (checked once a second). When one gets finished, the
+        // city stays calm for a bit before the next one shows up.
+        gapTimer -= Time.deltaTime * CityEvents.SpawnRate;
+        countTimer -= Time.deltaTime;
+        if (countTimer <= 0f)
+        {
+            countTimer = 1f;
+            int now = ActiveCrimes();
+            if (now < activeCount)
+                gapTimer = Mathf.Max(gapTimer, breatherAfterClear);
+            activeCount = now;
+        }
+
+        // Bigger crimes get first pick so the frequent small ones can't crowd them out.
+        // A tier that's due waits (instead of being skipped) while the city is full or too soon.
+        if (Tick(ref tierThreeTimer)) TrySpawnDue(3, ref tierThreeTimer, tierThreeInterval);
+        if (Tick(ref tierTwoTimer)) TrySpawnDue(2, ref tierTwoTimer, tierTwoInterval);
+        if (Tick(ref tierOneTimer)) TrySpawnDue(1, ref tierOneTimer, tierOneInterval);
     }
 
-    private static bool Tick(ref float timer, float interval)
+    private static bool Tick(ref float timer)
     {
         timer -= Time.deltaTime * CityEvents.SpawnRate; // faster during a Crime Wave
-        if (timer > 0f)
-            return false;
+        return timer <= 0f;
+    }
 
-        timer = interval;
-        return true;
+    private void TrySpawnDue(int tier, ref float timer, float interval)
+    {
+        if (gapTimer > 0f || activeCount >= MaxActiveCrimes())
+            return; // stays due; spawns as soon as there's room
+
+        timer = interval * Random.Range(0.85f, 1.15f); // a little variety so tiers don't line up
+        if (TrySpawnCrime(tier, playSound: true))
+        {
+            activeCount++;
+            gapTimer = MinGap();
+        }
+    }
+
+    /// <summary>How many crimes may run at once: 1 while you're learning (levels 1-2), 2 from level 3,
+    /// 3 from level 6. Online, one more per extra player; one more during a Crime Wave. At most 5.</summary>
+    public int MaxActiveCrimes()
+    {
+        int level = UnlockedLevel();
+        int cap = level < 3 ? 1 : level < 6 ? 2 : 3;
+        if (CrimeNet.Online)
+            cap += Mathf.Max(0, NetworkPlayer.All.Count - 1);
+        if (CityEvents.SpawnRate > 1f)
+            cap += 1;
+        return Mathf.Min(cap, 5);
+    }
+
+    private float MinGap()
+    {
+        int players = CrimeNet.Online ? Mathf.Max(1, NetworkPlayer.All.Count) : 1;
+        return minGapBetweenCrimes / Mathf.Sqrt(players);
+    }
+
+    /// <summary>Crimes running right now (each kind can only run once at a time).</summary>
+    public int ActiveCrimes()
+    {
+        int n = 0;
+        foreach (string tag in CrimeTags)
+            if (GameObject.FindWithTag(tag) != null)
+                n++;
+        if (PursuitCrime.AnyActive) n++;
+        if (CasinoHeist.AnyActive) n++;
+        return n;
     }
 
     /// <summary>Is any crime of this tier unlocked and not already running?</summary>
@@ -151,7 +220,7 @@ public class CrimeSpawner : MonoBehaviour
         TrySpawnCrime(tier, playSound: true);
     }
 
-    private void TrySpawnCrime(int tier, bool playSound)
+    private bool TrySpawnCrime(int tier, bool playSound)
     {
         candidates.Clear();
 
@@ -180,7 +249,7 @@ public class CrimeSpawner : MonoBehaviour
         }
 
         if (candidates.Count == 0)
-            return;
+            return false;
 
         CrimeOption chosen = candidates[Random.Range(0, candidates.Count)];
         int location;
@@ -191,14 +260,14 @@ public class CrimeSpawner : MonoBehaviour
             location = PursuitCrime.PickLocation();
             crime = location >= 0 ? PursuitCrime.Build(location, this) : null;
             if (crime == null)
-                return;
+                return false;
         }
         else if (chosen.key == CasinoHeist.Key)
         {
             location = Random.Range(1, int.MaxValue); // the seed that places the orcs
             crime = CasinoHeist.Build(location, this);
             if (crime == null)
-                return;
+                return false;
         }
         else
         {
@@ -209,6 +278,7 @@ public class CrimeSpawner : MonoBehaviour
 
         if (playSound && crimeSpawnerAudioSource != null)
             crimeSpawnerAudioSource.PlayOneShot(spawnCrimeSound, 1.5f);
+        return true;
     }
 
     // A crime can spawn if the player is a high enough level and it isn't already running

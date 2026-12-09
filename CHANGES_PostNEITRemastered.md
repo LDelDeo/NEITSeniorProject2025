@@ -487,6 +487,13 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
   anything standing on the terrain (buildings, farms, props) at its height. Saves a copy of the
   terrain first; Remove Hills puts it back. Run again for a different shape. Afterwards press Bake
   on the NavMesh object.
+- Crime pacing (CrimeSpawner): crimes were piling up (a new small crime every 15 s, each tier on
+  its own timer with no limit). Now: only so many crimes run at once (1 at levels 1-2, 2 from
+  level 3, 3 from level 6; online +1 per extra player; +1 during a Crime Wave; max 5), at least
+  25 s between new crimes (shorter with more players), and 15 s of calm after you finish one.
+  Tier timers are 40 / 70 / 110 s with a little randomness, and a due crime waits for room
+  instead of being skipped. Bigger crimes get first pick. The Most Wanted event still forces its
+  crime. All numbers are on the Crime Spawner in MainScene.
 
 ---
 
