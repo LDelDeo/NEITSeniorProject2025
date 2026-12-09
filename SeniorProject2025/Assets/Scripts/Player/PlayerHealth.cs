@@ -71,6 +71,11 @@ public class PlayerHealth : MonoBehaviour
 
     void Start()
     {
+        // The stim flash is on the HUD, which the big map hides. Without this the flash froze
+        // half way (white screen) when the map opened during it: now it carries on where it was.
+        if (stimAnim != null)
+            stimAnim.keepAnimatorStateOnDisable = true;
+
         //Health
         playerStats.health = playerStats.maxHealth;
         HealthText.text = "HP: " + Mathf.CeilToInt(playerStats.health);

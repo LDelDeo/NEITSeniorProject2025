@@ -67,10 +67,28 @@ public class CashBags : MonoBehaviour
             return;
         Vector2 offset = Random.insideUnitCircle.normalized * Random.Range(2f, 4f);
         Vector3 spot = near + new Vector3(offset.x, 0f, offset.y);
-        // Onto the ground
-        if (Physics.Raycast(spot + Vector3.up * 3f, Vector3.down, out RaycastHit hit, 10f, ~0, QueryTriggerInteraction.Ignore))
-            spot = hit.point;
+        spot = OntoGround(spot);
         NetworkPlayer.Local.DropCashRpc(spot, amount);
+    }
+
+    // Down onto the real ground: skips cars, people and anything else that moves (they have a
+    // Rigidbody), which used to leave piles floating where a car or NPC had been
+    private static Vector3 OntoGround(Vector3 spot)
+    {
+        RaycastHit[] hits = Physics.RaycastAll(spot + Vector3.up * 2f, Vector3.down, 40f, ~0, QueryTriggerInteraction.Ignore);
+        float best = float.MaxValue;
+        Vector3 ground = spot;
+        foreach (RaycastHit hit in hits)
+        {
+            if (hit.rigidbody != null || hit.collider.GetComponentInParent<CharacterController>() != null)
+                continue;
+            if (hit.distance < best)
+            {
+                best = hit.distance;
+                ground = hit.point;
+            }
+        }
+        return ground;
     }
 
     /// <summary>Where your cut goes: the crime that just ended, or where you're standing.</summary>
@@ -120,6 +138,23 @@ public class CashBags : MonoBehaviour
         NetworkPlayer.Local.CashTakenRpc(id, taker, pile.owner, pile.amount);
     }
 
+    private AudioSource pickupAudio;
+
+    // The shop's purchase "ka-ching" when you pick up cash (any pile, yours or a teammate's)
+    private void PlayPickupSound()
+    {
+        AudioClip clip = MultiplayerUIStyle.Current.cashPickupSound;
+        if (clip == null)
+            return;
+        if (pickupAudio == null)
+        {
+            pickupAudio = gameObject.AddComponent<AudioSource>();
+            pickupAudio.playOnAwake = false;
+            pickupAudio.spatialBlend = 0f; // 2D: always heard the same
+        }
+        pickupAudio.PlayOneShot(clip);
+    }
+
     public static void OnTaken(int id, ulong taker, ulong owner, int amount)
     {
         Ensure();
@@ -139,6 +174,7 @@ public class CashBags : MonoBehaviour
         {
             if (LocalPlayer.Data != null)
                 LocalPlayer.Data.AddCredits(amount);
+            instance.PlayPickupSound();
             MultiplayerToast.Show(owner == me ? "Collected your cut: +" + money
                 : "You grabbed " + ownerName + "'s cut: +" + money);
         }

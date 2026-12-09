@@ -354841,7 +354841,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2557824878941602341, guid: be8d022a3044f7b4c897d25cdecd9c82, type: 3}
       propertyPath: m_StaticEditorFlags
-      value: 2147483647
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 2560372312305998687, guid: be8d022a3044f7b4c897d25cdecd9c82, type: 3}
       propertyPath: m_TargetGraphic
@@ -355187,7 +355187,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4045184871256579340, guid: be8d022a3044f7b4c897d25cdecd9c82, type: 3}
       propertyPath: m_StaticEditorFlags
-      value: 18
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 4133127379750332112, guid: be8d022a3044f7b4c897d25cdecd9c82, type: 3}
       propertyPath: m_Layer

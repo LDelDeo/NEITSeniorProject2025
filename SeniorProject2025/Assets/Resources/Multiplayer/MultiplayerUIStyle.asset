@@ -20,3 +20,4 @@ MonoBehaviour:
   titleFont: {fileID: 11400000, guid: b6de2c9359aa60e449750e18b2f86593, type: 2}
   panelColor: {r: 0.05, g: 0.07, b: 0.12, a: 0.94}
   accentColor: {r: 1, g: 0.23001897, b: 0, a: 1}
+  cashPickupSound: {fileID: 8300000, guid: fb16d7df574b41a4e8189993d1c2622d, type: 3}

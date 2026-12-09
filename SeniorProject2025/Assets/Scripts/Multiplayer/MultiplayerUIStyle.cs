@@ -25,6 +25,10 @@ public class MultiplayerUIStyle : ScriptableObject
     public Color panelColor = new Color(0.05f, 0.07f, 0.12f, 0.94f);
     public Color accentColor = new Color(1f, 0.23f, 0f, 1f);
 
+    [Header("Sounds")]
+    [Tooltip("Picking up a cash pile in co-op")]
+    public AudioClip cashPickupSound;
+
     private static MultiplayerUIStyle cached;
 
     /// <summary>The style asset, or a plain built-in fallback if it's missing.</summary>

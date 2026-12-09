@@ -76,10 +76,8 @@ public class CarController : MonoBehaviour
             engineAudioSource.volume = 1f; // the Audio slider scales it through the listener (GameAudio)
 
 
-            if (enterCarScript != null && enterCarScript.isInCar)
-                engineAudioSource.Play();
-            else
-                engineAudioSource.Stop();
+            // UpdateEngineSound starts it when you're in the car (starting it here too made it restart)
+            engineAudioSource.Stop();
         }
         rb.linearDamping = 0;
         rb.angularDamping = 0.05f;
@@ -233,9 +231,33 @@ public class CarController : MonoBehaviour
 
         foreach (var trail in skidTrails)
         {
-            if (trail != null)
-                trail.emitting = shouldEmit;
+            if (trail == null)
+                continue;
+            PlaceSkidTrail(trail);
+            trail.emitting = shouldEmit;
         }
+    }
+
+    // The trail objects were placed by hand on each car body and several sat off to one side.
+    // Keep each one right under its rear tyre instead (left or right by its name, or its side).
+    private void PlaceSkidTrail(TrailRenderer trail)
+    {
+        if (!trail.gameObject.activeInHierarchy)
+            return;
+        string n = trail.name;
+        bool left = n.Contains("Left") || (!n.Contains("Right") && transform.InverseTransformPoint(trail.transform.position).x < 0f);
+        WheelCollider wheel = left ? rearLeftWheelCollider : rearRightWheelCollider;
+        if (wheel == null)
+            return;
+        Vector3 point;
+        if (wheel.GetGroundHit(out WheelHit hit))
+            point = hit.point;
+        else
+        {
+            wheel.GetWorldPose(out Vector3 centre, out _);
+            point = centre - transform.up * wheel.radius;
+        }
+        trail.transform.position = point + transform.up * 0.02f; // just above the road
     }
 
 
@@ -248,7 +270,8 @@ public class CarController : MonoBehaviour
 
         if (inCar)
         {
-            if (!engineWasPlaying)
+            // (Also if something else stopped it, e.g. a shop opening on top of the city)
+            if (!engineWasPlaying || !engineAudioSource.isPlaying)
             {
                 engineAudioSource.Play();
                 engineWasPlaying = true;
