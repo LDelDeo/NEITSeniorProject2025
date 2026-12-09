@@ -69,6 +69,18 @@ public static class CityPerformance
         RenderSettings.fogEndDistance = FogEnd;
     }
 
+    /// <summary>A camera you look through (on foot, in the car), not the map cameras or previews.
+    /// The big map is a normal perspective camera ~800 m up looking straight down (MapCamera): the
+    /// 450 m draw distance and the fog made it draw nothing but the sky.</summary>
+    public static bool IsViewCamera(Camera cam)
+    {
+        if (cam == null || cam.orthographic || cam.targetTexture != null || cam.cameraType != CameraType.Game)
+            return false;
+        if (cam.name.Contains("Map") || cam.transform.position.y > 300f)
+            return false;
+        return true;
+    }
+
     // Fog on or off for the camera about to draw. RenderSettings alone isn't enough: the fog shader
     // switch can be set once per frame, before any camera draws, so flip that switch as well.
     private static void SetFog(bool on)
@@ -89,7 +101,7 @@ public static class CityPerformance
 
         // The map camera floats ~800 m above the city, past where the fog is solid, so with fog on
         // the whole map came out grey. Fog only for the cameras you look through.
-        bool viewCamera = !cam.orthographic && cam.targetTexture == null && cam.cameraType == CameraType.Game;
+        bool viewCamera = IsViewCamera(cam);
         SetFog(viewCamera || cam.cameraType == CameraType.SceneView);
         if (!viewCamera)
             return;

@@ -98,7 +98,9 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
 - Big map was all grey: the map camera sits ~800 m up, past where the city fog is solid. Fog now
   only applies to the cameras you look through (`CityPerformance`).
   The first fix only switched the fog setting per camera, which wasn't enough (map still grey); the
-  fog shader switch is now flipped per camera as well.
+  fog shader switch is now flipped per camera as well. The real cause: the big map is its own perspective camera
+  (MapCamera, ~800 m up), which the 450 m draw-distance limit cut off entirely. Map cameras are now
+  left out of the draw distance, fog and camera settings.
 - Main menu version text: v2.0.0 BETA.
 - Teammate shield stretched 35% taller (same width).
 - Font: every text that used LiberationSans SDF (menus, HUD, crime screens, co-op menus, nameplates,

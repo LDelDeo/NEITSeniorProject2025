@@ -332,8 +332,7 @@ public static class GameSettings
 
     private static readonly Dictionary<Camera, CameraState> cameras = new Dictionary<Camera, CameraState>();
 
-    private static bool IsGameCamera(Camera cam) =>
-        cam != null && cam.cameraType == CameraType.Game && cam.targetTexture == null && !cam.orthographic;
+    private static bool IsGameCamera(Camera cam) => CityPerformance.IsViewCamera(cam); // not the map cameras
 
     private static void BeforeCamera(ScriptableRenderContext context, Camera cam)
     {
