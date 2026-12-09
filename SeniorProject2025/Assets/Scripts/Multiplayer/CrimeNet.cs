@@ -155,6 +155,14 @@ public static class CrimeNet
             NetworkPlayer.Local.CrimeEndedRpc(crime.Id, paid, stop.xp, stop.credits, stop.incorrect, stop.tier);
     }
 
+    /// <summary>A crime that ends itself on every machine (the pursuit): forget it without messages.</summary>
+    public static void Forget(int id)
+    {
+        active.Remove(id);
+        ended.Add(id);
+        pending.RemoveAll(p => p.id == id);
+    }
+
     /// <summary>A teammate's copy of a crime ended: end ours and pay us too.</summary>
     public static void OnCrimeEnded(int id, bool paid, int xp, int credits, bool incorrect, int tier)
     {

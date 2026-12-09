@@ -30,6 +30,27 @@ public partial class NetworkPlayer
         CityEvents.HostSendCurrent(); // and any city event that's on
     }
 
+    // Host -> clients: where the pursuit's getaway car is (10 times a second while it flees)
+    [Rpc(SendTo.NotServer, Delivery = RpcDelivery.Unreliable)]
+    public void PursuitMoveRpc(int id, Vector3 position, float yaw, float pressure)
+    {
+        PursuitCrime.OnMove(id, position, yaw, pressure);
+    }
+
+    // Host -> clients: the getaway car took off, was busted or escaped
+    [Rpc(SendTo.NotServer)]
+    public void PursuitStateRpc(int id, int state)
+    {
+        PursuitCrime.OnState(id, state);
+    }
+
+    // Client -> host: I rammed the getaway car
+    [Rpc(SendTo.Server)]
+    public void PursuitRamRpc(int id)
+    {
+        PursuitCrime.OnRam(id);
+    }
+
     // Host -> clients: a city event started or ended
     [Rpc(SendTo.NotServer)]
     public void CityEventRpc(int kind, float secondsLeft)

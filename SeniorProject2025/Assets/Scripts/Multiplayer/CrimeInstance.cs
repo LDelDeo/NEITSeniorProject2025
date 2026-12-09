@@ -79,6 +79,9 @@ public class CrimeInstance : MonoBehaviour
             f.SetValue(owner, false);
     }
 
+    /// <summary>This crime's ending is handled elsewhere (the pursuit): destroying it tells nobody.</summary>
+    public void MarkQuiet() => quiet = true;
+
     /// <summary>A teammate ended this crime: remove our copy without telling anyone again.</summary>
     public void RemoveQuietly()
     {

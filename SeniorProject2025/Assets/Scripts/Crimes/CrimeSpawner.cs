@@ -152,6 +152,8 @@ public class CrimeSpawner : MonoBehaviour
                 AddIfAvailable("Vandalism", vandalismPrefab, vandalismLocations, "crimeSeven", 3);
                 AddIfAvailable("StreetFight", streetFightPrefab, streetFightLocations, "crimeThree", 4);
                 AddIfAvailable("DrugDeal", drugDealPrefab, drugDealLocations, "crimeFour", 5);
+                if (UnlockedLevel() >= PursuitCrime.RequiredLevel && !PursuitCrime.AnyActive)
+                    candidates.Add(new CrimeOption { key = PursuitCrime.Key });
                 break;
 
             case 3:
@@ -164,8 +166,21 @@ public class CrimeSpawner : MonoBehaviour
             return;
 
         CrimeOption chosen = candidates[Random.Range(0, candidates.Count)];
-        int location = Random.Range(0, chosen.locations.Length);
-        GameObject crime = Instantiate(chosen.prefab, chosen.locations[location].transform.position, Quaternion.identity);
+        int location;
+        GameObject crime;
+        if (chosen.key == PursuitCrime.Key)
+        {
+            // No prefab: a getaway car on a road somewhere out of sight
+            location = PursuitCrime.PickLocation();
+            crime = location >= 0 ? PursuitCrime.Build(location, this) : null;
+            if (crime == null)
+                return;
+        }
+        else
+        {
+            location = Random.Range(0, chosen.locations.Length);
+            crime = Instantiate(chosen.prefab, chosen.locations[location].transform.position, Quaternion.identity);
+        }
         CrimeNet.HostSpawned(crime, chosen.key, location); // online: teammates get the same crime
 
         if (playSound && crimeSpawnerAudioSource != null)
@@ -178,13 +193,14 @@ public class CrimeSpawner : MonoBehaviour
         if (prefab == null || locations == null || locations.Length == 0)
             return;
 
-        // Online, the highest level in the room unlocks crimes for everyone
-        int level = CrimeNet.Online ? CrimeNet.HighestLevel(playerData.level) : playerData.level;
-        if (level < requiredLevel || isCrimeActive(crimeTag))
+        if (UnlockedLevel() < requiredLevel || isCrimeActive(crimeTag))
             return;
 
         candidates.Add(new CrimeOption { key = key, prefab = prefab, locations = locations });
     }
+
+    // Online, the highest level in the room unlocks crimes for everyone
+    private int UnlockedLevel() => CrimeNet.Online ? CrimeNet.HighestLevel(playerData.level) : playerData.level;
 
     /// <summary>The level a crime needs (same numbers as in TrySpawnCrime).</summary>
     public static int RequiredLevel(string key)
@@ -198,6 +214,7 @@ public class CrimeSpawner : MonoBehaviour
             case "DrugDeal": return 5;
             case "ArmedRobbery": return 6;
             case "BombPlant": return 7;
+            case PursuitCrime.Key: return PursuitCrime.RequiredLevel;
             default: return 1;
         }
     }
@@ -216,6 +233,11 @@ public class CrimeSpawner : MonoBehaviour
             case "DrugDeal": prefab = drugDealPrefab; locations = drugDealLocations; break;
             case "ArmedRobbery": prefab = armedRobberyPrefab; locations = armedRobberyLocations; break;
             case "BombPlant": prefab = bombPlantPrefab; locations = bombPlantLocations; break;
+            case PursuitCrime.Key:
+                GameObject car = PursuitCrime.Build(location, this);
+                if (car != null && crimeSpawnerAudioSource != null && spawnCrimeSound != null)
+                    crimeSpawnerAudioSource.PlayOneShot(spawnCrimeSound, 1.5f);
+                return car;
             default: return null;
         }
         if (prefab == null || locations == null || location < 0 || location >= locations.Length)

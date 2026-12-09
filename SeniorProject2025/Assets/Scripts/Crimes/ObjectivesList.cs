@@ -34,6 +34,7 @@ public class ObjectivesList : MonoBehaviour
         AttachObjective(objectiveV, "crimeSeven");
         AttachObjective(objectiveAR, "crimeFive");
         AttachObjective(objectiveBP, "crimeSix");
+        ShowExtra(ref objectivePursuit, objectiveV, "Pursuit", PursuitCrime.AnyActive);
         Layout();
     }
 
@@ -50,8 +51,8 @@ public class ObjectivesList : MonoBehaviour
 
     private void Layout()
     {
-        GameObject[] order = { objectiveIP, objectiveG, objectiveA, objectiveDD, objectiveV, objectiveAR, objectiveBP };
-        int[] tiers = { 0, 0, 1, 1, 1, 2, 2 };
+        GameObject[] order = { objectiveIP, objectiveG, objectiveA, objectiveDD, objectiveV, objectivePursuit, objectiveAR, objectiveBP };
+        int[] tiers = { 0, 0, 1, 1, 1, 1, 2, 2 };
 
         if (!cleaned)
         {
@@ -104,6 +105,26 @@ public class ObjectivesList : MonoBehaviour
         TMP_Text crimeText = crimeLine != null ? crimeLine.GetComponent<TMP_Text>() : null;
         if (crimeText != null)
             crimeText.text = crimeText.text.TrimStart('*', '-', ' ');
+    }
+
+    // Crimes added later without a scene entry (or a tag): a copy of another entry, renamed
+    private GameObject objectivePursuit;
+
+    private void ShowExtra(ref GameObject entry, GameObject template, string name, bool active)
+    {
+        if (entry == null)
+        {
+            if (!active || template == null)
+                return;
+            entry = Instantiate(template, template.transform.parent);
+            entry.name = "Objective" + name;
+            Transform crimeLine = entry.transform.Find("Crime");
+            TMP_Text crimeText = crimeLine != null ? crimeLine.GetComponent<TMP_Text>() : null;
+            if (crimeText != null)
+                crimeText.text = name;
+        }
+        if (entry.activeSelf != active)
+            entry.SetActive(active);
     }
 
     // Shows the objective text while a crime with this tag exists
