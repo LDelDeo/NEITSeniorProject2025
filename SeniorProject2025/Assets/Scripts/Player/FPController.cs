@@ -78,6 +78,10 @@ public class FPController : MonoBehaviour
 
         mouseSensitivity = GameSave.GetFloat("Sensitivity", 2f);
 
+        // Race: elves and goblins are quicker on their feet, orcs slower
+        float raceSpeed = Races.SpeedMultiplier(Races.Current);
+        moveSpeed *= raceSpeed;
+        sprintSpeed *= raceSpeed;
         walkSpeed = moveSpeed;
 
         if (cameraTransform != null)

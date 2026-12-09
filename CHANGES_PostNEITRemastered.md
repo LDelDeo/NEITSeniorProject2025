@@ -219,6 +219,13 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
 - Steam invites: while in a room your Steam status carries the room code, so friends can pick
   Join Game in their friends list, and INVITE STEAM FRIENDS in the room panel opens Steam's
   invite window. Accepting opens co-op and joins. Without Steam nothing changes.
+- Races in the character customiser (new RACE tab): Human (balanced), Elf (-10% health, +10% speed,
+  15% faster reloads), Orc (+30% health, -10% speed, +25% baton damage), Goblin (-25% health, +20%
+  speed, better roulette and slots odds). Each race has its own skin tones: humans and elves share
+  the usual tones, goblins get shades of green, orcs get green, red or dark purple. Shirt and pants
+  are the officer uniform, so they're for humans only. Teammates see your race: the race model
+  (the enemies' own elf and orc models; goblins are the elf painted green) copies the officer's
+  animation every frame through humanoid retargeting, and your gun and baton follow its hand.
 
 ---
 
@@ -260,6 +267,10 @@ Highest risk first.
     teammates see the car move smoothly), casino heist (orcs stand on the navmesh around the
     casino, waves activate, online clients see later waves), officers' car follows the roads and
     the crime disappears for everyone, Steam invite between two Steam accounts (app 480 works).
+11f. **Races**: each race model shows on a teammate and in the customiser preview, walks and runs
+    properly (no twisted limbs), stands on the ground at the right height, skin tones colour the
+    skin only, gun and baton sit in the hand, health and speed change in single player and co-op.
+    If a model shows in a T-pose or twisted, the Console will say its bones couldn't be mapped.
 12. **Known gaps**: late joiners spawn at the station rather than near the team; you can't ride in
     or drive a teammate's car; running over a teammate doesn't hurt them.
 

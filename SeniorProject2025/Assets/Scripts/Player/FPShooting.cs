@@ -305,7 +305,7 @@ public class FPShooting : MonoBehaviour
         // Baton can't damage orcs, but can damage humans, elves & other species
         Collider col = hit.collider;
         markerHeadshot = IsHeadshot(hit);
-        float damage = playerStats.playerMeleeDamage * (markerHeadshot ? HeadshotBatonMultiplier : 1f);
+        float damage = playerStats.playerMeleeDamage * (markerHeadshot ? HeadshotBatonMultiplier : 1f) * Races.BatonDamageMultiplier;
         try { BatonTarget(col, damage); }
         finally { markerHeadshot = false; }
     }
@@ -515,7 +515,7 @@ public class FPShooting : MonoBehaviour
         gunAnim.SetTrigger("ReloadTrigger");
         isReloading = true;
 
-        float speed = Ranks.FastReload ? Ranks.DetectiveReloadSpeed : 1f;
+        float speed = (Ranks.FastReload ? Ranks.DetectiveReloadSpeed : 1f) * Races.ReloadSpeedMultiplier;
         gunAnim.speed = speed;
         gunAudio.pitch = speed;
         gunAudio.clip = reloadSound;

@@ -29,6 +29,10 @@ public class MultiplayerUIStyle : ScriptableObject
     [Tooltip("Picking up a cash pile in co-op")]
     public AudioClip cashPickupSound;
 
+    [Header("Races (models for the elf/goblin and orc players)")]
+    public GameObject raceElfModel;
+    public GameObject raceOrcModel;
+
     private static MultiplayerUIStyle cached;
 
     /// <summary>The style asset, or a plain built-in fallback if it's missing.</summary>

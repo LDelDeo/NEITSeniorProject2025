@@ -26,7 +26,8 @@ public static class UpgradeLevels
     public static float BatonDamage(int level) => 1f + Mathf.Clamp(level, 0, MaxDamageLevel);
 
     /// <summary>Max health: 200, 230, 260 ... 500 at level 10.</summary>
-    public static float MaxHealth(int level) => BaseMaxHealth + HealthPerLevel * Mathf.Clamp(level, 0, MaxHealthLevel);
+    public static float MaxHealth(int level) =>
+        Mathf.Round((BaseMaxHealth + HealthPerLevel * Mathf.Clamp(level, 0, MaxHealthLevel)) * Races.HealthMultiplier(Races.Current)); // orcs tougher, goblins frailer
 
     /// <summary>
     /// Cost of buying the next level of a damage or health upgrade: 300, 400, 500 like before,

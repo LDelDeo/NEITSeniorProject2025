@@ -46,7 +46,7 @@ public static class OfficerLook
 
     public static int Skin
     {
-        get => Mathf.Clamp(GameSave.GetInt(SkinKey, 0), 0, Skins.Length - 1);
+        get => Mathf.Clamp(GameSave.GetInt(SkinKey, 0), 0, Races.Skins(Races.Current).Length - 1); // each race has its own tones
         set { GameSave.SetInt(SkinKey, value); GameSave.Save(); }
     }
 
@@ -62,12 +62,16 @@ public static class OfficerLook
         set { GameSave.SetInt(PantsKey, value); GameSave.Save(); }
     }
 
-    /// <summary>All three choices in one number, for the network.</summary>
-    public static int Packed => Skin | (Shirt << 8) | (PantsChoice << 16);
+    /// <summary>Race and the three choices in one number, for the network.</summary>
+    public static int Packed => Skin | (Shirt << 8) | (PantsChoice << 16) | ((int)Races.Current << 24);
 
-    public static void Unpack(int packed, out int skin, out int shirt, out int pants)
+    public static void Unpack(int packed, out int skin, out int shirt, out int pants) =>
+        Unpack(packed, out skin, out shirt, out pants, out _);
+
+    public static void Unpack(int packed, out int skin, out int shirt, out int pants, out Races.Race race)
     {
-        skin = Mathf.Clamp(packed & 0xFF, 0, Skins.Length - 1);
+        race = (Races.Race)Mathf.Clamp((packed >> 24) & 0xFF, 0, Races.Names.Length - 1);
+        skin = Mathf.Clamp(packed & 0xFF, 0, Races.Skins(race).Length - 1);
         shirt = Mathf.Clamp((packed >> 8) & 0xFF, 0, Shirts.Length - 1);
         pants = Mathf.Clamp((packed >> 16) & 0xFF, 0, Pants.Length - 1);
     }
@@ -96,7 +100,17 @@ public class OfficerLookApplier : MonoBehaviour
             return;
         applied = packed;
 
-        OfficerLook.Unpack(packed, out int skin, out int shirt, out int pants);
+        OfficerLook.Unpack(packed, out int skin, out int shirt, out int pants, out Races.Race race);
+
+        // Elves, orcs and goblins: their own model over the officer, with their own skin tones
+        RaceBody raceBody = GetComponent<RaceBody>();
+        if (race != Races.Race.Human && raceBody == null)
+            raceBody = gameObject.AddComponent<RaceBody>();
+        if (raceBody != null)
+            raceBody.Set(race, Races.Skins(race)[skin], skin == 0);
+        if (race != Races.Race.Human)
+            return;
+
         SetColor(skinSlot, skin == 0 ? skinOriginal : OfficerLook.Skins[skin]);
         SetColor(shirtSlot, shirt == 0 ? shirtOriginal : OfficerLook.Shirts[shirt]);
         SetColor(pantsSlot, pants == 0 ? pantsOriginal : OfficerLook.Pants[pants]);
