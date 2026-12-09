@@ -44,6 +44,7 @@ public class MeleeHumanEnemy : MonoBehaviour
     private void Start()
     {
         health = maxHealth;
+        EnemyLook.Apply(gameObject, eyes: true); // random shirt and pants colours (and the eyes this model lacks)
         agent = GetComponent<NavMeshAgent>();
         animator = GetComponentInChildren<Animator>();
         playerTransform = LocalPlayer.GameObject;

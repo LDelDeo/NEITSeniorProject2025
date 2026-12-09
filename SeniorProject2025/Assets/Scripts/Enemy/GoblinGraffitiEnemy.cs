@@ -43,6 +43,7 @@ public class GoblinGraffitiEnemy : MonoBehaviour
 
     void Start()
     {
+        EnemyLook.Apply(gameObject); // random shirt and pants colours
         agent = GetComponent<NavMeshAgent>();
         enterCarScript = LocalPlayer.Car;
         fpShooting = LocalPlayer.Shooting;

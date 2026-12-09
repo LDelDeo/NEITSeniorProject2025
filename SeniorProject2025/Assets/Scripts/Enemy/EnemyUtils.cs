@@ -72,4 +72,48 @@ public static class EnemyUtils
         if (useAgent && agent != null && agent.enabled && agent.isOnNavMesh)
             agent.isStopped = false;
     }
+
+    private static readonly RaycastHit[] sightHits = new RaycastHit[16];
+
+    /// <summary>
+    /// True if nothing solid (a wall, a building, a car) is between this enemy and the target.
+    /// Other enemies and bodies don't block.
+    /// </summary>
+    public static bool CanSee(Transform self, Vector3 from, GameObject target, Vector3 to)
+    {
+        if (target == null)
+            return false;
+        Vector3 d = to - from;
+        float length = d.magnitude;
+        if (length < 0.01f)
+            return true;
+        int n = Physics.RaycastNonAlloc(from, d / length, sightHits, length, ~0, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < n; i++)
+            if (Blocks(sightHits[i].collider, self, target.transform))
+                return false;
+        return true;
+    }
+
+    /// <summary>Is this collider something a bullet stops at? (Not the shooter, a player, an enemy or a body.)</summary>
+    public static bool Blocks(Collider c, Transform shooter, Transform target = null)
+    {
+        if (c == null || c.isTrigger)
+            return false;
+        Transform t = c.transform;
+        if (shooter != null && t.IsChildOf(shooter))
+            return false;
+        if (target != null && t.IsChildOf(target))
+            return false;
+        if (c.CompareTag("Player") || EnemyTargets.RemotePlayerOf(c) != null)
+            return false;
+        int layer = c.gameObject.layer;
+        if (layer == EnemyLayer || layer == DeadLayer)
+            return false;
+        if (c.attachedRigidbody != null && c.attachedRigidbody.GetComponent<BulletProjectile>() != null)
+            return false;
+        return true;
+    }
+
+    private static readonly int EnemyLayer = LayerMask.NameToLayer("Enemy");
+    private static readonly int DeadLayer = LayerMask.NameToLayer("DeadNpc");
 }

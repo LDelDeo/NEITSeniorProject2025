@@ -2,10 +2,11 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Pursuit (tier 2, level 4): a getaway car waits somewhere in the city. Get close and it takes off
+/// Reckless Driving (tier 2, level 4; "Pursuit" in the code and saves): a reckless driver waits
+/// somewhere in the city, a random colour, with the crimes' "!" and an arrow over it. Get close and it takes off
 /// through the streets, away from the police, while roadblocks go up ahead of it. Stay on its tail
 /// in your car with the sirens on (or ram it) to fill the BUSTED meter. Lose it for too long and it
-/// gets away.
+/// gets away. Busted, it smokes, blows up and the wreck goes when nobody's looking.
 ///
 /// There's no prefab: the car is a copy of the first NPC traffic car. Online the host drives it and
 /// sends its position; everyone who took part in the chase (got close in their car) gets paid.
@@ -123,8 +124,15 @@ public class PursuitCrime : MonoBehaviour
         GameObject holder = new GameObject("PursuitHolder");
         holder.SetActive(false);
         GameObject car = Instantiate(prefab, holder.transform);
+        // Keep what the traffic script knew (paints, crash smoke and sound) before it goes
+        NPCCarRoute traffic = car.GetComponentInChildren<NPCCarRoute>(true);
+        List<Material> paints = traffic != null ? new List<Material>(traffic.possibleMaterials) : null;
+        ParticleSystem smoke = traffic != null ? traffic.smoke : null;
+        Transform smokeAt = traffic != null ? traffic.smokePosition : null;
+        AudioSource crashSound = traffic != null ? traffic.crashSFX : null;
         foreach (NPCCarRoute route in car.GetComponentsInChildren<NPCCarRoute>(true))
             DestroyImmediate(route);
+        Paint(car, paints, location);
         car.transform.SetParent(null, false);
         Destroy(holder);
 
@@ -144,19 +152,73 @@ public class PursuitCrime : MonoBehaviour
         p.current = start;
         p.netPos = car.transform.position;
         p.netRot = car.transform.rotation;
+        p.smoke = smoke;
+        p.smokeAt = smokeAt;
+        p.crashSound = crashSound;
         p.AddMapMarker(spawner);
+        FindExplosionSound(spawner);
         car.SetActive(true);
         return car;
     }
 
-    // A flashing "PURSUIT" label on the map riding on the car (text until it gets its own icon)
+    // A random paint from the traffic cars' paints, the same on every machine (picked from the
+    // spawn spot, which teammates are sent)
+    private static void Paint(GameObject car, List<Material> paints, int location)
+    {
+        if (paints == null)
+            return;
+        paints.RemoveAll(m => m == null);
+        if (paints.Count == 0)
+            return;
+        Material m = paints[(int)((uint)(location * 2654435761u) % (uint)paints.Count)];
+        foreach (MeshRenderer r in car.GetComponentsInChildren<MeshRenderer>(true))
+            r.sharedMaterial = m;
+    }
+
+    // A flashing "RECKLESS DRIVING" label on the map riding on the car, and over the car in the
+    // world the same "!" every other crime has, under a red/blue arrow
     private void AddMapMarker(CrimeSpawner spawner)
     {
         GameObject source = spawner != null ? spawner.vandalismPrefab : null;
         ColorLoop loop = source != null ? source.GetComponentInChildren<ColorLoop>(true) : null;
-        MapLabel.Create(transform, "PURSUIT", loop);
+        mapLabel = MapLabel.Create(transform, "RECKLESS DRIVING", loop);
 
         BuildArrow();
+        AddExclamation(spawner);
+    }
+
+    private MapLabel mapLabel;
+
+    // The crimes' "!" (ExclamationPoint prefab), found on any crime prefab that has one
+    private void AddExclamation(CrimeSpawner spawner)
+    {
+        if (spawner == null || arrow == null)
+            return;
+        GameObject source = null;
+        foreach (GameObject crime in new[] { spawner.vandalismPrefab, spawner.drugDealPrefab, spawner.graffitiPrefab, spawner.armedRobberyPrefab })
+        {
+            if (crime == null || source != null)
+                continue;
+            foreach (MonoBehaviour b in crime.GetComponentsInChildren<MonoBehaviour>(true))
+            {
+                if (b == null) continue;
+                System.Reflection.FieldInfo f = b.GetType().GetField("exclamationPoint");
+                if (f != null && f.FieldType == typeof(GameObject) && f.GetValue(b) is GameObject g && g != null)
+                {
+                    source = g;
+                    break;
+                }
+            }
+        }
+        if (source == null)
+            return;
+        GameObject mark = Instantiate(source);
+        mark.name = "PursuitExclamation";
+        Vector3 scale = mark.transform.localScale;
+        mark.transform.SetParent(arrow, false);
+        mark.transform.localPosition = new Vector3(0f, -1.6f, 0f); // under the arrow's point
+        mark.transform.localScale = scale * 1.5f;
+        mark.SetActive(true);
     }
 
     // ---------------------------------------------------------------- Arrow
@@ -583,6 +645,9 @@ public class PursuitCrime : MonoBehaviour
         finished = true;
         Current = how;
         ClearRoadblocks();
+        active.Remove(this); // off the meter, the crimes list and the compass straight away
+        if (mapLabel != null)
+            Destroy(mapLabel.gameObject);
 
         bool online = MultiplayerSession.IsOnline;
         bool paid = how == State.Busted && (!online || helped);
@@ -604,25 +669,161 @@ public class PursuitCrime : MonoBehaviour
             }
         }
         else if (how == State.Busted)
-            MultiplayerToast.Show("Your team busted the getaway driver!");
+            MultiplayerToast.Show("Your team stopped the reckless driver!");
         else if (!online || helped)
-            MultiplayerToast.Show("The getaway car escaped!");
+            MultiplayerToast.Show("The reckless driver got away!");
 
         if (online && TryGetComponent(out CrimeInstance ci))
         {
             CrimeNet.Forget(ci.Id);
-            // Leave it a moment so the payout can use its position for the cash drop
-            Destroy(gameObject, 0.5f);
             ci.MarkQuiet();
         }
+        // Busted: it smokes, blows up, and the wreck goes once nobody's looking, like crashed
+        // traffic. Escaped: it's gone (after a moment, so the payout can use its position).
+        if (how == State.Busted)
+            StartCoroutine(Wreck());
         else
             Destroy(gameObject, 0.5f);
+    }
+
+    // ---------------------------------------------------------------- Wreck
+
+    private ParticleSystem smoke;
+    private Transform smokeAt;
+    private AudioSource crashSound;
+    private static AudioClip explosionClip;
+    private static float explosionVolume = 1f;
+
+    // The bomb plant's explosion sound
+    private static void FindExplosionSound(CrimeSpawner spawner)
+    {
+        if (explosionClip != null || spawner == null || spawner.bombPlantPrefab == null)
+            return;
+        EnterBombPlant bomb = spawner.bombPlantPrefab.GetComponentInChildren<EnterBombPlant>(true);
+        if (bomb != null && bomb.explosion != null && bomb.explosion.clip != null)
+        {
+            explosionClip = bomb.explosion.clip;
+            explosionVolume = bomb.explosion.volume;
+        }
+    }
+
+    private System.Collections.IEnumerator Wreck()
+    {
+        if (crashSound != null)
+            crashSound.Play();
+        Vector3 at = smokeAt != null ? smokeAt.position : transform.position + Vector3.up;
+        if (smoke != null)
+            Instantiate(smoke, at, Quaternion.Euler(-90f, 0f, 0f), transform);
+
+        yield return new WaitForSeconds(1.2f);
+        Explode(smokeAt != null ? smokeAt.position : transform.position + Vector3.up);
+        Scorch();
+
+        // The wreck stays until nobody's looking at it, then quietly goes (a minute at most)
+        yield return new WaitForSeconds(15f);
+        var check = new WaitForSeconds(1f);
+        float waited = 0f;
+        while (waited < 45f && !SpawnVisibility.IsHidden(transform.position, 2f, 5f, transform))
+        {
+            waited += 1f;
+            yield return check;
+        }
+        Destroy(gameObject);
+    }
+
+    // A fireball, a flash of light and a bang, made in code
+    private void Explode(Vector3 at)
+    {
+        if (explosionClip != null)
+            AudioSource.PlayClipAtPoint(explosionClip, at, explosionVolume);
+
+        var go = new GameObject("PursuitExplosion");
+        go.transform.position = at;
+        var ps = go.AddComponent<ParticleSystem>();
+        ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        var main = ps.main;
+        main.duration = 0.6f;
+        main.loop = false;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(0.5f, 1.1f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(4f, 11f);
+        main.startSize = new ParticleSystem.MinMaxCurve(1.2f, 3f);
+        main.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.85f, 0.3f), new Color(1f, 0.35f, 0.05f));
+        main.gravityModifier = -0.2f; // the fire rises
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        main.maxParticles = 120;
+        var emission = ps.emission;
+        emission.rateOverTime = 0f;
+        emission.SetBursts(new[] { new ParticleSystem.Burst(0f, 70) });
+        var shape = ps.shape;
+        shape.shapeType = ParticleSystemShapeType.Sphere;
+        shape.radius = 0.8f;
+        var colour = ps.colorOverLifetime;
+        colour.enabled = true;
+        var fade = new Gradient();
+        fade.SetKeys(
+            new[] { new GradientColorKey(new Color(1f, 0.9f, 0.5f), 0f), new GradientColorKey(new Color(1f, 0.3f, 0.05f), 0.35f), new GradientColorKey(new Color(0.15f, 0.15f, 0.15f), 1f) },
+            new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0.8f, 0.5f), new GradientAlphaKey(0f, 1f) });
+        colour.color = fade;
+        var size = ps.sizeOverLifetime;
+        size.enabled = true;
+        size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 0.6f, 1f, 1.6f));
+        var r = go.GetComponent<ParticleSystemRenderer>();
+        Shader shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+        if (shader == null) shader = Shader.Find("Particles/Standard Unlit");
+        if (shader != null)
+        {
+            var m = new Material(shader);
+            if (m.HasProperty("_Surface")) m.SetFloat("_Surface", 1f); // transparent
+            if (m.HasProperty("_Blend")) m.SetFloat("_Blend", 2f);     // additive
+            m.SetOverrideTag("RenderType", "Transparent");
+            m.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            m.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.One);
+            m.SetInt("_ZWrite", 0);
+            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            r.sharedMaterial = m;
+        }
+        ps.Play();
+
+        var light = go.AddComponent<Light>();
+        light.type = LightType.Point;
+        light.color = new Color(1f, 0.6f, 0.25f);
+        light.range = 18f;
+        light.intensity = 8f;
+        StartCoroutine(FadeLight(light));
+        Destroy(go, 2.5f);
+    }
+
+    private static System.Collections.IEnumerator FadeLight(Light flash)
+    {
+        float start = flash.intensity;
+        while (flash != null && flash.intensity > 0f)
+        {
+            flash.intensity = Mathf.MoveTowards(flash.intensity, 0f, start * Time.deltaTime * 1.5f);
+            yield return null;
+        }
+    }
+
+    // Burnt: every part of the car goes dark
+    private void Scorch()
+    {
+        foreach (MeshRenderer r in GetComponentsInChildren<MeshRenderer>())
+        {
+            if (arrow != null && r.transform.IsChildOf(arrow))
+                continue;
+            foreach (Material m in r.materials)
+            {
+                Color c = Color.Lerp(m.color, new Color(0.08f, 0.08f, 0.08f), 0.8f);
+                m.color = c;
+                if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
+            }
+        }
     }
 
     private void Announce(State s)
     {
         if (s == State.Fleeing && NearestPlayerDistance(transform.position) < 400f)
-            MultiplayerToast.Show("The getaway car is fleeing! Sirens on and stay on its tail, or ram it!");
+            MultiplayerToast.Show("Reckless driver! Sirens on and stay on its tail, or ram it!");
     }
 
     // ---------------------------------------------------------------- Network (see NetworkPlayer.World)
@@ -784,3 +985,4 @@ public class PursuitMeter : MonoBehaviour
         canvas.transform.GetChild(0).localScale = Vector3.one * Mathf.Lerp(1.2f, 1f, Mathf.Clamp01(shown / 0.25f));
     }
 }
+

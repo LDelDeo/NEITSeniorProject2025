@@ -51,6 +51,7 @@ public class RangedHumanEnemy : MonoBehaviour
     private void Start()
     {
         health = maxHealth;
+        EnemyLook.Apply(gameObject); // random shirt and pants colours
         animator = GetComponentInChildren<Animator>();
         agent = GetComponent<NavMeshAgent>();
         pistol.SetActive(false);
@@ -154,7 +155,10 @@ public class RangedHumanEnemy : MonoBehaviour
 
         Vector3 playerPos = playerTransform.transform.position;
 
-        if (Vector3.Distance(transform.position, playerPos) > attackRange)
+        // Out of range, or a wall or building in the way: walk closer instead of shooting through it
+        bool clearShot = firePoint == null
+            || EnemyUtils.CanSee(transform, firePoint.position, playerTransform, EnemyTargets.AimPoint(playerTransform) + Vector3.up * 0.4f);
+        if (Vector3.Distance(transform.position, playerPos) > attackRange || !clearShot)
         {
             // Move toward player (unless still finishing a shot)
             if (Time.time >= nextAttackTime)
@@ -199,8 +203,12 @@ public class RangedHumanEnemy : MonoBehaviour
         if (playerTransform == null)
             return;
 
+        Vector3 aim = EnemyTargets.AimPoint(playerTransform);
+        if (!EnemyUtils.CanSee(transform, firePoint.position, playerTransform, aim + Vector3.up * 0.4f))
+            return; // the player ducked behind something since the shot was lined up
+
         GameObject projectile = Instantiate(projectilePrefab, firePoint.position, Quaternion.identity);
-        Vector3 direction = (EnemyTargets.AimPoint(playerTransform) - firePoint.position).normalized;
+        Vector3 direction = (aim - firePoint.position).normalized;
         healthAudioSource.PlayOneShot(shootSound, 1.0f);
 
         if (projectile.TryGetComponent(out Rigidbody rb))
@@ -210,7 +218,7 @@ public class RangedHumanEnemy : MonoBehaviour
         }
 
         if (projectile.TryGetComponent(out BulletProjectile bullet))
-            bullet.SetOwner(this); // Pass this enemy as the source of damage
+            bullet.SetOwner(this, transform); // Pass this enemy as the source of damage
     }
 
     private IEnumerator ApplyKnockback(Vector3 hitFrom)

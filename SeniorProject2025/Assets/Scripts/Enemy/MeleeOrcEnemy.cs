@@ -43,6 +43,7 @@ public class MeleeOrcEnemy : MonoBehaviour
     private void Start()
     {
         health = maxHealth;
+        EnemyLook.Apply(gameObject); // random shirt and pants colours
         animator = GetComponentInChildren<Animator>();
         agent = GetComponent<NavMeshAgent>();
         playerTransform = LocalPlayer.GameObject;

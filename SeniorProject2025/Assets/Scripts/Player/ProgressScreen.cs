@@ -23,7 +23,7 @@ public static class Progression
         new CrimeUnlock { key = "Graffiti", name = "Graffiti", tier = 1 },
         new CrimeUnlock { key = "Vandalism", name = "Vandalism", tier = 2 },
         new CrimeUnlock { key = "StreetFight", name = "Street Fight", tier = 2 },
-        new CrimeUnlock { key = PursuitCrime.Key, name = "Pursuit", tier = 2 },
+        new CrimeUnlock { key = PursuitCrime.Key, name = "Reckless Driving", tier = 2 },
         new CrimeUnlock { key = "DrugDeal", name = "Drug Deal", tier = 2 },
         new CrimeUnlock { key = "ArmedRobbery", name = "Armed Robbery", tier = 3 },
         new CrimeUnlock { key = "BombPlant", name = "Bomb Plant", tier = 3 },

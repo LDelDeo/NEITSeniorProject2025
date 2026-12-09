@@ -57,7 +57,7 @@ public class ObjectivesList : MonoBehaviour
         AttachObjective(objectiveV, "crimeSeven");
         AttachObjective(objectiveAR, "crimeFive");
         AttachObjective(objectiveBP, "crimeSix");
-        ShowExtra(ref objectivePursuit, objectiveV, "Pursuit", PursuitCrime.AnyActive);
+        ShowExtra(ref objectivePursuit, objectiveV, "Reckless Driving", PursuitCrime.AnyActive);
         ShowExtra(ref objectiveHeist, objectiveAR, "Casino Heist", CasinoHeist.AnyActive, "Tier IV");
         Layout();
     }

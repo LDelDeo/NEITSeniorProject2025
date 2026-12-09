@@ -438,6 +438,19 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
 - Race stats (health, speed, reload, baton damage, casino luck) only count in co-op. In single
   player every race plays like a human; the RACE STATS card says CO-OP ONLY.
 - The HUD no longer fades when things are calm: the cards stay solid.
+- Pursuit is now called Reckless Driving everywhere you read it (crime list, results card, chat
+  feed, career screen, map label, messages). The car is a random traffic paint (the same on every
+  screen online) and has the crimes' "!" under its red/blue arrow. Busted, it stops, smokes like
+  crashed traffic, blows up (fireball, flash, the bomb's bang), goes dark, and the wreck goes once
+  nobody's looking (a minute at most). It leaves the crimes list and meter straight away.
+- Crime enemies (assault, drug deal, vandalism, armed robbery, bomb plant, graffiti) get a random
+  shirt and pants colour each, the same on every screen online. Skin keeps its colour. The enemy
+  models are now Read/Write so their clothes can be found, like the race models.
+- Assault (melee elf) enemies have eyes: the model was exported without them, so two are added on
+  the face in code and move with the head.
+- Drug dealers only shoot when they can see you: with a wall or building in the way they walk
+  closer instead. Their bullets stop at walls, buildings and cars, and look like thin glowing
+  tracers instead of a big oval.
 
 ---
 

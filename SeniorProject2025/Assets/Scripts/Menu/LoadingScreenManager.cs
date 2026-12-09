@@ -46,7 +46,7 @@ public class LoadingScreenManager : MonoBehaviour
         "Higher tier crimes pay more, but they bite back.",
         "Ranks unlock perks: faster reloads, cheaper medical bills, better casino luck.",
         "Watch the banner: city events double your XP or your pay for a while.",
-        "Ram a fleeing car to fill the BUSTED meter faster.",
+        "Ram a reckless driver to fill the BUSTED meter faster.",
         "Upgrades at the station make every shift easier.",
         "Online, crimes you help clear pay you too.",
     };

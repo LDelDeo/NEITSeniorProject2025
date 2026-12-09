@@ -130,7 +130,7 @@ public class CrimesHud : MonoBehaviour
                 found.Add((g, k.name, k.tier));
         foreach (PursuitCrime p in PursuitCrime.Active)
             if (p != null)
-                found.Add((p.gameObject, "Pursuit", 2));
+                found.Add((p.gameObject, "Reckless Driving", 2));
         if (CasinoHeist.Current != null)
             found.Add((CasinoHeist.Current.gameObject, "Casino Heist", 4));
 
