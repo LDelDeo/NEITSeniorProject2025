@@ -18,6 +18,7 @@ public partial class NetworkPlayer
     private const float ShieldUp = 0.55f;
     private const float ShieldForward = 0.24f;
     private const float ShieldTall = 0.65f;
+    private const float ShieldStretch = 1.35f; // taller only (same width): 0.65 -> ~0.88 of the body
 
     private GameObject shieldVisual;
     private bool shieldBuildFailed;
@@ -98,8 +99,10 @@ public partial class NetworkPlayer
         float scale = height * ShieldTall / Mathf.Max(0.0001f, size[tall]);
 
         copy.transform.localRotation = turn;
-        copy.transform.localScale = Vector3.one * scale;
-        copy.transform.localPosition = -(turn * (bounds.center * scale));
+        Vector3 modelScale = Vector3.one * scale;
+        modelScale[tall] *= ShieldStretch; // stretched along its height only
+        copy.transform.localScale = modelScale;
+        copy.transform.localPosition = -(turn * Vector3.Scale(bounds.center, modelScale));
 
         holder.transform.localPosition = new Vector3(ShieldSide * height, ShieldUp * height, ShieldForward * height);
         holder.transform.localRotation = Quaternion.identity;

@@ -16,7 +16,7 @@ MonoBehaviour:
   buttonHighlightSprite: {fileID: -492542474, guid: a5baf22ce6c8ff34286f146b22895562, type: 3}
   buttonColor: {r: 1, g: 0.23001897, b: 0, a: 1}
   buttonTextColor: {r: 1, g: 1, b: 1, a: 1}
-  mainFont: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  mainFont: {fileID: 11400000, guid: e979a8299a9ce2447a6de22e6b4c0e39, type: 2}
   titleFont: {fileID: 11400000, guid: b6de2c9359aa60e449750e18b2f86593, type: 2}
   panelColor: {r: 0.05, g: 0.07, b: 0.12, a: 0.94}
   accentColor: {r: 1, g: 0.23001897, b: 0, a: 1}

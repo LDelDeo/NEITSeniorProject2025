@@ -70,7 +70,14 @@ public static class CityPerformance
     // Cameras that render to a texture (map, previews) and orthographic ones are left alone.
     private static void ClampCamera(ScriptableRenderContext context, Camera cam)
     {
-        if (!inCity || cam == null || cam.orthographic || cam.targetTexture != null || cam.cameraType != CameraType.Game)
+        if (!inCity || cam == null)
+            return;
+
+        // The map camera floats ~800 m above the city, past where the fog is solid, so with fog on
+        // the whole map came out grey. Fog only for the cameras you look through.
+        bool viewCamera = !cam.orthographic && cam.targetTexture == null && cam.cameraType == CameraType.Game;
+        RenderSettings.fog = viewCamera || cam.cameraType == CameraType.SceneView;
+        if (!viewCamera)
             return;
         float far = FarClip;
         if (cam.farClipPlane > far)

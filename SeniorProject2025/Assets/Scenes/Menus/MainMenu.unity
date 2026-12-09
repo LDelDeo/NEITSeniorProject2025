@@ -649484,8 +649484,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: 'District 10: PeaceKeepers'
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: e979a8299a9ce2447a6de22e6b4c0e39, type: 2}
+  m_sharedMaterial: {fileID: -3328037331611469622, guid: e979a8299a9ce2447a6de22e6b4c0e39, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []

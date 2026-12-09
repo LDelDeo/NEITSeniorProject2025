@@ -6283,11 +6283,11 @@ PrefabInstance:
     - target: {fileID: 1626503221319382962, guid: be8d022a3044f7b4c897d25cdecd9c82, type: 3}
       propertyPath: m_fontAsset
       value: 
-      objectReference: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+      objectReference: {fileID: 11400000, guid: e979a8299a9ce2447a6de22e6b4c0e39, type: 2}
     - target: {fileID: 1626503221319382962, guid: be8d022a3044f7b4c897d25cdecd9c82, type: 3}
       propertyPath: m_sharedMaterial
       value: 
-      objectReference: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+      objectReference: {fileID: -3328037331611469622, guid: e979a8299a9ce2447a6de22e6b4c0e39, type: 2}
     - target: {fileID: 1626503221319382962, guid: be8d022a3044f7b4c897d25cdecd9c82, type: 3}
       propertyPath: m_hasFontAssetChanged
       value: 0

@@ -94,6 +94,14 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
   - Gameplay: crosshair on/off and size, teammate name tags, text chat on/off.
 - Reset Tab, Back, and Escape to return. The old fullscreen toggle and the new window mode stay in step.
 
+**Fixes after the settings screen**
+- Big map was all grey: the map camera sits ~800 m up, past where the city fog is solid. Fog now
+  only applies to the cameras you look through (`CityPerformance`).
+- Teammate shield stretched 35% taller (same width).
+- Font: every text that used LiberationSans SDF (menus, HUD, crime screens, co-op menus, nameplates,
+  the TMP default) now uses Policemen SDF. Policemen has no `$ - % / ( ) < >` and similar, so it falls
+  back to LiberationSans for just those characters.
+
 **Living city (respawns out of sight)**
 - Pedestrians that die come back 30 s later at their start or one of their waypoints, walking their
   usual route (`NPCRespawner`, sets itself up).
