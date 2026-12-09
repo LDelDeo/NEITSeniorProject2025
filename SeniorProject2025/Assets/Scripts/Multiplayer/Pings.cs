@@ -218,7 +218,7 @@ public class Pings : MonoBehaviour
 
     private void Update()
     {
-        if (Mouse.current != null && Mouse.current.middleButton.wasPressedThisFrame && CanPing)
+        if (GameInput.Down(GameAction.Ping) && CanPing)
             PingWhatYouSee();
 
         bool hidden = PauseMenu.IsPausedNow || OnlineOverlay.IsOpen || ProgressScreen.IsOpen || (OfficersScreen.IsOpen || StationScreen.IsOpen)

@@ -157,7 +157,7 @@ public class ProgressScreen : MonoBehaviour
             ButtonJuice.Add(back);
         }
         else
-            RuntimeUI.Text("Close", content, "[" + Hotkey + "]  CLOSE", 24, new Vector2(0.5f, 0f), new Vector2(0f, 64f), new Vector2(400f, 40f))
+            RuntimeUI.Text("Close", content, "[" + GameInput.Label(GameAction.Progress) + "]  CLOSE", 24, new Vector2(0.5f, 0f), new Vector2(0f, 64f), new Vector2(400f, 40f))
                 .color = new Color(1f, 1f, 1f, 0.7f);
     }
 
@@ -264,7 +264,7 @@ public class ProgressScreen : MonoBehaviour
 
     private void Update()
     {
-        bool hotkey = Keyboard.current != null && Keyboard.current.cKey.wasPressedThisFrame && !ChatBox.BlocksKeys;
+        bool hotkey = GameInput.Down(GameAction.Progress) && !ChatBox.BlocksKeys;
         if (!IsOpen)
         {
             if (hotkey && CanPeek)

@@ -132,24 +132,24 @@ public class FPShooting : MonoBehaviour
         UpdateReticle();
 
         // Left Click to Attack
-        if (Input.GetMouseButtonDown(0))
+        if (GameInput.Down(GameAction.Fire))
         {
             Shoot();
             MeleeAttack();
         }
 
         // Right Click to Shield
-        if (Input.GetMouseButtonDown(1))
+        if (GameInput.Down(GameAction.Aim))
             Block();
 
-        if (Input.GetMouseButtonUp(1))
+        if (GameInput.Up(GameAction.Aim))
             Unblock();
 
         // R to Reload
-        if (Input.GetKeyDown(KeyCode.R))
+        if (GameInput.Down(GameAction.Reload))
             Reload();
 
-        reloadText.text = (playerStats.bullets <= LowAmmoWarning && currentWeapon == WeaponType.Gun) ? "[R] to Reload" : "";
+        reloadText.text = (playerStats.bullets <= LowAmmoWarning && currentWeapon == WeaponType.Gun) ? "[" + GameInput.Label(GameAction.Reload) + "] to Reload" : "";
     }
 
     private void HandleWeaponSwitchInput()
@@ -159,10 +159,10 @@ public class FPShooting : MonoBehaviour
         if (isInNoWeaponZone)
             return;
 
-        if (Input.GetKeyDown(KeyCode.Alpha1)) SwitchWeapon(WeaponType.Gun);
-        if (Input.GetKeyDown(KeyCode.Alpha2)) SwitchWeapon(WeaponType.Melee);
+        if (GameInput.Down(GameAction.Gun)) SwitchWeapon(WeaponType.Gun);
+        if (GameInput.Down(GameAction.Baton)) SwitchWeapon(WeaponType.Melee);
 
-        if (Input.GetAxis("Mouse ScrollWheel") != 0f)
+        if (Input.GetAxis("Mouse ScrollWheel") != 0f || GameInput.WeaponCycle != 0)
             SwitchWeapon(currentWeapon == WeaponType.Gun ? WeaponType.Melee : WeaponType.Gun);
     }
 

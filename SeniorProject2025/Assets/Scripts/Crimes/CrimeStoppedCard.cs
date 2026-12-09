@@ -136,6 +136,22 @@ public class CrimeStoppedCard : MonoBehaviour
         CanvasGroup bg = btnRow.gameObject.AddComponent<CanvasGroup>();
         rows.Add((bg, btnRow, 1.5f));
         y -= 70f;
+
+        // Once, the first time you reach level 3: ask for a Steam review
+        if (ReviewPrompt.ShouldAsk(i.oldLevel, i.newLevel))
+        {
+            ReviewPrompt.MarkAsked();
+            RectTransform reviewRow = RuntimeUI.Rect("ReviewRow", card, new Vector2(0.5f, 1f), new Vector2(0f, y - 40f), new Vector2(W, 80f));
+            RuntimeUI.Text("Ask", reviewRow, "Enjoying cLocked In? A quick Steam review really helps a small team.", 18,
+                new Vector2(0.5f, 1f), new Vector2(0f, -12f), new Vector2(W - 40f, 26f)).color = new Color(1f, 1f, 1f, 0.75f);
+            Button review = RuntimeUI.Button("Review", reviewRow, "LEAVE A REVIEW", new Vector2(0.5f, 0f), new Vector2(0f, 22f), new Vector2(260f, 44f), ReviewPrompt.Open);
+            review.GetComponentInChildren<TextMeshProUGUI>().fontSize = 20;
+            ButtonJuice.Add(review);
+            CanvasGroup rg = reviewRow.gameObject.AddComponent<CanvasGroup>();
+            rows.Add((rg, reviewRow, 1.6f));
+            y -= 86f;
+        }
+
         TextMeshProUGUI keys = RuntimeUI.Text("Keys", card, "[SPACE] / [ENTER]", 16, new Vector2(0.5f, 1f), new Vector2(0f, y - 4f), new Vector2(W, 24f));
         keys.color = new Color(1f, 1f, 1f, 0.5f);
         y -= 30f;
@@ -302,7 +318,7 @@ public class CrimeStoppedCard : MonoBehaviour
 
         AnimateXP();
 
-        bool key = Keyboard.current != null && (Keyboard.current.spaceKey.wasPressedThisFrame || Keyboard.current.enterKey.wasPressedThisFrame);
+        bool key = (Keyboard.current != null && (Keyboard.current.spaceKey.wasPressedThisFrame || Keyboard.current.enterKey.wasPressedThisFrame)) || GameInput.ConfirmPressed;
         if (key && age > 0.5f)
             Close();
     }

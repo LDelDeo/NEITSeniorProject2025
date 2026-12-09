@@ -42,7 +42,7 @@ public class PlayerMap : MonoBehaviour
     // completion, respawn) hide the player HUD and rely on this to bring it back.
     public void OpenMap()
     {
-        if ((Input.GetKeyDown(KeyCode.Tab) && !ChatBox.BlocksKeys))
+        if ((GameInput.Down(GameAction.Map) && !ChatBox.BlocksKeys))
             isMapOpen = !isMapOpen;
 
         if (isMapOpen)

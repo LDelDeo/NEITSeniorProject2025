@@ -262,7 +262,7 @@ public class CrimeCompletion : MonoBehaviour
     {
         switch (tier)
         {
-            case 1: return "Tier 1 Crimes Are Completed Correctly Without the Use of Weapons, Try Catching Up to Your Target and Pressing [E] to Handcuff!";
+            case 1: return "Tier 1 Crimes Are Completed Correctly Without the Use of Weapons, Try Catching Up to Your Target and Pressing [" + GameInput.Label(GameAction.Interact) + "] to Handcuff!";
             case 2: return "Tier 2 Crimes Are Completed Correctly by Using a Non Lethal Weapon, Try Using Your Baton Instead of your Lethal Pistol!";
             default: return "";
         }

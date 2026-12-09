@@ -160,9 +160,9 @@ public class CarController : MonoBehaviour
             isBreaking = false;
             return;
         }
-        horizontalInput = Input.GetAxisRaw("Horizontal");
-        verticalInput = Input.GetAxisRaw("Vertical");   
-        isBreaking = Input.GetKey(KeyCode.Space);
+        horizontalInput = GameInput.Steer;
+        verticalInput = GameInput.Throttle;   
+        isBreaking = GameInput.Held(GameAction.Brake);
     }
 
 

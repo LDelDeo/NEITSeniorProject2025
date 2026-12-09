@@ -78,7 +78,7 @@ public class CoopRoster : MonoBehaviour
         if (pauseMenu == null && inCity)
             pauseMenu = FindFirstObjectByType<PauseMenu>();
         bool paused = pauseMenu != null && pauseMenu.IsPaused;
-        bool held = Keyboard.current != null && Keyboard.current.pKey.isPressed && !ChatBox.BlocksKeys;
+        bool held = GameInput.Held(GameAction.Squad) && !ChatBox.BlocksKeys;
         bool show = inCity && !OnlineOverlay.IsOpen && (paused || held);
 
         if (canvas.enabled != show)

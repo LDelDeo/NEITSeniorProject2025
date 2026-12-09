@@ -111,7 +111,7 @@ public class HudTheme : MonoBehaviour
     // one key chip under the crosshair: a white E key and the action, in the HUD card style
     private Canvas promptCanvas;
     private RectTransform promptCard;
-    private TextMeshProUGUI promptText;
+    private TextMeshProUGUI promptText, promptKey;
     private readonly System.Collections.Generic.List<TMP_Text> prompts = new System.Collections.Generic.List<TMP_Text>();
     private float promptScan, promptAge;
     private string shownPrompt;
@@ -189,6 +189,10 @@ public class HudTheme : MonoBehaviour
             TextMeshProUGUI k = RuntimeUI.Text("E", key.transform, "E", 22, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(36f, 34f));
             k.color = new Color(0.08f, 0.08f, 0.1f);
             k.fontStyle = FontStyles.Bold;
+            k.enableAutoSizing = true;
+            k.fontSizeMin = 10f;
+            k.fontSizeMax = 22f;
+            promptKey = k;
             promptText = RuntimeUI.Text("Action", bg.transform, "", 22, new Vector2(0f, 0.5f), new Vector2(68f, 0f), new Vector2(400f, 44f), TextAlignmentOptions.Left);
             promptText.rectTransform.pivot = new Vector2(0f, 0.5f);
             promptText.textWrappingMode = TextWrappingModes.NoWrap;
@@ -208,6 +212,7 @@ public class HudTheme : MonoBehaviour
         {
             shownPrompt = action;
             promptText.text = action;
+            if (promptKey != null) promptKey.text = GameInput.Label(GameAction.Interact);
             promptCard.sizeDelta = new Vector2(68f + promptText.GetPreferredValues(action).x + 22f, 50f);
             promptAge = 0f;
         }
@@ -221,6 +226,7 @@ public class HudTheme : MonoBehaviour
     {
         UpdateFps();
         UpdatePrompt();
+        RefreshBoundChips();
         if (LocalPlayer.Health != health || health == null)
         {
             if (!Bind())
@@ -345,7 +351,9 @@ public class HudTheme : MonoBehaviour
 
         // CONTROLS, bottom left
         controlsCard = Card("DRIVING", new Vector2(0f, 0f), new Vector2(Pad, Pad), VitalsW, VitalsH, out _);
-        string[,] rows = { { "W", "S", "Gas / reverse" }, { "A", "D", "Steer" }, { "SPACE", "", "Brake" }, { "Q", "", "Lights and siren" }, { "E", "", "Get out" }, { "ESC", "", "Pause" } };
+        string K(GameAction a) => GameInput.KeyLabel(GameInput.Key(a));
+        string[,] rows = { { K(GameAction.Forward), K(GameAction.Back), "Gas / reverse" }, { K(GameAction.Left), K(GameAction.Right), "Steer" },
+            { K(GameAction.Brake), "", "Brake" }, { K(GameAction.Use), "", "Lights and siren" }, { K(GameAction.Interact), "", "Get out" }, { "ESC", "", "Pause" } };
         for (int i = 0; i < rows.GetLength(0); i++)
         {
             float y = -54f - i * 24f;
@@ -364,7 +372,7 @@ public class HudTheme : MonoBehaviour
 
         // CITY MAP, top left, while the big map is open (just the key to close it)
         mapCard = Card("CITY MAP", new Vector2(0f, 1f), new Vector2(Pad, -Pad), 300f, 300f, out _);
-        KeyChip(mapCard, "TAB", new Vector2(16f, -56f));
+        BoundChip(mapCard, GameAction.Map, new Vector2(16f, -56f));
         Label(mapCard, "Close the map", 17, new Vector2(70f, -56f), 200f).color = Dim;
         mapCard.sizeDelta = new Vector2(300f, 84f);
 
@@ -480,6 +488,29 @@ public class HudTheme : MonoBehaviour
         return t;
     }
 
+    // Chips that show a rebindable key (or the controller button), kept up to date
+    private readonly System.Collections.Generic.List<(TextMeshProUGUI text, GameAction action)> boundChips =
+        new System.Collections.Generic.List<(TextMeshProUGUI, GameAction)>();
+
+    private void BoundChip(Transform parent, GameAction action, Vector2 pos)
+    {
+        boundChips.Add((KeyChip(parent, GameInput.Label(action), pos), action));
+    }
+
+    private void RefreshBoundChips()
+    {
+        foreach (var (text, action) in boundChips)
+        {
+            if (text == null) continue;
+            string label = GameInput.Label(action);
+            if (text.text == label) continue;
+            text.text = label;
+            RectTransform chip = (RectTransform)text.transform.parent;
+            chip.sizeDelta = new Vector2(16f + label.Length * 12f, 26f);
+            text.rectTransform.sizeDelta = chip.sizeDelta;
+        }
+    }
+
     private static TextMeshProUGUI KeyChip(Transform parent, string key, Vector2 pos)
     {
         Image chip = RuntimeUI.Panel("Key " + key, parent, new Vector2(0f, 1f), pos, new Vector2(16f + key.Length * 12f, 26f), new Color(1f, 1f, 1f, 0.9f));
@@ -511,9 +542,9 @@ public class HudTheme : MonoBehaviour
         xpFill = Bar(profile, new Vector2(14f, -122f), ProfileW - 28f, 8f, Gold, out _);
         xpText = Label(profile, "", 15, new Vector2(14f, -138f), ProfileW - 28f, TextAlignmentOptions.Right);
         xpText.color = Dim;
-        KeyChip(profile, "TAB", new Vector2(14f, -150f));
+        BoundChip(profile, GameAction.Map, new Vector2(14f, -150f));
         Label(profile, "Map", 16, new Vector2(70f, -150f), 60f).color = Dim;
-        KeyChip(profile, ProgressScreen.Hotkey, new Vector2(120f, -150f));
+        BoundChip(profile, GameAction.Progress, new Vector2(120f, -150f));
         Label(profile, "Career", 16, new Vector2(150f, -150f), 80f).color = Dim;
 
         // VITALS, bottom left
@@ -535,7 +566,7 @@ public class HudTheme : MonoBehaviour
         shieldBar = Bar(vitals, new Vector2(96f, -114f), 90f, 3f, ShieldBlue, out _);
         shieldText = Label(vitals, "", 17, new Vector2(196f, -102f), 190f, TextAlignmentOptions.Right);
 
-        KeyChip(vitals, "Q", new Vector2(16f, -144f));
+        BoundChip(vitals, GameAction.Use, new Vector2(16f, -144f));
         Label(vitals, "STIM", 18, new Vector2(48f, -144f), 70f).color = Dim;
         stimFill = Bar(vitals, new Vector2(110f, -144f), 120f, 8f, HealthGreen, out _);
         stimText = Label(vitals, "", 17, new Vector2(236f, -144f), 150f, TextAlignmentOptions.Right);

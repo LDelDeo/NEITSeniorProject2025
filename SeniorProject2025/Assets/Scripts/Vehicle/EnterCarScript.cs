@@ -82,7 +82,7 @@ public class EnterCarScript : MonoBehaviour
 
         // If the player is in the trigger zone and presses the 'E' key. Not while paused or while a
         // crime results card is up: getting in under the card left you stuck in the car.
-        if (playerInTriggerZone && (Input.GetKeyDown(KeyCode.E) && !ChatBox.BlocksKeys) && !debugConsole.consoleOpen && !fpShooting.isInNoWeaponZone
+        if (playerInTriggerZone && (GameInput.Down(GameAction.Interact) && !ChatBox.BlocksKeys) && !debugConsole.consoleOpen && !fpShooting.isInNoWeaponZone
             && !PauseMenu.IsPausedNow && !CrimeStoppedCard.AnyOpen && (isInCar || playerMovement.enabled))
         {
             if (!isInCar)
@@ -102,7 +102,7 @@ public class EnterCarScript : MonoBehaviour
 
     private void CarLights()
     {
-        if (!isInCar || !Input.GetKeyDown(KeyCode.Q) || ChatBox.BlocksKeys)
+        if (!isInCar || !GameInput.Down(GameAction.Use) || ChatBox.BlocksKeys)
             return;
 
         carLights.SetActive(!carLights.activeSelf);

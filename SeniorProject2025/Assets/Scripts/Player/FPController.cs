@@ -11,6 +11,7 @@ public class FPController : MonoBehaviour
     public float moveSpeed = 5f;
     public float sprintSpeed = 10f;
     public float mouseSensitivity = 2f;
+    private const float PadLookSpeed = 100f; // x sensitivity (2) = 200 degrees a second
     public float gravity = -9.81f;
     public float gravityMultiplier = 1.5f;
     public float jumpHeight = 1.5f;
@@ -139,6 +140,10 @@ public class FPController : MonoBehaviour
 
         float mouseX = Input.GetAxis("Mouse X") * mouseSensitivity;
         float mouseY = Input.GetAxis("Mouse Y") * mouseSensitivity;
+        // Controller right stick: about 200 degrees a second at full tilt (scaled by the same sensitivity)
+        Vector2 pad = GameInput.PadLook;
+        mouseX += pad.x * PadLookSpeed * mouseSensitivity * Time.deltaTime;
+        mouseY += pad.y * PadLookSpeed * mouseSensitivity * Time.deltaTime;
         if (GameSettings.On(GameSettings.InvertY))
             mouseY = -mouseY;
 
@@ -151,10 +156,10 @@ public class FPController : MonoBehaviour
 
     void HandleMovement()
     {
-        float moveX = InputBlocked ? 0f : Input.GetAxisRaw("Horizontal");
-        float moveZ = InputBlocked ? 0f : Input.GetAxisRaw("Vertical");
+        float moveX = InputBlocked ? 0f : GameInput.MoveX;
+        float moveZ = InputBlocked ? 0f : GameInput.MoveZ;
 
-        Vector3 inputDirection = new Vector3(moveX, 0f, moveZ).normalized;
+        Vector3 inputDirection = Vector3.ClampMagnitude(new Vector3(moveX, 0f, moveZ), 1f); // a half-tilted stick walks slower
         Vector3 worldDirection = transform.TransformDirection(inputDirection);
 
         moveDirection = worldDirection;
@@ -167,7 +172,7 @@ public class FPController : MonoBehaviour
             if (verticalVelocity < 0f)
                 verticalVelocity = -2f; // Keeps the controller pressed onto the ground
 
-            if (!InputBlocked && Input.GetButtonDown("Jump"))
+            if (!InputBlocked && GameInput.Down(GameAction.Jump))
                 verticalVelocity = Mathf.Sqrt(jumpHeight * -2f * gravity);
         }
 
@@ -214,10 +219,11 @@ public class FPController : MonoBehaviour
             if (isSprinting)
                 SetSprintValues(false);
         }
-        else if (Input.GetKeyDown(KeyCode.LeftShift) && !isSprinting)
+        else if (GameInput.Down(GameAction.Sprint) && !isSprinting)
             SetSprintValues(true);
-        else if (Input.GetKeyUp(KeyCode.LeftShift) && isSprinting)
-            SetSprintValues(false);
+        else if (isSprinting && (Input.GetKeyUp(GameInput.Key(GameAction.Sprint))
+                 || (GameInput.UsingGamepad && new Vector2(GameInput.MoveX, GameInput.MoveZ).sqrMagnitude < 0.04f)))
+            SetSprintValues(false); // keyboard: let go of the key; controller: L3 sprints until you stop
 
         // Keep the gun animator in sync with the actual sprint state every frame.
         // Before, the bool was only set on the Shift key-down, and skipped if the gun was still in its

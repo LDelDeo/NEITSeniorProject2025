@@ -76,9 +76,89 @@ public class SettingsScreen : MonoBehaviour
     {
         if (!IsOpen || Time.frameCount == openedFrame)
             return;
+        if (listening >= 0)
+        {
+            ListenForKey();
+            return;
+        }
         Keyboard kb = Keyboard.current;
         if (kb != null && kb.escapeKey.wasPressedThisFrame)
             Close();
+    }
+
+    // ---------------------------------------------------------------- Key bindings
+
+    private int listening = -1;
+    private int listenFrame;
+    private TextMeshProUGUI listeningLabel;
+    private static KeyCode[] allKeys;
+
+    private void StartListening(GameAction action, TextMeshProUGUI label)
+    {
+        if (listening >= 0 && listeningLabel != null)
+            listeningLabel.text = GameInput.KeyLabel(GameInput.Key((GameAction)listening));
+        listening = (int)action;
+        listenFrame = Time.frameCount;
+        listeningLabel = label;
+        label.text = "PRESS A KEY...";
+    }
+
+    private void ListenForKey()
+    {
+        if (Time.frameCount == listenFrame)
+            return; // the click that started it
+        if (Input.GetKeyDown(KeyCode.Escape))
+        {
+            StopListening();
+            return;
+        }
+        if (!Input.anyKeyDown)
+            return;
+        if (allKeys == null)
+            allKeys = (KeyCode[])System.Enum.GetValues(typeof(KeyCode));
+        foreach (KeyCode k in allKeys)
+        {
+            if (k == KeyCode.None || k == KeyCode.Escape || k >= KeyCode.JoystickButton0 || !Input.GetKeyDown(k))
+                continue;
+            GameAction action = (GameAction)listening;
+            // Already used by something else: swap them, so nothing is left doubled up
+            KeyCode old = GameInput.Key(action);
+            for (int i = 0; i < GameInput.Count; i++)
+            {
+                GameAction other = (GameAction)i;
+                if (other != action && GameInput.Key(other) == k && !SharedOnPurpose(action, other))
+                    GameInput.Rebind(other, old);
+            }
+            GameInput.Rebind(action, k);
+            StopListening();
+            RefreshRows();
+            return;
+        }
+    }
+
+    // Jump and Handbrake are the same key by default (one on foot, one in the car)
+    private static bool SharedOnPurpose(GameAction a, GameAction b) =>
+        (a == GameAction.Jump && b == GameAction.Brake) || (a == GameAction.Brake && b == GameAction.Jump);
+
+    private void StopListening()
+    {
+        if (listeningLabel != null && listening >= 0)
+            listeningLabel.text = GameInput.KeyLabel(GameInput.Key((GameAction)listening));
+        listening = -1;
+        listeningLabel = null;
+        listenFrame = Time.frameCount; // this Escape doesn't also close the screen
+    }
+
+    private void BindRow(GameAction action)
+    {
+        RectTransform row = Row(GameInput.Names[(int)action]);
+        TextMeshProUGUI label = null;
+        Button b = RuntimeUI.Button("Bind", row, "", ControlAnchor, new Vector2(ControlCentre, 0f), new Vector2(380f, 56f), () => StartListening(action, label));
+        label = b.GetComponentInChildren<TextMeshProUGUI>();
+        label.fontSize = 30;
+        System.Action refresh = () => { if (listening != (int)action) label.text = GameInput.KeyLabel(GameInput.Key(action)); };
+        refreshers.Add(refresh);
+        refresh();
     }
 
     // ---------------------------------------------------------------- Building
@@ -145,6 +225,8 @@ public class SettingsScreen : MonoBehaviour
 
     private void ShowTab(int index)
     {
+        listening = -1;
+        listeningLabel = null;
         tab = index;
         tabMarker.anchoredPosition = new Vector2(-560f + index * 280f, 282f);
         for (int i = 0; i < tabButtons.Count; i++)
@@ -186,6 +268,8 @@ public class SettingsScreen : MonoBehaviour
         }
         if (tab == 3 && options != null)
             options.sensitivitySlider.value = 1f;
+        if (tab == 3)
+            GameInput.ResetAll();
         if (tab == 0 && options != null && options.fullscreenToggle != null)
             options.fullscreenToggle.SetIsOnWithoutNotify(GameSettings.IsFullscreen);
         RefreshRows();
@@ -276,6 +360,23 @@ public class SettingsScreen : MonoBehaviour
         Header("CAMERA");
         ToggleRow("Camera Shake", GameSettings.CameraShake);
         ToggleRow("Head Bob", GameSettings.HeadBob);
+
+        Header("KEY BINDINGS  (click one, then press the new key)");
+        for (int i = 0; i < GameInput.Count; i++)
+            BindRow((GameAction)i);
+
+        Header("CONTROLLER  (Xbox / PlayStation, plug in and play)");
+        InfoRow("Left stick move, right stick look, RT shoot / gas, LT aim / brake");
+        InfoRow("A jump / handbrake, X interact, Y stim / siren, B reload");
+        InfoRow("L3 sprint, R3 ping, LB / RB switch weapon, View map, Menu pause");
+        InfoRow("D-pad up career, D-pad down squad. Menus use the mouse.");
+    }
+
+    private void InfoRow(string text)
+    {
+        RectTransform row = Row("");
+        TextMeshProUGUI t = RuntimeUI.Text("Info", row, text, 26, new Vector2(0f, 0.5f), new Vector2(660f, 0f), new Vector2(1260f, RowHeight), TextAlignmentOptions.Left);
+        t.color = new Color(1f, 1f, 1f, 0.7f);
     }
 
     private void BuildGameplay()

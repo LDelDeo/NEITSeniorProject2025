@@ -46,7 +46,7 @@ public class IllegallyParkedCar : MonoBehaviour
         if (prompt != null && prompt.activeSelf != show)
             prompt.SetActive(show);
 
-        if (show && Input.GetKeyDown(KeyCode.E) && !ChatBox.BlocksKeys)
+        if (show && GameInput.Down(GameAction.Interact) && !ChatBox.BlocksKeys)
         {
             minigames.WriteTicketGameStart();
             if (prompt != null)

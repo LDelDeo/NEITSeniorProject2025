@@ -24,7 +24,7 @@ public class EnterUpgradeScene : MonoBehaviour
     void Update()
     {
         // isLoading stops a second E press from starting the scene load twice
-        if (isInTrigger && !isLoading && (Input.GetKeyDown(KeyCode.E) && !ChatBox.BlocksKeys))
+        if (isInTrigger && !isLoading && (GameInput.Down(GameAction.Interact) && !ChatBox.BlocksKeys))
         {
             // The player upgrades NPC asks first: skill tree (this scene) or police officers
             if (gameScene != null && gameScene.Contains("Upgrade"))

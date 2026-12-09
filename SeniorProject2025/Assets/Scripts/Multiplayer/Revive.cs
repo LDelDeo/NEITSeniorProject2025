@@ -252,7 +252,7 @@ public class Revive : MonoBehaviour
 
         string name = PoliceBots.PlayerName(target);
         promptText.text = "E to revive " + name + " (hold)";
-        bool holding = Input.GetKey(KeyCode.E) && !ChatBox.BlocksKeys;
+        bool holding = GameInput.Held(GameAction.Interact) && !ChatBox.BlocksKeys;
         held = holding ? held + dt : Mathf.MoveTowards(held, 0f, dt * 2f);
         if (bar.activeSelf != held > 0f) bar.SetActive(held > 0f);
         reviveFill.fillAmount = held / HoldSeconds;

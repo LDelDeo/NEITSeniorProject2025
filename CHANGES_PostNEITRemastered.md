@@ -523,6 +523,23 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
     officer's district is shared with the squad. Only the host can upgrade the station.
   - Old saves: districts your level already reached are opened and the station is set to match, so
     nobody loses crimes they had. A new career starts in Hannara.
+- First 10 minutes and settings:
+  - FIRST SHIFT briefing (FirstShift.cs): a small card on the right for new careers that walks
+    through six steps and ticks each off when you actually do it: walk around, open the map, get to
+    the crime, stop it, get in a car, visit the upgrade officer. Then a last tip about Heat and
+    DelDedria. Old saves skip it; a new career sees it again.
+  - Rebindable keys (GameInput.cs, Settings > Controls > KEY BINDINGS): click a key, press the new
+    one (Esc cancels). A key already in use swaps over. Reset Tab puts the defaults back. The HUD key
+    chips, the E prompt, "[R] to Reload" and the career screen follow the bindings. Arrow keys
+    always move/drive too.
+  - Controller support for playing (Xbox / PlayStation via the Input System): left stick move,
+    right stick look, RT shoot / gas, LT aim / brake-reverse, A jump / handbrake, X interact, Y
+    stim / siren, B reload, L3 sprint, R3 ping, LB/RB switch weapon, D-pad up career, D-pad down
+    squad, View map, Menu pause, A to continue the crime card. Prompts switch to controller buttons
+    when you use it. Menus still use the mouse (that's "Partial Controller Support" on Steam).
+  - Steam review ask (ReviewPrompt.cs): once, on the crime card the first time you reach level 3, a
+    LEAVE A REVIEW button that opens the review page in the Steam overlay. Never shown again.
+  - Field of view was already in Settings > Display.
 
 ---
 

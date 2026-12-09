@@ -86,7 +86,7 @@ public class GoblinGraffitiEnemy : MonoBehaviour
         if (pressE != null)
             pressE.text = HandcuffPrompt;
 
-        if ((Input.GetKeyDown(KeyCode.E) && !ChatBox.BlocksKeys))
+        if ((GameInput.Down(GameAction.Interact) && !ChatBox.BlocksKeys))
             GetCaught();
     }
 
