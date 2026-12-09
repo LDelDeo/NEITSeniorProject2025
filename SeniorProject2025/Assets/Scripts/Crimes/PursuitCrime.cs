@@ -156,9 +156,77 @@ public class PursuitCrime : MonoBehaviour
         ColorLoop loop = source != null ? source.GetComponentInChildren<ColorLoop>(true) : null;
         if (loop == null)
             return;
-        GameObject marker = Instantiate(loop.gameObject, transform);
-        marker.transform.localPosition = new Vector3(0f, loop.transform.localPosition.y, 0f);
+        // Same size in the world as on the other crimes (the car model has its own scale)
+        GameObject marker = Instantiate(loop.gameObject);
+        marker.transform.localScale = loop.transform.lossyScale;
+        marker.transform.position = transform.position + Vector3.up * loop.transform.localPosition.y * source.transform.lossyScale.y;
+        marker.transform.SetParent(transform, true);
         marker.SetActive(true);
+
+        BuildArrow();
+    }
+
+    // ---------------------------------------------------------------- Arrow
+
+    // A big red/blue arrow bobbing over the getaway car, so you can pick it out of traffic
+    private Transform arrow;
+    private Renderer[] arrowParts;
+    private static Material arrowRed, arrowBlue;
+
+    private void BuildArrow()
+    {
+        if (arrowRed == null)
+        {
+            Shader unlit = Shader.Find("Universal Render Pipeline/Unlit");
+            if (unlit == null) unlit = Shader.Find("Unlit/Color");
+            arrowRed = new Material(unlit) { color = new Color(1f, 0.15f, 0.1f) };
+            arrowBlue = new Material(unlit) { color = new Color(0.15f, 0.4f, 1f) };
+            if (arrowRed.HasProperty("_BaseColor")) arrowRed.SetColor("_BaseColor", new Color(1f, 0.15f, 0.1f));
+            if (arrowBlue.HasProperty("_BaseColor")) arrowBlue.SetColor("_BaseColor", new Color(0.15f, 0.4f, 1f));
+        }
+        arrow = new GameObject("PursuitArrow").transform;
+        arrow.SetParent(null, false);
+        // Shaft and a downward point (two slanted bars)
+        GameObject shaft = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        shaft.transform.SetParent(arrow, false);
+        shaft.transform.localPosition = new Vector3(0f, 1.1f, 0f);
+        shaft.transform.localScale = new Vector3(0.35f, 1.4f, 0.35f);
+        for (int side = -1; side <= 1; side += 2)
+        {
+            GameObject head = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            head.transform.SetParent(arrow, false);
+            head.transform.localPosition = new Vector3(side * 0.32f, 0.3f, 0f);
+            head.transform.localRotation = Quaternion.Euler(0f, 0f, side * 45f);
+            head.transform.localScale = new Vector3(0.35f, 1.1f, 0.35f);
+        }
+        arrowParts = arrow.GetComponentsInChildren<Renderer>();
+        foreach (Renderer r in arrowParts)
+        {
+            Destroy(r.GetComponent<Collider>());
+            r.sharedMaterial = arrowRed;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.gameObject.layer = gameObject.layer;
+        }
+    }
+
+    private void UpdateArrow()
+    {
+        if (arrow == null)
+            return;
+        bool show = !finished;
+        if (arrow.gameObject.activeSelf != show)
+            arrow.gameObject.SetActive(show);
+        float bob = Mathf.Sin(Time.time * 3f) * 0.35f;
+        arrow.position = transform.position + Vector3.up * (4.2f + bob);
+        arrow.rotation = Quaternion.Euler(0f, Time.time * 120f, 0f);
+        // Bigger the further away you are, so it still reads at a distance
+        Transform me = LocalPlayer.IsInCar && LocalPlayer.Car.car != null ? LocalPlayer.Car.car.transform : LocalPlayer.Transform;
+        float d = me != null ? Vector3.Distance(me.position, transform.position) : 50f;
+        arrow.localScale = Vector3.one * Mathf.Clamp(d / 40f, 1f, 3.5f);
+        Material m = Mathf.Repeat(Time.time * 2.5f, 1f) < 0.5f ? arrowRed : arrowBlue;
+        foreach (Renderer r in arrowParts)
+            if (r != null && r.sharedMaterial != m)
+                r.sharedMaterial = m;
     }
 
     // ---------------------------------------------------------------- Lifetime
@@ -181,6 +249,8 @@ public class PursuitCrime : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (arrow != null)
+            Destroy(arrow.gameObject);
         active.Remove(this);
         ClearRoadblocks();
     }
@@ -230,6 +300,7 @@ public class PursuitCrime : MonoBehaviour
 
     private void LateUpdate()
     {
+        UpdateArrow();
         if (!puppet || finished)
             return;
         float k = 1f - Mathf.Exp(-10f * Time.deltaTime);

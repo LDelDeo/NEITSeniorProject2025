@@ -226,12 +226,25 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
   are the officer uniform, so they're for humans only. Teammates see your race: the race model
   (the enemies' own elf and orc models; goblins are the elf painted green) copies the officer's
   animation every frame through humanoid retargeting, and your gun and baton follow its hand.
+- Pursuit map icon is now normal size (it was inheriting the car model's scale), and the getaway
+  car has a big red/blue flashing arrow bobbing above it that grows with distance so you can spot
+  it from far away. The casino heist map marker got the same size fix.
+- Hired officers now drive a real cop car (your car's standard model and paint) with the light bar
+  flashing red and blue and the siren going, instead of a painted traffic car.
+- New ACTIVE CRIMES card on the HUD (replaces the old crime list that ran off the screen): each crime
+  gets a coloured tier badge (I green, II yellow, III orange, IV red), its name and a live distance.
+  New crimes slide in with a flash, finished ones slide out, nearby ones (under 60 m) pulse, and
+  crimes an officer is handling say "officer". It hides in menus, the map and the pause screen.
 
 ---
 
 ## 2. Still to test or check (needs Unity)
 
 Highest risk first.
+
+0. **Latest HUD fixes**: the ACTIVE CRIMES card sits nicely at top left without covering the
+   minimap or money; the pursuit arrow looks right; the officer car's lights flash and its siren
+   is not too loud.
 
 1. **Shops and casino online** (Phase 4): each opens on top of the city and returns cleanly (HUD,
    map, controls, lights, cursor). Upgrades, money, car and camo bought there apply immediately.

@@ -23,6 +23,7 @@ public class CasinoHeist : MonoBehaviour
 
     private static readonly List<CasinoHeist> active = new List<CasinoHeist>();
     public static bool AnyActive => active.Count > 0;
+    public static CasinoHeist Current => active.Count > 0 ? active[0] : null;
 
     private readonly List<List<GameObject>> waves = new List<List<GameObject>>();
     private int wave;
@@ -99,9 +100,10 @@ public class CasinoHeist : MonoBehaviour
             loop = spawner.vandalismPrefab.GetComponentInChildren<ColorLoop>(true);
         if (loop == null)
             return;
-        GameObject marker = Instantiate(loop.gameObject, transform);
-        marker.transform.localPosition = new Vector3(0f, loop.transform.localPosition.y, 0f);
-        marker.transform.localScale = loop.transform.localScale * 1.5f; // bigger: it's a big one
+        GameObject marker = Instantiate(loop.gameObject);
+        marker.transform.localScale = loop.transform.lossyScale * 1.3f; // a bit bigger: it's a big one
+        marker.transform.position = transform.position + Vector3.up * loop.transform.position.y;
+        marker.transform.SetParent(transform, true);
         marker.SetActive(true);
     }
 

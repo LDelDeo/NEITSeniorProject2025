@@ -145,6 +145,19 @@ public class PoliceBotCar : MonoBehaviour
 {
     public GameObject Crime { get; private set; }
 
+    private static readonly List<PoliceBotCar> all = new List<PoliceBotCar>();
+    private void Awake() => all.Add(this);
+    private void OnDestroy() => all.Remove(this);
+
+    /// <summary>Is an officer on the way to (or working) this crime?</summary>
+    public static bool IsAssigned(GameObject crime)
+    {
+        foreach (PoliceBotCar b in all)
+            if (b != null && b.Crime == crime && !b.leaving)
+                return true;
+        return false;
+    }
+
     private readonly List<Vector3> path = new List<Vector3>();
     private int index;
     private float speed, workSeconds, workTimer;
@@ -181,6 +194,32 @@ public class PoliceBotCar : MonoBehaviour
 
     private static GameObject BuildCar()
     {
+        // Your own cop car (standard paint), light bar on and siren going
+        RemoteCar copCar = RemoteCar.CreateUnowned("PoliceOfficerCar");
+        if (copCar != null)
+        {
+            GameObject cop = copCar.gameObject;
+            foreach (Collider c in cop.GetComponentsInChildren<Collider>(true))
+                c.enabled = false; // a ghost on the roads: it never bumps into traffic or you
+            foreach (Light l in cop.GetComponentsInChildren<Light>(true))
+                l.shadows = LightShadows.None;
+            AudioClip siren = LocalPlayer.Car != null ? LocalPlayer.Car.siren : null;
+            if (siren != null)
+            {
+                AudioSource a = cop.AddComponent<AudioSource>();
+                a.clip = siren;
+                a.loop = true;
+                a.spatialBlend = 1f;
+                a.rolloffMode = AudioRolloffMode.Linear;
+                a.minDistance = 8f;
+                a.maxDistance = 90f;
+                a.volume = 0.6f;
+                a.dopplerLevel = 0f;
+                a.Play();
+            }
+            return cop;
+        }
+
         NPCCarSpawner spawner = FindFirstObjectByType<NPCCarSpawner>();
         GameObject prefab = null;
         if (spawner != null && spawner.carPrefabs != null)
@@ -227,8 +266,31 @@ public class PoliceBotCar : MonoBehaviour
         return car;
     }
 
+    // Red and blue flashing on the light bar
+    private Light[] red, blue;
+
+    private void FlashLights()
+    {
+        if (red == null)
+        {
+            var r = new List<Light>();
+            var b = new List<Light>();
+            foreach (Light l in GetComponentsInChildren<Light>(true))
+            {
+                if (l.color.r > l.color.b * 1.3f && l.color.g < 0.6f) r.Add(l);
+                else if (l.color.b > l.color.r * 1.3f) b.Add(l);
+            }
+            red = r.ToArray();
+            blue = b.ToArray();
+        }
+        bool redOn = Mathf.Repeat(Time.time * 3f, 1f) < 0.5f;
+        foreach (Light l in red) if (l != null) l.enabled = redOn;
+        foreach (Light l in blue) if (l != null) l.enabled = !redOn;
+    }
+
     private void Update()
     {
+        FlashLights();
         lifetime += Time.deltaTime;
         if (lifetime > 300f)
         {

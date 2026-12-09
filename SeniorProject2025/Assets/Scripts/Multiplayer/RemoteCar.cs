@@ -59,6 +59,30 @@ public class RemoteCar : MonoBehaviour
         return remote;
     }
 
+    /// <summary>
+    /// A copy of your cop car with nobody's name on it (your hired officers drive these): standard
+    /// model and paint, light bar on, no map icon. Null if your car isn't loaded.
+    /// </summary>
+    public static RemoteCar CreateUnowned(string name)
+    {
+        EnterCarScript enter = LocalPlayer.Car;
+        if (enter == null || enter.car == null)
+            return null;
+        var holder = new GameObject("RemoteCarHolder");
+        holder.SetActive(false);
+        GameObject copy = Instantiate(enter.car, holder.transform);
+        copy.name = name;
+        var remote = copy.AddComponent<RemoteCar>();
+        remote.ReadLayout(copy);
+        Strip(copy);
+        copy.transform.SetParent(null, false);
+        Destroy(holder);
+        remote.Show("", "", "", true);
+        if (remote.mapIcon != null)
+            remote.mapIcon.gameObject.SetActive(false);
+        return remote;
+    }
+
     // Grab what we need from the copy's car scripts before they're removed
     private void ReadLayout(GameObject copy)
     {
@@ -170,7 +194,7 @@ public class RemoteCar : MonoBehaviour
     // The tag stays upright above the car and faces your camera
     void LateUpdate()
     {
-        if (mapIcon != null)
+        if (mapIcon != null && mapIcon.gameObject.activeSelf)
             mapIcon.rotation = Quaternion.Euler(90f, 0f, 0f); // same as CarMapMarker on your own car
         if (nameTag == null)
             return;

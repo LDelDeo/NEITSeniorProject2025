@@ -20,6 +20,21 @@ public class ObjectivesList : MonoBehaviour
     private const float RefreshInterval = 0.25f;
     private float refreshTimer;
 
+    // The old text list is replaced by the ACTIVE CRIMES card (CrimesHud)
+    void Start()
+    {
+        CrimesHud.Ensure(gameObject);
+        foreach (GameObject entry in new[] { objectiveIP, objectiveG, objectiveA, objectiveDD, objectiveV, objectiveAR, objectiveBP })
+        {
+            Canvas c = entry != null ? entry.GetComponentInParent<Canvas>() : null;
+            if (c != null)
+            {
+                c.enabled = false;
+                break;
+            }
+        }
+    }
+
     void Update()
     {
         refreshTimer -= Time.deltaTime;
