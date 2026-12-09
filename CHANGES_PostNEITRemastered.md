@@ -299,6 +299,21 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
 - "E to Enter", "E to Play", "[E] to Shop", "[E] to Upgrade" and "Press [E] to Handcuff" now show
   as one HUD-style chip under the crosshair: a white E key and the action, popping in when it
   appears. Prompts floating over enemies in the world are left as they are.
+- BUSTED meter: pushing or pinning the getaway car with your car now fills it steadily (full in
+  3 s of contact); rams count from a lighter hit; tailing within 14 m fills it at half speed
+  without sirens, full speed with them. (Since the getaway car is held on the road it's
+  kinematic, so a push is one long contact, which the old code only counted once.)
+- Pursuit arrow over twice the size, higher, glowing, and it grows more with distance (up to 5x)
+  so it isn't dropped by the small-far-object culling. Falls back to a tinted standard material if
+  the unlit shader isn't in the build.
+- Crime stopped card sounds: win jingle on arrival (jackpot for tier 3 and 4, a dull tick if it was
+  the wrong approach), a tick per row, XP sound plus rising ticks as XP counts up, rising ticks for
+  credits then the cash register when they land (with a pop), the level-up sound when the bar rolls
+  over, a click on CONTINUE. All set on the MultiplayerUIStyle asset (Crime stopped results) so they
+  can be swapped.
+- Race clothes: each part is now measured against the whole body (eyes and hair are often separate
+  meshes, which were measured against themselves and got coloured). Head parts, small parts and
+  shoes are left alone; upper body is the shirt, hips to ankles the pants.
 
 ---
 

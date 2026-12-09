@@ -29,6 +29,15 @@ public class MultiplayerUIStyle : ScriptableObject
     [Tooltip("Picking up a cash pile in co-op")]
     public AudioClip cashPickupSound;
 
+    [Header("Crime stopped results")]
+    public AudioClip resultsWin;      // the card arrives
+    public AudioClip resultsBigWin;   // ...for a tier 3 or 4 crime
+    public AudioClip resultsTick;     // each row, and the numbers counting up
+    public AudioClip resultsXP;       // XP starts counting
+    public AudioClip resultsCash;     // credits land
+    public AudioClip resultsLevelUp;  // the XP bar rolls over
+    public AudioClip resultsClose;    // CONTINUE
+
     [Header("Races (models for the elf/goblin and orc players)")]
     public GameObject raceElfModel;
     public GameObject raceOrcModel;

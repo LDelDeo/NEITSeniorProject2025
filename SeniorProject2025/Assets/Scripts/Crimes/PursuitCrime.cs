@@ -168,37 +168,51 @@ public class PursuitCrime : MonoBehaviour
 
     private void BuildArrow()
     {
-        if (arrowRed == null)
-        {
-            Shader unlit = Shader.Find("Universal Render Pipeline/Unlit");
-            if (unlit == null) unlit = Shader.Find("Unlit/Color");
-            arrowRed = new Material(unlit) { color = new Color(1f, 0.15f, 0.1f) };
-            arrowBlue = new Material(unlit) { color = new Color(0.15f, 0.4f, 1f) };
-            if (arrowRed.HasProperty("_BaseColor")) arrowRed.SetColor("_BaseColor", new Color(1f, 0.15f, 0.1f));
-            if (arrowBlue.HasProperty("_BaseColor")) arrowBlue.SetColor("_BaseColor", new Color(0.15f, 0.4f, 1f));
-        }
         arrow = new GameObject("PursuitArrow").transform;
         arrow.SetParent(null, false);
         // Shaft and a downward point (two slanted bars)
         GameObject shaft = GameObject.CreatePrimitive(PrimitiveType.Cube);
         shaft.transform.SetParent(arrow, false);
-        shaft.transform.localPosition = new Vector3(0f, 1.1f, 0f);
-        shaft.transform.localScale = new Vector3(0.35f, 1.4f, 0.35f);
+        shaft.transform.localPosition = new Vector3(0f, 2.4f, 0f);
+        shaft.transform.localScale = new Vector3(0.8f, 3f, 0.8f);
         for (int side = -1; side <= 1; side += 2)
         {
             GameObject head = GameObject.CreatePrimitive(PrimitiveType.Cube);
             head.transform.SetParent(arrow, false);
-            head.transform.localPosition = new Vector3(side * 0.32f, 0.3f, 0f);
+            head.transform.localPosition = new Vector3(side * 0.7f, 0.75f, 0f);
             head.transform.localRotation = Quaternion.Euler(0f, 0f, side * 45f);
-            head.transform.localScale = new Vector3(0.35f, 1.1f, 0.35f);
+            head.transform.localScale = new Vector3(0.8f, 2.4f, 0.8f);
         }
         arrowParts = arrow.GetComponentsInChildren<Renderer>();
+        if (arrowRed == null)
+        {
+            // Unlit so it glows the same day or night; if that shader isn't in the build, the
+            // cube's own material tinted
+            Shader unlit = Shader.Find("Universal Render Pipeline/Unlit");
+            if (unlit == null) unlit = Shader.Find("Unlit/Color");
+            Material basis = unlit != null ? new Material(unlit) : new Material(arrowParts[0].sharedMaterial);
+            arrowRed = new Material(basis);
+            arrowBlue = new Material(basis);
+            Tint(arrowRed, new Color(1f, 0.15f, 0.1f));
+            Tint(arrowBlue, new Color(0.15f, 0.4f, 1f));
+        }
         foreach (Renderer r in arrowParts)
         {
             Destroy(r.GetComponent<Collider>());
             r.sharedMaterial = arrowRed;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             r.gameObject.layer = gameObject.layer;
+        }
+    }
+
+    private static void Tint(Material m, Color c)
+    {
+        m.color = c;
+        if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
+        if (m.HasProperty("_EmissionColor"))
+        {
+            m.EnableKeyword("_EMISSION");
+            m.SetColor("_EmissionColor", c * 1.5f);
         }
     }
 
@@ -210,12 +224,12 @@ public class PursuitCrime : MonoBehaviour
         if (arrow.gameObject.activeSelf != show)
             arrow.gameObject.SetActive(show);
         float bob = Mathf.Sin(Time.time * 3f) * 0.35f;
-        arrow.position = transform.position + Vector3.up * (4.2f + bob);
+        arrow.position = transform.position + Vector3.up * (4.5f + bob);
         arrow.rotation = Quaternion.Euler(0f, Time.time * 120f, 0f);
         // Bigger the further away you are, so it still reads at a distance
         Transform me = LocalPlayer.IsInCar && LocalPlayer.Car.car != null ? LocalPlayer.Car.car.transform : LocalPlayer.Transform;
         float d = me != null ? Vector3.Distance(me.position, transform.position) : 50f;
-        arrow.localScale = Vector3.one * Mathf.Clamp(d / 40f, 1f, 3.5f);
+        arrow.localScale = Vector3.one * Mathf.Clamp(d / 35f, 1f, 5f);
         Material m = Mathf.Repeat(Time.time * 2.5f, 1f) < 0.5f ? arrowRed : arrowBlue;
         foreach (Renderer r in arrowParts)
             if (r != null && r.sharedMaterial != m)
@@ -314,8 +328,9 @@ public class PursuitCrime : MonoBehaviour
 
             case State.Fleeing:
                 chaseTime += Time.deltaTime;
-                bool onTail = AnyoneOnTail();
-                Pressure = Mathf.Clamp01(Pressure + (onTail ? Time.deltaTime / TailSecondsToBust : -Time.deltaTime / 30f));
+                // On its tail: full speed with the sirens on, half without
+                float tail = TailRate();
+                Pressure = Mathf.Clamp01(Pressure + (tail > 0f ? tail * Time.deltaTime / TailSecondsToBust : -Time.deltaTime / 30f));
 
                 farTimer = NearestPlayerDistance(transform.position) > EscapeDistance ? farTimer + Time.deltaTime : 0f;
                 if (Pressure >= 1f)
@@ -491,15 +506,44 @@ public class PursuitCrime : MonoBehaviour
 
     // ---------------------------------------------------------------- Rams
 
+    private bool IsMyCar(Collision collision)
+    {
+        EnterCarScript mine = LocalPlayer.Car;
+        return mine != null && mine.isInCar && mine.car != null && collision.rigidbody != null
+               && (collision.rigidbody.gameObject == mine.car || collision.transform.IsChildOf(mine.car.transform));
+    }
+
+    // Pinning it with your car (holding it against a wall or just pushing into it) keeps filling the
+    // meter. The getaway car is kinematic, so a push is one long contact, not a string of rams.
+    private const float PinSecondsToBust = 3f;
+    private float pinSend;
+
+    private void OnCollisionStay(Collision collision)
+    {
+        if (finished || Current != State.Fleeing || !IsMyCar(collision))
+            return;
+        if (puppet)
+        {
+            // Teammate: a small ram every half second while pinning
+            if ((pinSend -= Time.fixedDeltaTime) <= 0f && NetworkPlayer.Local != null)
+            {
+                pinSend = 0.6f;
+                NetworkPlayer.Local.PursuitRamRpc(Id);
+            }
+            return;
+        }
+        Pressure = Mathf.Clamp01(Pressure + Time.fixedDeltaTime / PinSecondsToBust);
+        if (Pressure >= 1f)
+            End(State.Busted);
+    }
+
     private void OnCollisionEnter(Collision collision)
     {
         if (finished || Current != State.Fleeing || Time.time - lastRamTime < 0.75f)
             return;
-        EnterCarScript mine = LocalPlayer.Car;
-        if (mine == null || !mine.isInCar || mine.car == null || collision.rigidbody == null
-            || collision.rigidbody.gameObject != mine.car && !collision.transform.IsChildOf(mine.car.transform))
+        if (!IsMyCar(collision))
             return;
-        if (collision.relativeVelocity.magnitude < 4f)
+        if (collision.relativeVelocity.magnitude < 2.5f)
             return;
         lastRamTime = Time.time;
         if (puppet)
@@ -658,19 +702,20 @@ public class PursuitCrime : MonoBehaviour
     }
 
     // In a car, sirens on, close behind (or alongside)
-    private bool AnyoneOnTail()
+    private float TailRate()
     {
         float sq = TailDistance * TailDistance;
+        float rate = 0f;
         EnterCarScript mine = LocalPlayer.Car;
-        if (mine != null && mine.isInCar && mine.areLightsOn && mine.car != null
+        if (mine != null && mine.isInCar && mine.car != null
             && (mine.car.transform.position - transform.position).sqrMagnitude < sq)
-            return true;
+            rate = Mathf.Max(rate, mine.areLightsOn ? 1f : 0.5f);
         if (MultiplayerSession.IsOnline)
             foreach (NetworkPlayer np in NetworkPlayer.All)
-                if (np != null && np.IsSpawned && !np.IsOwner && np.InCar.Value && np.CarLightsOn.Value
+                if (np != null && np.IsSpawned && !np.IsOwner && np.InCar.Value
                     && (np.CarPosition.Value - transform.position).sqrMagnitude < sq)
-                    return true;
-        return false;
+                    rate = Mathf.Max(rate, np.CarLightsOn.Value ? 1f : 0.5f);
+        return rate;
     }
 }
 

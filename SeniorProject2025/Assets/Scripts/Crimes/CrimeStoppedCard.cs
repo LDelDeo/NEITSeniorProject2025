@@ -143,7 +143,13 @@ public class CrimeStoppedCard : MonoBehaviour
         card.sizeDelta = new Vector2(W, -y);
         card.anchoredPosition = new Vector2(0f, -y * 0.5f);
         foreach (var r in rows) r.g.alpha = 0f;
-        Play(info.pop);
+
+        // Arrival: the win jingle (the jackpot for the big ones), a flat thud if it went wrong
+        MultiplayerUIStyle st = MultiplayerUIStyle.Current;
+        if (i.incorrect)
+            Play(st.resultsTick, 1f, 0.6f);
+        else
+            Play(i.tier >= 3 && st.resultsBigWin != null ? st.resultsBigWin : st.resultsWin != null ? st.resultsWin : info.pop, 0.8f);
     }
 
     // ---------------------------------------------------------------- Building blocks
@@ -199,10 +205,58 @@ public class CrimeStoppedCard : MonoBehaviour
     private void SetBar(float xp, float max) =>
         xpFill.rectTransform.sizeDelta = new Vector2((W - 44f) * Mathf.Clamp01(max > 0f ? xp / max : 0f), 10f);
 
-    private void Play(AudioClip clip)
+    private void Play(AudioClip clip, float volume = 0.8f, float pitch = 1f)
     {
-        if (clip != null && audioSource != null)
-            audioSource.PlayOneShot(clip, 0.8f);
+        if (clip == null || audioSource == null)
+            return;
+        if (Mathf.Approximately(pitch, 1f))
+        {
+            audioSource.PlayOneShot(clip, volume);
+            return;
+        }
+        // A pitched one-shot needs its own source (pitch is per source)
+        var go = new GameObject("Sfx");
+        go.transform.SetParent(transform, false);
+        AudioSource a = go.AddComponent<AudioSource>();
+        a.ignoreListenerPause = true;
+        a.clip = clip;
+        a.volume = volume;
+        a.pitch = pitch;
+        a.Play();
+        Destroy(go, clip.length / Mathf.Max(0.1f, pitch) + 0.1f);
+    }
+
+    // Numbers counting up tick, higher and higher as they climb
+    private int lastXPTick = -1, lastCreditTick = -1;
+    private bool xpStarted, cashLanded;
+
+    private void CountSounds(float xpK, float crK)
+    {
+        MultiplayerUIStyle st = MultiplayerUIStyle.Current;
+        if (xpK > 0f && !xpStarted)
+        {
+            xpStarted = true;
+            Play(st.resultsXP, 0.6f);
+        }
+        int xt = Mathf.FloorToInt(xpK * 12f);
+        if (xpK > 0f && xpK < 1f && xt != lastXPTick)
+        {
+            lastXPTick = xt;
+            Play(st.resultsTick, 0.35f, 1f + xpK * 0.8f);
+        }
+        int ct = Mathf.FloorToInt(crK * 12f);
+        if (!info.creditsDropped && crK > 0f && crK < 1f && ct != lastCreditTick)
+        {
+            lastCreditTick = ct;
+            Play(st.resultsTick, 0.35f, 1.2f + crK * 0.8f);
+        }
+        if (crK >= 1f && !cashLanded)
+        {
+            cashLanded = true;
+            Play(st.resultsCash, 0.8f);
+            creditsValue.rectTransform.localScale = Vector3.one * 1.3f;
+        }
+        creditsValue.rectTransform.localScale = Vector3.Lerp(creditsValue.rectTransform.localScale, Vector3.one, 1f - Mathf.Exp(-10f * Time.unscaledDeltaTime));
     }
 
     // ---------------------------------------------------------------- Animation
@@ -235,8 +289,8 @@ public class CrimeStoppedCard : MonoBehaviour
             float k = Mathf.Clamp01((age - at) / 0.25f);
             g.alpha = k;
             rt.localPosition = new Vector3(Mathf.Lerp(-40f, 0f, 1f - Mathf.Pow(1f - k, 3f)), rt.localPosition.y, 0f);
-            if (k > 0f && popped.Add(r) && r > 0 && r % 2 == 0)
-                Play(info.pop);
+            if (k > 0f && popped.Add(r) && r > 0)
+                Play(MultiplayerUIStyle.Current.resultsTick, 0.5f, 0.9f + r * 0.04f);
         }
 
         // Numbers count up
@@ -244,6 +298,7 @@ public class CrimeStoppedCard : MonoBehaviour
         xpValue.text = "+" + Mathf.RoundToInt(info.xp * c) + " XP";
         float c2 = Mathf.Clamp01((age - 0.75f) / 0.7f);
         creditsValue.text = info.creditsDropped ? info.credits.ToString("N0") : "+$" + Mathf.RoundToInt(info.credits * c2).ToString("N0");
+        CountSounds(info.xp > 0 ? c : 0f, info.credits > 0 ? c2 : 0f);
 
         AnimateXP();
 
@@ -276,7 +331,7 @@ public class CrimeStoppedCard : MonoBehaviour
             {
                 levelUp.text = "LEVEL UP!";
                 levelUp.rectTransform.localScale = Vector3.one * 1.4f;
-                Play(info.levelUp != null ? info.levelUp : info.pop);
+                Play(MultiplayerUIStyle.Current.resultsLevelUp != null ? MultiplayerUIStyle.Current.resultsLevelUp : info.levelUp, 0.9f);
             }
             shownLevel = level;
             levelText.text = "LEVEL " + level;
@@ -289,6 +344,7 @@ public class CrimeStoppedCard : MonoBehaviour
         if (closing)
             return;
         closing = true;
+        Play(MultiplayerUIStyle.Current.resultsClose, 0.7f);
         open = Mathf.Max(0, open - 1);
         if (open == 0)
             info.onClose?.Invoke();

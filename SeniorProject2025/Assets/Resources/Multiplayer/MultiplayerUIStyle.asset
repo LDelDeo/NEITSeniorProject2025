@@ -21,5 +21,12 @@ MonoBehaviour:
   panelColor: {r: 0.05, g: 0.07, b: 0.12, a: 0.94}
   accentColor: {r: 1, g: 0.23001897, b: 0, a: 1}
   cashPickupSound: {fileID: 8300000, guid: fb16d7df574b41a4e8189993d1c2622d, type: 3}
+  resultsWin: {fileID: 8300000, guid: d0e083c2e1ded79498c7fa0638f15f67, type: 3}
+  resultsBigWin: {fileID: 8300000, guid: 1175270938cd6334f9e499f5d41267a4, type: 3}
+  resultsTick: {fileID: 8300000, guid: 670d0fecc69aaa34f9c56904bf18535f, type: 3}
+  resultsXP: {fileID: 8300000, guid: 4b17c79988196294eae2d89fa5188ee5, type: 3}
+  resultsCash: {fileID: 8300000, guid: fb16d7df574b41a4e8189993d1c2622d, type: 3}
+  resultsLevelUp: {fileID: 8300000, guid: 626a6916616c7af42badf908252a8575, type: 3}
+  resultsClose: {fileID: 8300000, guid: c4ec4c0cd44e7f945b530d3d27a30163, type: 3}
   raceElfModel: {fileID: 919132149155446097, guid: 3c483801e6e93704d96d10cee2a3b445, type: 3}
   raceOrcModel: {fileID: 919132149155446097, guid: 563a4c9746e3feb4ea9092da3f2a8c60, type: 3}

@@ -69,37 +69,77 @@ public class RaceBody : MonoBehaviour
     // eyes) and the feet (boots) are left alone.
     private readonly System.Text.StringBuilder log = new System.Text.StringBuilder();
 
+    // Height of the whole character along its up axis, from every part's mesh (eyes, hair and
+    // clothes are often separate meshes, so each part is measured against the whole body)
+    private float bodyMin, bodyHeight;
+
+    private static IEnumerable<Vector3> Corners(Bounds b)
+    {
+        for (int i = 0; i < 8; i++)
+            yield return new Vector3((i & 1) == 0 ? b.min.x : b.max.x, (i & 2) == 0 ? b.min.y : b.max.y, (i & 4) == 0 ? b.min.z : b.max.z);
+    }
+
+    private void MeasureBody(Renderer[] renderers)
+    {
+        float lo = float.MaxValue, hi = float.MinValue;
+        foreach (Renderer r in renderers)
+        {
+            Mesh mesh = r is SkinnedMeshRenderer smr ? smr.sharedMesh : r.GetComponent<MeshFilter>() is MeshFilter mf ? mf.sharedMesh : null;
+            if (mesh == null) continue;
+            foreach (Vector3 c in Corners(mesh.bounds))
+            {
+                float h = Vector3.Dot(r.transform.TransformPoint(c) - model.position, model.up);
+                lo = Mathf.Min(lo, h);
+                hi = Mathf.Max(hi, h);
+            }
+        }
+        bodyMin = lo;
+        bodyHeight = Mathf.Max(0.001f, hi - lo);
+    }
+
     private void FindClothes(Renderer r, Material[] mats)
     {
-        var smr = r as SkinnedMeshRenderer;
-        Mesh mesh = smr != null ? smr.sharedMesh : null;
+        Mesh mesh = r is SkinnedMeshRenderer smr ? smr.sharedMesh : r.GetComponent<MeshFilter>() is MeshFilter mf ? mf.sharedMesh : null;
         if (mesh == null)
             return;
-        Bounds all = mesh.bounds;
-        int up = all.size.y >= all.size.x && all.size.y >= all.size.z ? 1 : all.size.z >= all.size.x ? 2 : 0;
-        float min = all.min[up], height = Mathf.Max(0.001f, all.size[up]);
         for (int i = 0; i < mats.Length && i < mesh.subMeshCount; i++)
         {
             Material m = mats[i];
             if (m == null || IsSkin(m))
                 continue;
+            // Where this part sits on the whole body, and how big it is
+            float lo = float.MaxValue, hi = float.MinValue, wide = 0f;
             Bounds sb = mesh.GetSubMesh(i).bounds;
-            float t = (sb.center[up] - min) / height;
-            float size = Mathf.Max(sb.size.x, Mathf.Max(sb.size.y, sb.size.z)) / height;
+            Vector3 first = r.transform.TransformPoint(sb.min);
+            foreach (Vector3 c in Corners(sb))
+            {
+                Vector3 w = r.transform.TransformPoint(c);
+                float h = Vector3.Dot(w - model.position, model.up);
+                lo = Mathf.Min(lo, h);
+                hi = Mathf.Max(hi, h);
+                wide = Mathf.Max(wide, (w - first).magnitude);
+            }
+            float t = ((lo + hi) * 0.5f - bodyMin) / bodyHeight;
+            float size = Mathf.Max(hi - lo, wide * 0.7f) / bodyHeight;
             string kind = "left alone";
-            if (size < 0.12f)
+            if (size < 0.15f)
                 kind = "left alone (small part: eyes, teeth, buttons)";
-            else if (t >= 0.5f && t < 0.8f)
+            else if (t >= 0.82f)
+                kind = "left alone (head: hair, eyes, hat)";
+            else if (t >= 0.5f)
             {
                 clothSlots.Add((m, Colour(m), true));
                 kind = "SHIRT";
             }
-            else if (t >= 0.14f && t < 0.5f)
+            else if (t >= 0.14f)
             {
                 clothSlots.Add((m, Colour(m), false));
                 kind = "PANTS";
             }
-            log.Append("\n  ").Append(m.name).Append(" at ").Append(t.ToString("0.00")).Append(" of height, size ").Append(size.ToString("0.00")).Append(": ").Append(kind);
+            else
+                kind = "left alone (feet: shoes, boots)";
+            log.Append("\n  ").Append(r.name).Append(" / ").Append(m.name).Append(" at ").Append(t.ToString("0.00"))
+               .Append(" of height, size ").Append(size.ToString("0.00")).Append(": ").Append(kind);
         }
     }
 
@@ -148,6 +188,7 @@ public class RaceBody : MonoBehaviour
 
         // Skin: the materials that are the model's skin, each player's own copy
         modelRenderers = copy.GetComponentsInChildren<Renderer>(true);
+        MeasureBody(modelRenderers);
         foreach (Renderer r in modelRenderers)
         {
             Material[] mats = r.materials;
