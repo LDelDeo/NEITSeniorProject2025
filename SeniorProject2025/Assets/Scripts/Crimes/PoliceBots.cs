@@ -448,6 +448,8 @@ public class PoliceBotCar : MonoBehaviour
         return rig;
     }
 
+    private Vector3 roadNormal = Vector3.up;
+
     // Keep the wheels on the road (the waypoints aren't exactly at road height)
     private void SitOnRoad(bool now = false)
     {
@@ -463,7 +465,12 @@ public class PoliceBotCar : MonoBehaviour
                 continue; // other cars, the player
             if (h.transform.IsChildOf(transform))
                 continue;
-            if (h.distance < best) { best = h.distance; p.y = h.point.y + groundOffset; }
+            if (h.distance < best)
+            {
+                best = h.distance;
+                p.y = h.point.y + groundOffset;
+                roadNormal = Vector3.Angle(h.normal, Vector3.up) <= 35f ? h.normal : Vector3.up;
+            }
         }
         if (best < float.MaxValue)
             transform.position = p;
@@ -596,7 +603,11 @@ public class PoliceBotCar : MonoBehaviour
             index++;
             return;
         }
-        Quaternion look = Quaternion.LookRotation(flat.normalized);
+        // Tilt with the road on hills/ramps (flat roads: same as before)
+        Vector3 heading = Vector3.ProjectOnPlane(flat.normalized, roadNormal);
+        Quaternion look = heading.sqrMagnitude > 0.0001f
+            ? Quaternion.LookRotation(heading.normalized, roadNormal)
+            : Quaternion.LookRotation(flat.normalized);
         float angle = Quaternion.Angle(transform.rotation, look);
         float s = speed * (angle > 60f ? 0.4f : angle > 25f ? 0.7f : 1f);
         transform.rotation = Quaternion.RotateTowards(transform.rotation, look, 200f * Time.deltaTime);

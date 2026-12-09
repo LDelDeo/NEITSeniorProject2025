@@ -185,7 +185,8 @@ public class NPCCarRoute : MonoBehaviour
         targetPos.y = rb.position.y;
 
         Vector3 direction = (targetPos - rb.position).normalized;
-        float angleToTarget = Vector3.Angle(transform.forward, direction);
+        Vector3 flatForward = transform.forward; flatForward.y = 0f;
+        float angleToTarget = Vector3.Angle(flatForward, direction);
 
         // Slow down for corners
         float adjustedSpeed = moveSpeed;
@@ -199,7 +200,12 @@ public class NPCCarRoute : MonoBehaviour
 
         if (direction.sqrMagnitude > 0.001f)
         {
-            Quaternion targetRotation = Quaternion.LookRotation(direction);
+            // Follow the road's slope (hills, ramps): tilt the heading onto the ground under the car.
+            // On flat ground this is the same as before.
+            Vector3 groundNormal = GroundNormal();
+            Vector3 heading = Vector3.ProjectOnPlane(direction, groundNormal);
+            if (heading.sqrMagnitude < 0.0001f) heading = direction;
+            Quaternion targetRotation = Quaternion.LookRotation(heading.normalized, groundNormal);
             if (hasToBeRotated)
                 targetRotation *= Quaternion.Euler(0, 90f, 0);
 
@@ -214,6 +220,31 @@ public class NPCCarRoute : MonoBehaviour
             PickNextNode();
     }
 
+
+    // Steepest road the traffic will tilt onto; anything steeper is treated as a wall/kerb
+    private const float MaxDriveSlope = 35f;
+    private static readonly RaycastHit[] groundHits = new RaycastHit[8];
+
+    /// <summary>Up direction of the road under the car (Vector3.up when flat or nothing is found).</summary>
+    private Vector3 GroundNormal()
+    {
+        Vector3 origin = rb.position + Vector3.up * 2f;
+        int count = Physics.RaycastNonAlloc(origin, Vector3.down, groundHits, 5f, ~0, QueryTriggerInteraction.Ignore);
+        float best = float.MaxValue;
+        Vector3 normal = Vector3.up;
+        for (int i = 0; i < count; i++)
+        {
+            RaycastHit hit = groundHits[i];
+            if (hit.rigidbody == rb || hit.collider.transform.IsChildOf(transform))
+                continue;
+            if (hit.distance < best)
+            {
+                best = hit.distance;
+                normal = hit.normal;
+            }
+        }
+        return Vector3.Angle(normal, Vector3.up) <= MaxDriveSlope ? normal : Vector3.up;
+    }
 
     private IEnumerator RespawnAfterCrash(float delay)
     {

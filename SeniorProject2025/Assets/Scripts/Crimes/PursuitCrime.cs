@@ -340,9 +340,12 @@ public class PursuitCrime : MonoBehaviour
     private float groundOffset;
 
     // The road surface under a point (ignoring this car, other moving cars and the player)
-    private bool RoadHeight(Vector3 at, out float y)
+    private bool RoadHeight(Vector3 at, out float y) => RoadHeight(at, out y, out _);
+
+    private bool RoadHeight(Vector3 at, out float y, out Vector3 normal)
     {
         y = 0f;
+        normal = Vector3.up;
         RaycastHit[] hits = Physics.RaycastAll(at + Vector3.up * 6f, Vector3.down, 40f, ~0, QueryTriggerInteraction.Ignore);
         float best = float.MaxValue;
         foreach (RaycastHit h in hits)
@@ -351,8 +354,10 @@ public class PursuitCrime : MonoBehaviour
                 continue;
             if (h.rigidbody == rb)
                 continue;
-            if (h.distance < best) { best = h.distance; y = h.point.y; }
+            if (h.distance < best) { best = h.distance; y = h.point.y; normal = h.normal; }
         }
+        if (Vector3.Angle(normal, Vector3.up) > 35f)
+            normal = Vector3.up; // a wall or kerb face, not a slope to drive on
         return best < float.MaxValue;
     }
 
@@ -436,14 +441,19 @@ public class PursuitCrime : MonoBehaviour
         target.y = rb.position.y;
         Vector3 to = target - rb.position;
         Vector3 dir = to.sqrMagnitude > 0.0001f ? to.normalized : transform.forward;
-        float angle = Vector3.Angle(transform.forward, dir);
+        Vector3 flatForward = transform.forward; flatForward.y = 0f;
+        float angle = Vector3.Angle(flatForward, dir);
         float speed = FleeSpeed * (angle > 70f ? 0.35f : angle > 30f ? 0.6f : 1f);
 
-        Vector3 next = rb.position + transform.forward * speed * Time.fixedDeltaTime;
-        if (RoadHeight(next, out float roadY))
+        Vector3 next = rb.position + flatForward.normalized * speed * Time.fixedDeltaTime;
+        Vector3 roadUp = Vector3.up;
+        if (RoadHeight(next, out float roadY, out roadUp))
             next.y = Mathf.Lerp(next.y, roadY + groundOffset, 0.5f);
         rb.MovePosition(next);
-        rb.MoveRotation(Quaternion.RotateTowards(rb.rotation, Quaternion.LookRotation(dir), 240f * Time.fixedDeltaTime));
+        // Tilt with the road on hills/ramps (flat roads: same as before)
+        Vector3 heading = Vector3.ProjectOnPlane(dir, roadUp);
+        Quaternion look = heading.sqrMagnitude > 0.0001f ? Quaternion.LookRotation(heading.normalized, roadUp) : Quaternion.LookRotation(dir);
+        rb.MoveRotation(Quaternion.RotateTowards(rb.rotation, look, 240f * Time.fixedDeltaTime));
 
         to.y = 0f;
         if (to.magnitude < 2f)

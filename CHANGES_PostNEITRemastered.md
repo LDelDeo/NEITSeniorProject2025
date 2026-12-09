@@ -469,6 +469,24 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
   of straight overhead, so buildings get longer shadows and more shape (Noon Sun Height slider).
   Cloudy and rainy weather ease in greyer fog, a dimmer sun and softer shadows. Screen-space AO a
   bit stronger and wider (0.6 intensity, 0.5 radius) for soft contact shadows.
+- Palette pass (materials, no code): every city material that was a flat colour with 0.5
+  smoothness is now matte (0.05) so nothing looks like plastic, and the loudest colours are muted
+  onto one palette: roads (Materials/Black, which was pure black) are dark asphalt, parking lots a
+  lighter asphalt, sidewalks warm concrete, Building / Building 1 / Building 2 terracotta, brick and
+  mustard, pure whites are off-white (they blew out with bloom), the Rainbow and Morgan colours are
+  softer versions of themselves, ground and tree greens are fresher. Picked without asking:
+  StreetLight was magenta and is now dark green, Zone5 purple is now a soft lavender, Farms
+  near-black purple is now barn brown. Each is one material file, so any single colour can be
+  changed back in the Inspector.
+- Ready for hills and ramps: traffic cars, the Reckless Driving car and the police squad cars now
+  tilt with the road under them (flat roads behave exactly as before). Anything steeper than 35
+  degrees is treated as a wall, not a slope. (Teammates online still see the Reckless Driving car
+  level; it follows the height, it just doesn't pitch.)
+- Tools > Clocked In > Elevation > Raise Hills Around the City (editor menu): raises rolling hills on
+  the terrain outside the road network, fading in over 80 m so there's no cliff, and leaves
+  anything standing on the terrain (buildings, farms, props) at its height. Saves a copy of the
+  terrain first; Remove Hills puts it back. Run again for a different shape. Afterwards press Bake
+  on the NavMesh object.
 
 ---
 
