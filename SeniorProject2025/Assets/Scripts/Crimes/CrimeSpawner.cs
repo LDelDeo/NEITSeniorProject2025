@@ -91,6 +91,8 @@ public class CrimeSpawner : MonoBehaviour
         if (CrimeNet.IsClient)
             return;
 
+        CityEvents.Tick(this, Time.deltaTime);
+
         if (Tick(ref tierOneTimer, tierOneInterval)) spawnCrime(1);
         if (Tick(ref tierTwoTimer, tierTwoInterval)) spawnCrime(2);
         if (Tick(ref tierThreeTimer, tierThreeInterval)) spawnCrime(3);
@@ -98,12 +100,26 @@ public class CrimeSpawner : MonoBehaviour
 
     private static bool Tick(ref float timer, float interval)
     {
-        timer -= Time.deltaTime;
+        timer -= Time.deltaTime * CityEvents.SpawnRate; // faster during a Crime Wave
         if (timer > 0f)
             return false;
 
         timer = interval;
         return true;
+    }
+
+    /// <summary>Is any crime of this tier unlocked and not already running?</summary>
+    public bool CanSpawnTier(int tier)
+    {
+        candidates.Clear();
+        if (tier == 3)
+        {
+            AddIfAvailable("ArmedRobbery", armedRobberyPrefab, armedRobberyLocations, "crimeFive", 6);
+            AddIfAvailable("BombPlant", bombPlantPrefab, bombPlantLocations, "crimeSix", 7);
+        }
+        bool any = candidates.Count > 0;
+        candidates.Clear();
+        return any;
     }
 
     public bool isCrimeActive(string crimeTag)

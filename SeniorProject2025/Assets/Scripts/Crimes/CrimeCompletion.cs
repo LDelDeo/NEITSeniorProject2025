@@ -58,8 +58,15 @@ public class CrimeCompletion : MonoBehaviour
         return recent;
     }
 
-    public void CrimeStopped(int XP, int Credits, bool Incorrect, int tier, GameObject crime = null)
+    public void CrimeStopped(int XP, int Credits, bool Incorrect, int tier, GameObject crime = null, bool applyCityEvent = true)
     {
+        // Double XP / Payday / Most Wanted (a teammate's share arrives already boosted)
+        if (applyCityEvent && !Incorrect)
+        {
+            XP = Mathf.RoundToInt(XP * CityEvents.XPMultiplier);
+            Credits = Mathf.RoundToInt(Credits * CityEvents.CreditMultiplier(tier));
+        }
+
         recentStop = new Stop { xp = XP, credits = Credits, incorrect = Incorrect, tier = tier, frame = Time.frameCount };
         hasRecentStop = true;
 

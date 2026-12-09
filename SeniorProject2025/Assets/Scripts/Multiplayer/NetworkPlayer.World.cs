@@ -27,6 +27,14 @@ public partial class NetworkPlayer
     {
         CrimeNet.HostSendAll();
         CashBags.HostSendAll(); // and any crime cash still lying around
+        CityEvents.HostSendCurrent(); // and any city event that's on
+    }
+
+    // Host -> clients: a city event started or ended
+    [Rpc(SendTo.NotServer)]
+    public void CityEventRpc(int kind, float secondsLeft)
+    {
+        CityEvents.Set((CityEvents.Kind)kind, secondsLeft, broadcast: false);
     }
 
     // Anyone -> everyone else: a crime ended here (and whether it paid out)

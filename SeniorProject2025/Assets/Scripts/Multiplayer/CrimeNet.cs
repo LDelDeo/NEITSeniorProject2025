@@ -192,7 +192,7 @@ public static class CrimeNet
                 CrimeCompletion completion = Object.FindFirstObjectByType<CrimeCompletion>();
                 CashBags.NextDropPoint = scene; // your cut drops at the crime
                 if (completion != null && LocalPlayer.Transform != null)
-                    completion.CrimeStopped(xp, credits, incorrect, tier);
+                    completion.CrimeStopped(xp, credits, incorrect, tier, null, false);
                 CrimeCompletion.TryGetRecentStop(out _); // that payout was ours, not a crime ending here
             });
         }
