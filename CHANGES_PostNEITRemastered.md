@@ -204,6 +204,21 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
   Payday (+50% credits), Most Wanted (a tier 3 crime starts, tier 3 pays double). Banner when one
   starts and a countdown at the top. Online the host runs them. F6 starts one now (editor and
   development builds only).
+- Pursuit (tier 2, level 4): a getaway car waits somewhere out of sight. Get within 45 m and it
+  flees through the streets away from you, with two roadblocks going up ahead of it. Tail it in
+  your car with the sirens on (within 14 m) or ram it to fill the BUSTED meter at the top of the
+  screen; lose it (250 m away for 15 s, or 4 minutes) and it escapes. Pays 1.5x tier 2. Online the
+  host drives it; everyone who chased it in their car gets paid.
+- Police officers: hire up to 3 in the upgrade store ($1,500 / $3,000 / $5,000). On Tier 1 duty
+  (toggle) an officer drives out from the station to each illegal parking and graffiti crime,
+  clears it after 8 seconds and pays you half. They leave it if you're within 25 m. Online only
+  the host's officers work.
+- Tier 4 Casino Heist (level 10, rare): three waves of orcs around the casino (4, 6, then 8), the
+  next storming in when the last falls. Pays 2.5x tier 3 XP and 2x credits.
+- Testing keys (editor and development builds): F6 city event, F7 casino heist, F8 pursuit.
+- Steam invites: while in a room your Steam status carries the room code, so friends can pick
+  Join Game in their friends list, and INVITE STEAM FRIENDS in the room panel opens Steam's
+  invite window. Accepting opens co-op and joins. Without Steam nothing changes.
 
 ---
 
@@ -240,6 +255,11 @@ Highest risk first.
     slow motion returns to normal speed (also if you pause during it), the THIS SHIFT card doesn't
     cover the pause buttons, reload speed at Detective, the medical bill shows $75 at Sergeant,
     city events online (a teammate who joins mid-event sees the countdown).
+11e. **New crimes and officers**: pursuit (car spawns on a road, flees, roadblocks block a road
+    and don't trap traffic forever, meter fills, bust and escape both end cleanly, online
+    teammates see the car move smoothly), casino heist (orcs stand on the navmesh around the
+    casino, waves activate, online clients see later waves), officers' car follows the roads and
+    the crime disappears for everyone, Steam invite between two Steam accounts (app 480 works).
 12. **Known gaps**: late joiners spawn at the station rather than near the team; you can't ride in
     or drive a teammate's car; running over a teammate doesn't hurt them.
 
