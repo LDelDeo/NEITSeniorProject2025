@@ -1,0 +1,182 @@
+using System;
+using System.Collections.Generic;
+using System.Text;
+using UnityEngine;
+
+/// <summary>
+/// Finds a character's shirt and pants, so they can be coloured separately, for any model with a
+/// humanoid skeleton (the human officer and the race models).
+///
+/// Heights come from the skeleton (feet, hips, neck), not from guesses about the whole model. Each
+/// clothing material is split into its pieces (groups of triangles with a gap between them, e.g.
+/// the officer's shirt and his shoes share one material). A piece is the shirt if it sits between
+/// the waist and the neck, the pants between the ankles and the waist, and is left alone at the head
+/// or the feet. A piece that runs from the chest down the legs (the elf's one-piece outfit) is cut at
+/// the waist. Pieces that need it get their own part of a copy of the mesh, with their own material.
+/// Needs Read/Write on the model.
+/// </summary>
+public static class ClothesSplitter
+{
+    public class Result
+    {
+        public readonly List<Material> shirts = new List<Material>();
+        public readonly List<Material> pants = new List<Material>();
+        public Mesh mesh;                                              // the copy, if one was made
+        public readonly List<Material> made = new List<Material>();   // new materials, to destroy later
+    }
+
+    /// <param name="materials">The renderer's own material copies (from renderer.materials).</param>
+    /// <param name="leaveAlone">Parts that are never clothes (the skin).</param>
+    public static Result Split(SkinnedMeshRenderer r, Material[] materials, Func<int, bool> leaveAlone, StringBuilder log)
+    {
+        Mesh mesh = r != null ? r.sharedMesh : null;
+        if (mesh == null || !mesh.isReadable)
+            return null;
+        if (!Bone(r, mesh, "Hips", out Vector3 hips) || !Bone(r, mesh, "Neck", out Vector3 neck))
+            return null;
+        if (!Bone(r, mesh, "LeftFoot", out Vector3 foot) && !Bone(r, mesh, "RightFoot", out foot))
+            return null;
+
+        Vector3 up = (neck - hips).normalized;
+        float neckH = Vector3.Dot(neck, up), hipsH = Vector3.Dot(hips, up), footH = Vector3.Dot(foot, up);
+        float tall = Mathf.Max(0.0001f, neckH - footH);
+        float waist = hipsH + 0.1f * (neckH - hipsH);
+        float ankle = footH + 0.05f * tall;
+        float gap = 0.06f * tall;
+
+        Vector3[] verts = mesh.vertices;
+        var h = new float[verts.Length];
+        for (int v = 0; v < verts.Length; v++)
+            h[v] = Vector3.Dot(verts[v], up);
+
+        var result = new Result();
+        var list = new List<Material>(materials);
+        int parts = Mathf.Min(materials.Length, mesh.subMeshCount);
+        Mesh copy = null;
+
+        for (int i = 0; i < parts; i++)
+        {
+            Material m = materials[i];
+            if (m == null || leaveAlone(i))
+                continue;
+            int[] tris = mesh.GetTriangles(i);
+            int count = tris.Length / 3;
+            if (count == 0)
+                continue;
+
+            // Triangles from bottom to top, then into pieces wherever there's a gap
+            var order = new int[count];
+            var centre = new float[count];
+            for (int k = 0; k < count; k++)
+            {
+                order[k] = k;
+                centre[k] = (h[tris[3 * k]] + h[tris[3 * k + 1]] + h[tris[3 * k + 2]]) / 3f;
+            }
+            Array.Sort(order, (a, b) => centre[a].CompareTo(centre[b]));
+
+            var tops = new List<int>();
+            var bottoms = new List<int>();
+            var rest = new List<int>();
+            int start = 0;
+            for (int k = 1; k <= count; k++)
+            {
+                if (k < count && centre[order[k]] - centre[order[k - 1]] < gap)
+                    continue;
+                Piece(order, start, k, centre, tris, waist, ankle, neckH, tops, bottoms, rest);
+                start = k;
+            }
+
+            log?.Append("\n  ").Append(r.name).Append(" / ").Append(m.name).Append(": ")
+                .Append(tops.Count / 3).Append(" shirt, ").Append(bottoms.Count / 3).Append(" pants, ")
+                .Append(rest.Count / 3).Append(" left alone (triangles)");
+
+            if (tops.Count == 0 && bottoms.Count == 0)
+                continue;
+            // All of it is one thing: colour the part as it is
+            if (rest.Count == 0 && (tops.Count == 0 || bottoms.Count == 0))
+            {
+                (tops.Count > 0 ? result.shirts : result.pants).Add(m);
+                continue;
+            }
+
+            // Otherwise the shirt and pants get parts of their own; the rest keeps the original look
+            if (copy == null)
+            {
+                copy = UnityEngine.Object.Instantiate(mesh);
+                copy.name = mesh.name + " (clothes)";
+            }
+            copy.SetTriangles(rest, i);
+            if (tops.Count > 0)
+                AddPart(copy, list, tops, m, " (shirt)", result.shirts, result.made);
+            if (bottoms.Count > 0)
+                AddPart(copy, list, bottoms, m, " (pants)", result.pants, result.made);
+        }
+
+        if (copy != null)
+        {
+            // Extra materials past the original parts would draw the last part again on top
+            while (list.Count > copy.subMeshCount)
+                list.RemoveAt(parts);
+            r.sharedMesh = copy;
+            r.sharedMaterials = list.ToArray();
+            result.mesh = copy;
+        }
+        return result;
+    }
+
+    // One piece of a clothing material: all shirt, all pants, all left alone, or cut at the waist
+    private static void Piece(int[] order, int from, int to, float[] centre, int[] tris, float waist, float ankle, float neck,
+        List<int> tops, List<int> bottoms, List<int> rest)
+    {
+        int above = 0, below = 0, n = to - from;
+        for (int k = from; k < to; k++)
+        {
+            float c = centre[order[k]];
+            if (c >= waist && c < neck) above++;
+            else if (c >= ankle && c < waist) below++;
+        }
+        bool cut = above >= 0.2f * n && below >= 0.2f * n;
+        List<int> whole = above >= below && above > 0.3f * n ? tops : below > 0.3f * n ? bottoms : rest;
+        for (int k = from; k < to; k++)
+        {
+            int t = order[k];
+            List<int> into = whole;
+            if (cut)
+            {
+                float c = centre[t];
+                into = c >= neck || c < ankle ? rest : c >= waist ? tops : bottoms;
+            }
+            into.Add(tris[3 * t]); into.Add(tris[3 * t + 1]); into.Add(tris[3 * t + 2]);
+        }
+    }
+
+    private static void AddPart(Mesh copy, List<Material> list, List<int> tris, Material from, string suffix,
+        List<Material> into, List<Material> made)
+    {
+        var mat = new Material(from) { name = from.name + suffix };
+        copy.subMeshCount++;
+        copy.SetTriangles(tris, copy.subMeshCount - 1);
+        list.Add(mat);
+        into.Add(mat);
+        made.Add(mat);
+    }
+
+    // A bone's position in the mesh's own space, from the bind pose
+    private static bool Bone(SkinnedMeshRenderer r, Mesh mesh, string name, out Vector3 position)
+    {
+        Transform[] bones = r.bones;
+        Matrix4x4[] binds = mesh.bindposes;
+        for (int i = 0; i < bones.Length && i < binds.Length; i++)
+        {
+            if (bones[i] == null) continue;
+            string n = bones[i].name;
+            if (n == name || n.EndsWith(":" + name) || n.EndsWith("_" + name))
+            {
+                position = binds[i].inverse.GetColumn(3);
+                return true;
+            }
+        }
+        position = Vector3.zero;
+        return false;
+    }
+}

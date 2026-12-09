@@ -112,6 +112,13 @@ public class OfficerLookApplier : MonoBehaviour
             return;
 
         SetColor(skinSlot, skin == 0 ? skinOriginal : OfficerLook.Skins[skin]);
+        if (clothes != null)
+        {
+            // Found from the skeleton: every shirt piece and every pants piece
+            foreach (var c in shirtParts) Paint(c.mat, shirt == 0 ? c.original : OfficerLook.Shirts[shirt]);
+            foreach (var c in pantsParts) Paint(c.mat, pants == 0 ? c.original : OfficerLook.Pants[pants]);
+            return;
+        }
         SetColor(shirtSlot, shirt == 0 ? shirtOriginal : OfficerLook.Shirts[shirt]);
         SetColor(pantsSlot, pants == 0 ? pantsOriginal : OfficerLook.Pants[pants]);
     }
@@ -134,6 +141,30 @@ public class OfficerLookApplier : MonoBehaviour
         }
         if (skinSlot < 0) skinSlot = 0;
         if (shirtSlot < 0) shirtSlot = Mathf.Min(1, body.sharedMesh.subMeshCount - 1);
+
+        // The officer's shirt shares a material with his shoes, and his trousers are another
+        // material: find them from the skeleton (needs Read/Write on OfficerBody.fbx)
+        Material[] own = body.materials;
+        int skinIndex = skinSlot;
+        var found = loggedClothes ? null : new System.Text.StringBuilder();
+        clothes = ClothesSplitter.Split(body, own, i => i == skinIndex, found);
+        if (found != null)
+        {
+            loggedClothes = true; // once: what became the shirt and the pants
+            Debug.Log("Officer clothes (skin is part " + skinSlot + "):" + (found.Length > 0 ? found.ToString() : " couldn't read the model"));
+        }
+        if (clothes != null && (clothes.shirts.Count > 0 || clothes.pants.Count > 0))
+        {
+            materials = body.sharedMaterials; // this player's own copies, plus the new parts
+            skinOriginal = GetColor(skinSlot);
+            foreach (Material m in clothes.shirts) shirtParts.Add((m, Colour(m)));
+            foreach (Material m in clothes.pants) pantsParts.Add((m, Colour(m)));
+            return true;
+        }
+        clothes = null;
+        body.sharedMaterials = shared; // back to the originals for the old way below
+        foreach (Material m in own)
+            if (m != null) Destroy(m);
 
         // Split the uniform into shirt (above the waist) and pants (below)
         Mesh split = SplitAtWaist(body, shirtSlot);
@@ -212,6 +243,21 @@ public class OfficerLookApplier : MonoBehaviour
         return false;
     }
 
+    private ClothesSplitter.Result clothes;
+    private static bool loggedClothes;
+    private readonly List<(Material mat, Color original)> shirtParts = new List<(Material, Color)>();
+    private readonly List<(Material mat, Color original)> pantsParts = new List<(Material, Color)>();
+
+    private static Color Colour(Material m) =>
+        m == null ? Color.white : m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor") : m.HasProperty("_Color") ? m.color : Color.white;
+
+    private static void Paint(Material m, Color c)
+    {
+        if (m == null) return;
+        if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
+        if (m.HasProperty("_Color")) m.SetColor("_Color", c);
+    }
+
     private Color GetColor(int slot)
     {
         if (slot < 0 || slot >= materials.Length || materials[slot] == null)
@@ -237,5 +283,7 @@ public class OfficerLookApplier : MonoBehaviour
             foreach (Material m in materials)
                 if (m != null)
                     Destroy(m);
+        if (clothes != null && clothes.mesh != null)
+            Destroy(clothes.mesh);
     }
 }

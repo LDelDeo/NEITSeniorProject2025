@@ -358,6 +358,13 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
   triangle (upper body = shirt, hips to ankles = pants, head and boots untouched) into its own
   parts. Needs Read/Write on the elf and orc model files (turned on in their import settings).
 - Big-map names sit exactly centred over the arrow and read upright, facing the map camera.
+- Shirt and pants for every race now come from the skeleton (feet, hips, neck): each clothing
+  material is broken into its pieces, and a piece between the waist and neck is the shirt, between
+  the ankles and waist the pants; head and shoes are left alone; a one-piece outfit (the elf's) is
+  cut at the waist. Fixes the human's pants colour landing on the shoes and the bottom of the
+  shirt (the officer's shirt and shoes share a material, his trousers are another one), and the
+  elf/goblin shirt doing nothing. The Console prints "Officer clothes" and "RaceBody ... clothes"
+  lines saying what went where.
 - Elves and goblins swapped perks: elves get the better casino odds, goblins the 15% faster
   reloads (health and speed unchanged).
 - A teammate who gets revived no longer floats: getting up resets their body like a respawn does.
