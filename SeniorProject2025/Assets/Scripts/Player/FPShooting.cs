@@ -300,7 +300,10 @@ public class FPShooting : MonoBehaviour
         meleeAnim.SetTrigger("Melee");
         NetworkPlayer.ReportLocalMelee();
 
-        if (!Physics.Raycast(CenterRay, out RaycastHit hit, playerStats.playerMeleeRange, WeaponRaycastMask))
+        // A swing is a little forgiving: if the exact centre misses, anything just beside it counts
+        // (the body hit boxes now fit the models closely; see BodyFit)
+        if (!Physics.Raycast(CenterRay, out RaycastHit hit, playerStats.playerMeleeRange, WeaponRaycastMask)
+            && !Physics.SphereCast(CenterRay, 0.2f, out hit, playerStats.playerMeleeRange, WeaponRaycastMask))
             return;
 
         // Baton can't damage orcs, but can damage humans, elves & other species

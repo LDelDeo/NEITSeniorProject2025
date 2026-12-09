@@ -451,6 +451,13 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
 - Drug dealers only shoot when they can see you: with a wall or building in the way they walk
   closer instead. Their bullets stop at walls, buildings and cars, and look like thin glowing
   tracers instead of a big oval.
+- Hit boxes fit the bodies: every pedestrian and crime enemy's body capsule (what shots, the
+  baton and cars hit while it's alive) is measured from its skeleton when it spawns: soles to top
+  of the head, as wide as the shoulders, centred on the body. Before, the melee elf and melee orc
+  shared one capsule about 1.6 m wide, and pedestrians' sat about 25 cm to the side. The first of
+  each kind logs its old and new size in the Console ("BodyFit ..."). The ragdoll limb colliders
+  (only on after death) are unchanged. The baton is a little forgiving to make up for the slimmer
+  boxes: a swing just beside the crosshair still lands.
 
 ---
 

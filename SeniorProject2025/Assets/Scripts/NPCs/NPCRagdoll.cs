@@ -29,6 +29,7 @@ public class NPCRagdoll : MonoBehaviour
 
         agent = GetComponent<NavMeshAgent>();
         rootCollider = GetComponent<Collider>();
+        BodyFit.Fit(gameObject); // the hit capsule fitted to the model (see BodyFit)
 
         ragdollBodies = GetComponentsInChildren<Rigidbody>();
         ragdollColliders = GetComponentsInChildren<Collider>();
