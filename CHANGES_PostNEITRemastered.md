@@ -82,7 +82,7 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
 
 - Big map (Tab): each teammate's name is written above their arrow, in their colour.
 
-**Settings screen (Options > MORE SETTINGS, main menu and pause menu)**
+**Settings screen (Options > More, main menu and pause menu)**
 - Five tabs, everything saves on change and survives New Game (`GameSettings`, `SettingsScreen`):
   - Display: window mode (fullscreen / borderless / windowed), resolution, V-Sync, max frame rate,
     field of view (60-100), brightness, FPS counter on/off.

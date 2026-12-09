@@ -54,9 +54,9 @@ public class OptionsMenuManager : MonoBehaviour
             fullscreenToggle.SetIsOnWithoutNotify(GameSettings.IsFullscreen);
     }
 
-    private const float MoreSettingsFontSize = 18f; // the MORE SETTINGS button's text size
+    private const string MoreLabel = "More"; // same size as Back's label
 
-    // "MORE SETTINGS" opens the full settings screen. It's a copy of this panel's Back button,
+    // "More" opens the full settings screen. It's a copy of this panel's Back button,
     // mirrored to the other side, so it looks like the rest of the panel.
     private void AddMoreSettingsButton()
     {
@@ -73,25 +73,15 @@ public class OptionsMenuManager : MonoBehaviour
             RectTransform rt = (RectTransform)more.transform;
             Vector2 pos = ((RectTransform)back.transform).anchoredPosition;
             rt.anchoredPosition = Mathf.Abs(pos.x) > 50f ? new Vector2(-pos.x, pos.y) : new Vector2(pos.x + rt.sizeDelta.x + 20f, pos.y);
-            // Much smaller than Back's label: it's a longer word in a wide font
             foreach (TMPro.TMP_Text t in more.GetComponentsInChildren<TMPro.TMP_Text>(true))
-            {
-                t.text = "MORE SETTINGS";
-                t.enableAutoSizing = false;
-                t.fontSize = MoreSettingsFontSize;
-            }
+                t.text = MoreLabel;
             foreach (Text t in more.GetComponentsInChildren<Text>(true))
-            {
-                t.text = "MORE SETTINGS";
-                t.resizeTextForBestFit = false;
-                t.fontSize = Mathf.RoundToInt(MoreSettingsFontSize);
-            }
+                t.text = MoreLabel;
         }
         else
         {
-            more = RuntimeUI.Button("MoreSettingsBTN", transform, "MORE SETTINGS", new Vector2(0.5f, 0.5f),
+            more = RuntimeUI.Button("MoreSettingsBTN", transform, MoreLabel, new Vector2(0.5f, 0.5f),
                 new Vector2(289f, -192f), new Vector2(260f, 50f), null);
-            more.GetComponentInChildren<TMPro.TMP_Text>().fontSize = MoreSettingsFontSize;
         }
         more.onClick.AddListener(() => SettingsScreen.Open(this));
     }
