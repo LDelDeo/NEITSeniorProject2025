@@ -105,9 +105,109 @@ public class HudTheme : MonoBehaviour
         }
     }
 
+    // ---------------------------------------------------------------- "E to ..." prompts
+
+    // The game's own "E to Enter", "[E] to Shop", "Press [E] to Handcuff" texts, shown instead as
+    // one key chip under the crosshair: a white E key and the action, in the HUD card style
+    private Canvas promptCanvas;
+    private RectTransform promptCard;
+    private TextMeshProUGUI promptText;
+    private readonly System.Collections.Generic.List<TMP_Text> prompts = new System.Collections.Generic.List<TMP_Text>();
+    private float promptScan, promptAge;
+    private string shownPrompt;
+
+    private static bool IsPrompt(string t)
+    {
+        if (string.IsNullOrEmpty(t)) return false;
+        string l = t.Trim().ToLowerInvariant();
+        return l.StartsWith("e to ") || l.StartsWith("[e] to ") || l.StartsWith("press [e]") || l.StartsWith("press e ");
+    }
+
+    private static string Action(string t)
+    {
+        string l = t.Trim();
+        foreach (string cut in new[] { "Press ", "press " }) if (l.StartsWith(cut)) l = l.Substring(cut.Length);
+        if (l.StartsWith("[E]")) l = l.Substring(3); else if (l.StartsWith("E ")) l = l.Substring(1);
+        l = l.Trim();
+        if (l.StartsWith("to ")) l = l.Substring(3);
+        return l.Trim().TrimEnd('!', '.').ToUpperInvariant();
+    }
+
+    private void UpdatePrompt()
+    {
+        if ((promptScan -= Time.unscaledDeltaTime) <= 0f)
+        {
+            promptScan = 0.5f;
+            foreach (TMP_Text t in FindObjectsByType<TMP_Text>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                if (prompts.Contains(t) || !IsPrompt(t.text) || t.transform.IsChildOf(transform))
+                    continue;
+                Canvas c = t.GetComponentInParent<Canvas>(true);
+                if (c == null || c.rootCanvas.renderMode == RenderMode.WorldSpace)
+                    continue; // over an enemy's head: leave it in the world
+                prompts.Add(t);
+                Hide(t.transform);
+            }
+            prompts.RemoveAll(t => t == null);
+        }
+
+        string action = null;
+        foreach (TMP_Text t in prompts)
+            if (t.isActiveAndEnabled && IsPrompt(t.text))
+            {
+                action = Action(t.text);
+                break;
+            }
+        if (PauseMenu.IsPausedNow || CrimeStoppedCard.AnyOpen || ProgressScreen.IsOpen)
+            action = null;
+
+        if (action != null && promptCanvas == null)
+        {
+            promptCanvas = RuntimeUI.CreateOverlayCanvas("PromptCanvas", 13);
+            promptCanvas.transform.SetParent(transform, false);
+            CanvasGroup g = promptCanvas.gameObject.AddComponent<CanvasGroup>();
+            g.blocksRaycasts = false;
+            Image bg = RuntimeUI.Panel("Prompt", promptCanvas.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, -150f), new Vector2(260f, 50f), RowColor);
+            promptCard = bg.rectTransform;
+            Image stripe = RuntimeUI.Panel("Stripe", bg.transform, new Vector2(0f, 0.5f), new Vector2(3f, 0f), new Vector2(6f, 50f), MultiplayerUIStyle.Current.accentColor);
+            stripe.rectTransform.pivot = new Vector2(0f, 0.5f);
+            Image key = RuntimeUI.Panel("Key", bg.transform, new Vector2(0f, 0.5f), new Vector2(20f, 0f), new Vector2(36f, 34f), new Color(1f, 1f, 1f, 0.95f));
+            key.rectTransform.pivot = new Vector2(0f, 0.5f);
+            TextMeshProUGUI k = RuntimeUI.Text("E", key.transform, "E", 22, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(36f, 34f));
+            k.color = new Color(0.08f, 0.08f, 0.1f);
+            k.fontStyle = FontStyles.Bold;
+            promptText = RuntimeUI.Text("Action", bg.transform, "", 22, new Vector2(0f, 0.5f), new Vector2(68f, 0f), new Vector2(400f, 44f), TextAlignmentOptions.Left);
+            promptText.rectTransform.pivot = new Vector2(0f, 0.5f);
+            promptText.textWrappingMode = TextWrappingModes.NoWrap;
+        }
+        if (promptCanvas == null)
+            return;
+
+        bool on = action != null;
+        if (promptCanvas.gameObject.activeSelf != on)
+            promptCanvas.gameObject.SetActive(on);
+        if (!on)
+        {
+            shownPrompt = null;
+            return;
+        }
+        if (action != shownPrompt)
+        {
+            shownPrompt = action;
+            promptText.text = action;
+            promptCard.sizeDelta = new Vector2(68f + promptText.GetPreferredValues(action).x + 22f, 50f);
+            promptAge = 0f;
+        }
+        // Pops up, then breathes gently
+        promptAge += Time.unscaledDeltaTime;
+        float pop = promptAge < 0.15f ? Mathf.Lerp(0.7f, 1.06f, promptAge / 0.15f) : Mathf.Lerp(1.06f, 1f, Mathf.Clamp01((promptAge - 0.15f) / 0.1f));
+        promptCard.localScale = Vector3.one * pop * (1f + 0.02f * Mathf.Sin(Time.unscaledTime * 4f));
+    }
+
     private void Update()
     {
         UpdateFps();
+        UpdatePrompt();
         if (LocalPlayer.Health != health || health == null)
         {
             if (!Bind())
@@ -118,7 +218,7 @@ public class HudTheme : MonoBehaviour
         }
 
         bool show = hudCanvas != null && hudCanvas.gameObject.activeInHierarchy && hudCanvas.enabled
-                    && !PauseMenu.IsPausedNow && !ProgressScreen.IsOpen && !OnlineOverlay.IsOpen;
+                    && !PauseMenu.IsPausedNow && !ProgressScreen.IsOpen && !OnlineOverlay.IsOpen && !CrimeStoppedCard.AnyOpen;
         if (canvas.gameObject.activeSelf != show)
             canvas.gameObject.SetActive(show);
         if (!show)

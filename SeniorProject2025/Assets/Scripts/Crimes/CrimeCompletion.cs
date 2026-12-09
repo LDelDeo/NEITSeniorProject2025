@@ -158,63 +158,72 @@ public class CrimeCompletion : MonoBehaviour
 
         playerHUD.SetActive(false);
 
-        GameObject screen = Instantiate(completionScreenPrefab, canvasTransform);
-
-        // Run the screen's animations on the screen itself, so they stop cleanly
-        // if the player closes it early instead of erroring on destroyed UI
-        MonoBehaviour screenRunner = screen.GetComponent<DestroyOnClick>();
-        if (screenRunner == null)
-            screenRunner = this;
-
-        TMP_Text xpGained = screen.transform.Find("XPText").GetComponent<TMP_Text>();
-        TMP_Text creditsGained = screen.transform.Find("CreditsText").GetComponent<TMP_Text>();
-        TMP_Text totalCredits = screen.transform.Find("CompletionCreditsText").GetComponent<TMP_Text>();
-
-        xpGained.text = "You Gained " + XP + " XP";
-        creditsGained.text = "You Gained " + Credits + " Credits";
-
-
         int oldLevel = playerData.level;
         int oldXP = playerData.xp;
 
-        if (MultiplayerSession.IsOnline && Credits > 0)
-        {
-            // Online: your cut drops at the scene, and anyone can grab it (see CashBags)
-            CashBags.Drop(Credits, CashBags.TakeDropPoint(crime));
-            creditsGained.text = "Grab Your " + Credits + " Credits!"; // same length as the usual line, so it fits
-        }
+        bool dropped = MultiplayerSession.IsOnline && Credits > 0;
+        if (dropped)
+            CashBags.Drop(Credits, CashBags.TakeDropPoint(crime)); // online: your cut drops at the scene, anyone can grab it
         else
             playerData.AddCredits(Credits);
         playerData.AddXP(XP);
 
-        totalCredits.text = playerData.credits.ToString();
-
-        int newLevel = playerData.level;
-        int newXP = playerData.xp;
-
-        // Update completion screen UI
-        Slider xpBar = screen.transform.Find("CompletionXPBar").GetComponent<Slider>();
-        TMP_Text completionLevelText = screen.transform.Find("CompletionLevelText").GetComponent<TMP_Text>();
-        TMP_Text levelUpText = screen.transform.Find("LevelUpText").GetComponent<TMP_Text>();
-
-        if (xpBar != null)
+        // The results, as a card in the HUD style
+        CrimeStoppedCard.Show(new CrimeStoppedCard.Info
         {
-            xpBar.maxValue = playerData.xpToNextLevel;
-            xpBar.value = 0;
-            screenRunner.StartCoroutine(AnimateXPBar(xpBar, oldXP, newXP, playerData.xpToNextLevel, oldLevel, newLevel));
-        }
+            crime = CrimeName(crime, tier),
+            tier = tier,
+            xp = XP,
+            credits = Credits,
+            creditsDropped = dropped,
+            totalCredits = playerData.credits,
+            incorrect = Incorrect,
+            hint = Incorrect ? GetIncorrectHint(tier) : "",
+            oldLevel = oldLevel,
+            oldXP = oldXP,
+            newLevel = playerData.level,
+            newXP = playerData.xp,
+            xpForLevel = playerData.GetXPRequiredForLevel,
+            onClose = HandBackControls,
+            pop = ScreenClip(false),
+            levelUp = ScreenClip(true),
+        });
+    }
 
-        if (completionLevelText != null)
-            completionLevelText.text = "Level " + playerData.level;
-
-        if (levelUpText != null)
+    // What the crime was called, for the results card
+    private static string CrimeName(GameObject crime, int tier)
+    {
+        if (crime != null)
         {
-            if (playerData.level > oldLevel)
-                screenRunner.StartCoroutine(ShowLevelUpMessage(levelUpText));
+            if (crime.GetComponent<PursuitCrime>() != null) return "Pursuit";
+            if (crime.GetComponent<CasinoHeist>() != null) return "Casino Heist";
+            string n = CrimesHud.NameForTag(crime.tag);
+            if (n != "a crime") return n;
         }
+        return "Tier " + CrimesHud.TierLabel(tier) + " Crime";
+    }
 
-        TMP_Text incorrectText = screen.transform.Find("IncorrectText").GetComponent<TMP_Text>();
-        incorrectText.text = Incorrect ? GetIncorrectHint(tier) : "";
+    // The old results screen's sounds: its level-up jingle, and the pop its lines made
+    private AudioClip ScreenClip(bool levelUp)
+    {
+        if (completionScreenPrefab == null)
+            return null;
+        foreach (AudioSource a in completionScreenPrefab.GetComponentsInChildren<AudioSource>(true))
+            if (a.clip != null && a.gameObject.name.Contains("LevelUp") == levelUp)
+                return a.clip;
+        return null;
+    }
+
+    // Closing the results: controls and HUD back, cursor locked again
+    private void HandBackControls()
+    {
+        if (this == null)
+            return;
+        Cursor.lockState = CursorLockMode.Locked;
+        Cursor.visible = false;
+        if (fPShooting != null) fPShooting.enabled = true;
+        if (fPController != null) fPController.enabled = true;
+        if (playerHUD != null) playerHUD.SetActive(true);
     }
 
     private static string GetIncorrectHint(int tier)
@@ -226,90 +235,4 @@ public class CrimeCompletion : MonoBehaviour
             default: return "";
         }
     }
-
-    private IEnumerator AnimateXPBar(Slider xpBar, int oldXP, int newXP, int finalMaxXP, int oldLevel, int newLevel)
-    {
-        float xpBarBecomesActiveAt = 5.5f;
-        float waitBeforeStart = 8.0f;
-        float duration = 3.75f;
-
-        yield return new WaitForSeconds(xpBarBecomesActiveAt);
-
-        while (!xpBar.gameObject.activeInHierarchy)
-            yield return null;
-
-        yield return null;
-
-        xpBar.maxValue = playerData.GetXPRequiredForLevel(oldLevel);
-        xpBar.value = oldXP;
-
-        yield return new WaitForSeconds(waitBeforeStart - xpBarBecomesActiveAt);
-
-        if (newLevel == oldLevel)
-        {
-            float t = 0f;
-            while (t < duration)
-            {
-                t += Time.deltaTime;
-                xpBar.value = Mathf.Lerp(oldXP, newXP, t / duration);
-                yield return null;
-            }
-            xpBar.value = newXP;
-        }
-        else
-        {
-            int currentXP = oldXP;
-
-            for (int level = oldLevel; level < newLevel; level++)
-            {
-                int levelXPRequired = playerData.GetXPRequiredForLevel(level);
-                xpBar.maxValue = levelXPRequired;
-                xpBar.value = currentXP;
-
-                float t = 0f;
-                while (t < duration)
-                {
-                    t += Time.deltaTime;
-                    xpBar.value = Mathf.Lerp(currentXP, levelXPRequired, t / duration);
-                    yield return null;
-                }
-
-                xpBar.value = levelXPRequired;
-                yield return new WaitForSeconds(0.2f);
-
-                float resetDuration = 0.5f;
-                float tReset = 0f;
-                while (tReset < resetDuration)
-                {
-                    tReset += Time.deltaTime;
-                    xpBar.value = Mathf.Lerp(levelXPRequired, 0, tReset / resetDuration);
-                    yield return null;
-                }
-
-                xpBar.value = 0;
-                currentXP = 0;
-            }
-
-            int finalLevelXPRequired = playerData.GetXPRequiredForLevel(newLevel);
-            xpBar.maxValue = finalLevelXPRequired;
-            xpBar.value = 0;
-
-            float finalT = 0f;
-            while (finalT < duration)
-            {
-                finalT += Time.deltaTime;
-                xpBar.value = Mathf.Lerp(0, newXP, finalT / duration);
-                yield return null;
-            }
-
-            xpBar.value = newXP;
-        }
-    }
-
-    private IEnumerator ShowLevelUpMessage(TMP_Text levelUpText)
-    {
-        yield return new WaitForSeconds(11.75f);
-        levelUpText.gameObject.SetActive(true);
-    }
-
 }

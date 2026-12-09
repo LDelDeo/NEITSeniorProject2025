@@ -287,6 +287,18 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
   rig tool, same bone orientations) before their avatar is built, falling back to straightening
   the limbs if that doesn't fit. The console logs which was used, and which of the model's parts
   got the shirt and pants colours ("RaceBody ... clothes:").
+- Main menu: the CO-OP button no longer flashes at its old spot before sliding in, and the three
+  Play buttons cascade in one after another (each 0.12 s after the one above).
+- Race clothes: small parts (eyes, teeth, buttons) are never coloured, so the orc's eyes stay as
+  they are.
+- CRIME STOPPED results are now a card in the HUD style (transparent rows like ACTIVE CRIMES):
+  the crime and its tier badge, XP and credits counting up (online: "dropped at the scene: grab
+  them!"), total credits, your level with the XP bar filling and rolling over with LEVEL UP!, and
+  the "do it this way" hint when it was done wrong. Rows slide in one by one with the old screen's
+  sounds. CONTINUE, Space or Enter closes it and hands the controls back.
+- "E to Enter", "E to Play", "[E] to Shop", "[E] to Upgrade" and "Press [E] to Handcuff" now show
+  as one HUD-style chip under the crosshair: a white E key and the action, popping in when it
+  appears. Prompts floating over enemies in the world are left as they are.
 
 ---
 

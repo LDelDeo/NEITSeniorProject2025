@@ -85,8 +85,11 @@ public class RaceBody : MonoBehaviour
                 continue;
             Bounds sb = mesh.GetSubMesh(i).bounds;
             float t = (sb.center[up] - min) / height;
+            float size = Mathf.Max(sb.size.x, Mathf.Max(sb.size.y, sb.size.z)) / height;
             string kind = "left alone";
-            if (t >= 0.5f && t < 0.8f)
+            if (size < 0.12f)
+                kind = "left alone (small part: eyes, teeth, buttons)";
+            else if (t >= 0.5f && t < 0.8f)
             {
                 clothSlots.Add((m, Colour(m), true));
                 kind = "SHIRT";
@@ -96,7 +99,7 @@ public class RaceBody : MonoBehaviour
                 clothSlots.Add((m, Colour(m), false));
                 kind = "PANTS";
             }
-            log.Append("\n  ").Append(m.name).Append(" at ").Append(t.ToString("0.00")).Append(" of height: ").Append(kind);
+            log.Append("\n  ").Append(m.name).Append(" at ").Append(t.ToString("0.00")).Append(" of height, size ").Append(size.ToString("0.00")).Append(": ").Append(kind);
         }
     }
 

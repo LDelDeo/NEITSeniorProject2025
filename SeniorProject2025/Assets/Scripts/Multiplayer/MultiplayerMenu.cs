@@ -118,42 +118,65 @@ public class MultiplayerMenu : MonoBehaviour
         }
     }
 
-    // The Play screen's animation slides New Game and Continue in from the side (x only),
-    // so the CO-OP button copies Continue's x every frame to slide in with them
+    // The Play screen's animation slides New Game and Continue in from the side (x only). The
+    // buttons follow New Game one after another: Continue a moment later, CO-OP a moment after
+    // that, so they cascade in.
     void LateUpdate()
     {
         if (coopButton == null || continueRect == null)
             return;
 
+        // Opening the Play screen starts a fresh slide: forget where the buttons were last time,
+        // or CO-OP would flash at its old spot before sliding in
+        bool screenShown = coopButton.gameObject.activeInHierarchy;
+        if (screenShown && !wasShown)
+            slideHistory.Clear();
+        wasShown = screenShown;
+
         bool continueShown = continueRect.gameObject.activeSelf;
+        float leadX = newGameRect != null ? newGameRect.anchoredPosition.x
+            : continueShown ? continueRect.anchoredPosition.x : coopButton.anchoredPosition.x;
+        Record(leadX);
+
         float y = FirstButtonY;
+        int step = 0;
         if (newGameRect != null)
         {
-            newGameRect.anchoredPosition = new Vector2(newGameRect.anchoredPosition.x, y);
+            newGameRect.anchoredPosition = new Vector2(leadX, y);
             y -= ButtonSpacing;
+            step++;
         }
         if (continueShown)
         {
-            continueRect.anchoredPosition = new Vector2(continueRect.anchoredPosition.x, y);
+            continueRect.anchoredPosition = new Vector2(newGameRect != null ? DelayedX(step * SlideDelay) : leadX, y);
             y -= ButtonSpacing;
+            step++;
         }
-        float x = continueShown ? continueRect.anchoredPosition.x
-            : newGameRect != null ? newGameRect.anchoredPosition.x : coopButton.anchoredPosition.x;
-        coopButton.anchoredPosition = new Vector2(DelayedX(x), y);
+        coopButton.anchoredPosition = new Vector2(step > 0 ? DelayedX(step * SlideDelay) : leadX, y);
     }
 
-    // CO-OP follows the button above it a moment late, so it slides in after it instead of with it
-    private const float SlideDelay = 0.15f;
+    // Each button follows the one above it this much later
+    private const float SlideDelay = 0.12f;
     private readonly List<Vector2> slideHistory = new List<Vector2>(); // (time, x)
+    private bool wasShown;
 
-    private float DelayedX(float x)
+    private void Record(float x)
     {
         float now = Time.unscaledTime;
         slideHistory.Add(new Vector2(now, x));
-        // Keep just enough history to look SlideDelay back
-        while (slideHistory.Count > 2 && slideHistory[1].x <= now - SlideDelay)
+        // Keep enough history to look three delays back
+        while (slideHistory.Count > 2 && slideHistory[1].x <= now - SlideDelay * 3f)
             slideHistory.RemoveAt(0);
-        return slideHistory[0].y; // where the button above was SlideDelay seconds ago
+    }
+
+    // Where the lead button was this many seconds ago (or its first position this slide)
+    private float DelayedX(float delay)
+    {
+        float t = Time.unscaledTime - delay;
+        for (int i = slideHistory.Count - 1; i >= 0; i--)
+            if (slideHistory[i].x <= t)
+                return slideHistory[i].y;
+        return slideHistory.Count > 0 ? slideHistory[0].y : 0f;
     }
 
     void OnDestroy()
