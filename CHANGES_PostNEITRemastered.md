@@ -458,6 +458,10 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
   each kind logs its old and new size in the Console ("BodyFit ..."). The ragdoll limb colliders
   (only on after death) are unchanged. The baton is a little forgiving to make up for the slimmer
   boxes: a swing just beside the crosshair still lands.
+- City look (first step toward a Schedule I style): a global post-processing volume made in code in
+  MainScene (CityLook): neutral tonemapping, a bit more contrast and colour, slightly warm white
+  balance, warm highlights and cool shadows, gentle bloom, a light vignette. Brightness and the
+  Post-Processing setting still apply on top. CityLook.Enabled = false turns it off.
 
 ---
 
