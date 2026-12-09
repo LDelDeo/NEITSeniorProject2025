@@ -102,6 +102,8 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
   (MapCamera, ~800 m up), which the 450 m draw-distance limit cut off entirely. Map cameras are now
   left out of the draw distance, fog and camera settings.
 - Main menu version text: v2.0.0 BETA.
+- Car paint list: a draggable scroll bar down its right edge (the mouse wheel scrolls it too); the
+  Colors/Cars toggle moved 45 px right.
 - Teammate shield stretched 35% taller (same width).
 - Font: every text that used LiberationSans SDF (menus, HUD, crime screens, co-op menus, nameplates,
   the TMP default) now uses Policemen SDF. Policemen has no `$ - % / ( ) < >` and similar, so it falls
