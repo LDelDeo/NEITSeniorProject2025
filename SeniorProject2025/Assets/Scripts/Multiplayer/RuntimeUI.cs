@@ -137,6 +137,34 @@ public static class RuntimeUI
         return button;
     }
 
+    /// <summary>A thin draggable scroll bar down the right edge of a scrolling list.</summary>
+    public static Scrollbar AddScrollbar(ScrollRect scroll, float width = 12f)
+    {
+        RectTransform host = scroll.viewport != null ? scroll.viewport : (RectTransform)scroll.transform;
+        Vector2 mid = new Vector2(0.5f, 0.5f);
+        Image track = Panel("Scrollbar", host, mid, Vector2.zero, Vector2.zero, new Color(1f, 1f, 1f, 0.12f));
+        RectTransform trackRect = track.rectTransform;
+        trackRect.anchorMin = new Vector2(1f, 0f);
+        trackRect.anchorMax = new Vector2(1f, 1f);
+        trackRect.pivot = new Vector2(1f, 0.5f);
+        trackRect.sizeDelta = new Vector2(width, -8f);
+        trackRect.anchoredPosition = new Vector2(-4f, 0f);
+        track.raycastTarget = true;
+
+        RectTransform area = Rect("Sliding Area", trackRect, mid, Vector2.zero, Vector2.zero);
+        Stretch(area);
+        Image handle = Panel("Handle", area, mid, Vector2.zero, Vector2.zero, new Color(1f, 1f, 1f, 0.6f));
+        Stretch(handle.rectTransform);
+
+        Scrollbar bar = track.gameObject.AddComponent<Scrollbar>();
+        bar.handleRect = handle.rectTransform;
+        bar.targetGraphic = handle;
+        bar.direction = Scrollbar.Direction.BottomToTop;
+        scroll.verticalScrollbar = bar;
+        scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide; // only when it can scroll
+        return bar;
+    }
+
     public static TMP_InputField InputField(string name, Transform parent, string placeholder, Vector2 anchor, Vector2 pos, Vector2 size, int characterLimit)
     {
         Image bg = Panel(name, parent, anchor, pos, size, FieldColor);

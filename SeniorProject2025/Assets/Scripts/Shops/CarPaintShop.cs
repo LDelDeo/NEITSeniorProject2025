@@ -52,6 +52,13 @@ public class CarPaintShop : MonoBehaviour
     {
         var listRect = (RectTransform)shop.carListContainer;
         carList = listRect.gameObject;
+        // The car list may sit in a scrolling viewport (ListScroller): hide/show that instead
+        ListScroller scroller = listRect.GetComponentInParent<ListScroller>();
+        if (scroller != null)
+        {
+            listRect = scroller.Viewport;
+            carList = listRect.gameObject;
+        }
         Transform canvas = listRect.parent;
 
         // Colours bought under the old "pay to repaint" shop count as owned
@@ -89,8 +96,7 @@ public class CarPaintShop : MonoBehaviour
         sr.horizontal = false;
         sr.movementType = ScrollRect.MovementType.Clamped;
         sr.scrollSensitivity = 25f;
-        sr.verticalScrollbar = BuildScrollbar(scrollRect);
-        sr.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.Permanent;
+        RuntimeUI.AddScrollbar(sr);
 
         int index = 0;
         AddItem(contentRect, index++, "Factory", "", null);
@@ -109,31 +115,6 @@ public class CarPaintShop : MonoBehaviour
         status.gameObject.SetActive(false);
 
         BuildToggle(canvas, center, size);
-    }
-
-    // A thin draggable scroll bar down the right edge of the list (in the gap beside the items)
-    private static Scrollbar BuildScrollbar(RectTransform list)
-    {
-        Vector2 mid = new Vector2(0.5f, 0.5f);
-        Image track = RuntimeUI.Panel("Scrollbar", list, mid, Vector2.zero, Vector2.zero, new Color(1f, 1f, 1f, 0.12f));
-        RectTransform trackRect = track.rectTransform;
-        trackRect.anchorMin = new Vector2(1f, 0f);
-        trackRect.anchorMax = new Vector2(1f, 1f);
-        trackRect.pivot = new Vector2(1f, 0.5f);
-        trackRect.sizeDelta = new Vector2(12f, -8f);
-        trackRect.anchoredPosition = new Vector2(-6f, 0f);
-        track.raycastTarget = true;
-
-        RectTransform area = RuntimeUI.Rect("Sliding Area", trackRect, mid, Vector2.zero, Vector2.zero);
-        RuntimeUI.Stretch(area);
-        Image handle = RuntimeUI.Panel("Handle", area, mid, Vector2.zero, Vector2.zero, new Color(1f, 1f, 1f, 0.6f));
-        RuntimeUI.Stretch(handle.rectTransform);
-
-        Scrollbar bar = track.gameObject.AddComponent<Scrollbar>();
-        bar.handleRect = handle.rectTransform;
-        bar.targetGraphic = handle;
-        bar.direction = Scrollbar.Direction.BottomToTop;
-        return bar;
     }
 
     // A copy of the garage's own Exit button, so it matches

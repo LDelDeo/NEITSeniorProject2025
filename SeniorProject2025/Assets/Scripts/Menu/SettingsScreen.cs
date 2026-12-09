@@ -132,6 +132,7 @@ public class SettingsScreen : MonoBehaviour
         scroll.vertical = true;
         scroll.movementType = ScrollRect.MovementType.Clamped;
         scroll.scrollSensitivity = 40f;
+        RuntimeUI.AddScrollbar(scroll, 14f);
 
         // Bottom buttons
         RuntimeUI.Button("ResetTab", p, "RESET TAB", mid, new Vector2(-230f, -385f), new Vector2(360f, 70f), ResetTab);
