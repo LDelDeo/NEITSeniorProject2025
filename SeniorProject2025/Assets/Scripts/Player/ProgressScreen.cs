@@ -226,7 +226,7 @@ public class ProgressScreen : MonoBehaviour
             s.Append("<color=#66E080>+</color> ").Append(Ranks.PerkText(r)).Append("  <size=75%><color=#AAAAAA>(").Append(Ranks.Name(r)).Append(")</color></size>\n");
             any = true;
         }
-        if (Races.Current != Races.Race.Human)
+        if (Races.Current != Races.Race.Human && Races.StatsActive) // race stats only count in co-op
         {
             s.Append("<color=#66E080>+</color> ").Append(Races.Blurbs[(int)Races.Current]).Append("  <size=75%><color=#AAAAAA>(")
                 .Append(Races.Names[(int)Races.Current]).Append(")</color></size>\n");

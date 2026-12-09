@@ -36,6 +36,18 @@ public class PlayerStats : MonoBehaviour
     {
         LocalPlayer.Register(this);
         maxHealth = UpgradeLevels.MaxHealth(UpgradeLevels.HealthLevel); // max health upgrade
+        raceStatsOn = Races.StatsActive;
+    }
+
+    // Race health only counts online: going online or offline in this scene redoes max health
+    private bool raceStatsOn;
+
+    void Update()
+    {
+        if (Races.StatsActive == raceStatsOn)
+            return;
+        raceStatsOn = Races.StatsActive;
+        ReloadUpgrades();
     }
 
     /// <summary>Online, after the upgrade store closes on top of the city: pick up a new max health.</summary>

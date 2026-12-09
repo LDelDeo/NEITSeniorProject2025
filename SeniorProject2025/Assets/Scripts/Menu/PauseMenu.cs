@@ -154,9 +154,8 @@ public class PauseMenu : MonoBehaviour
         Cursor.lockState = CursorLockMode.None;
 
         fPShooting.enabled = false;
-        // Paused at the wheel: online the car keeps going, so let go of the pedals
-        if (LocalPlayer.IsInCar && LocalPlayer.Car.carControllerScript != null)
-            LocalPlayer.Car.carControllerScript.enabled = false;
+        // Paused at the wheel: online the car keeps going, so it lets go of the pedals and rolls to a
+        // stop by itself (CarController.HoldCars)
 
         if (MultiplayerSession.IsOnline)
         {

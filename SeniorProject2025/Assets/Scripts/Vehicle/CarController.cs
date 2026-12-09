@@ -6,6 +6,15 @@ public class CarController : MonoBehaviour
     public float horizontalInput, verticalInput;
     public float currentSteerAngle, currentbreakForce;
     private bool isBreaking;
+    private bool held; // hands off the wheel: the car rolls to a stop
+
+    /// <summary>
+    /// The crime results card or the pause menu is up: let go of the pedals and gently brake.
+    /// (Turning this script off instead left the last motor torque on the wheels, so the car kept
+    /// accelerating behind the card.)
+    /// </summary>
+    public static bool HoldCars => CrimeStoppedCard.AnyOpen || PauseMenu.IsPausedNow;
+    private const float HoldBrakeShare = 0.35f;
 
     private EnterCarScript enterCarScript;
 
@@ -91,6 +100,9 @@ public class CarController : MonoBehaviour
 
     private void OnDisable()
     {
+        // Don't leave the last frame's throttle on the wheels while nobody is driving
+        if (rearLeftWheelCollider != null) rearLeftWheelCollider.motorTorque = 0f;
+        if (rearRightWheelCollider != null) rearRightWheelCollider.motorTorque = 0f;
         FlushDriveDistance();
     }
 
@@ -139,7 +151,8 @@ public class CarController : MonoBehaviour
 
     private void GetInput()
     {
-        if (ChatBox.IsTyping)
+        held = HoldCars;
+        if (ChatBox.IsTyping || held)
         {
             // Typing in the co-op chat: let go of the controls
             horizontalInput = 0f;
@@ -169,7 +182,7 @@ public class CarController : MonoBehaviour
         }
         else
         {
-            currentbreakForce = isBreaking ? breakForce : 0f;
+            currentbreakForce = isBreaking ? breakForce : held ? breakForce * HoldBrakeShare : 0f;
         }
 
         // Rear wheel drive

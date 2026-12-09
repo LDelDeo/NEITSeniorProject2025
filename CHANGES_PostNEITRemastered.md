@@ -398,22 +398,20 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
 - Headshots on the orcs (the city orcs that fight back): their rig has no humanoid avatar and the
   shot usually lands on the ragdoll's small head collider, so a headshot never counted. The head
   is now found by bone name, and hitting the head collider always counts.
-- Crime complete card while driving: you stay in the car (the car just lets go of the pedals
-  while the card is up, and you drive on after CONTINUE). Getting into a car while the card is up
+- Crime complete card while driving: you stay in the car (the car lets go of the pedals and brakes
+  gently to a stop while the card is up, and you drive on after CONTINUE). Getting into a car while the card is up
   is blocked; doing that used to leave you stuck in the car.
 - Pause works in the car: Escape opens the pause menu while driving (the car lets go of the pedals
   until you resume). The pause menu lived on the on-foot HUD, which is switched off in the car, so
   a small helper now listens for Escape. The DRIVING card shows ESC Pause instead of "Get out of
   the car to pause".
-- Hit markers: a small X at the crosshair (white body hit, red headshot, bigger red on a takedown)
+- Hit markers: a small X at the crosshair (white body shot, yellow headshot, bigger red on a kill)
   with a short ARREST (baton takedown, handcuffs) or DOWN (gun) tag under it.
 - Damage direction: a red arc at the screen edge points at whoever hit you (enemies, and a
   teammate's friendly fire), and keeps pointing there as you turn.
 - Crime feed in the text chat, from POLICE DEPT: "Luke cleared an Armed Robbery +$700 +600 XP",
   botched crimes, and your officers' clears ("Officer Reyes cleared a Graffiti +$12 each"). Online
   everyone sees each line once; offline the lines show too (no typing offline).
-- The PROFILE, VITALS and WEAPON cards fade to 40% after 5 calm seconds on foot and snap back on a
-  shot, hit or damage.
 - Hit-stop: a couple of frames' freeze on baton hits, headshots and takedowns (single player only).
   The existing shot shake stays.
 - Slow motion for half a second on the arrest that ends a crime (handcuffs or baton), as well as
@@ -425,6 +423,21 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
   view with speed (CarCameraEffects), so that's left as it is.
 - Sounds made in code: a deep tail under each gunshot, a cuff click on handcuffs, and an arrest
   chime that climbs in pitch for each arrest within 8 seconds of the last.
+- Handcuff prompt: always the same E chip as "E to Enter" under the crosshair. The text only gets
+  its words while you're next to the goblin, so the twice-a-second scan could miss it and the old
+  text showed; the goblin now hands it to the HUD straight away.
+- Car behind the crime complete card: it used to keep accelerating (switching the car script off
+  left the last throttle on the wheels). Now the car stays on, lets go of the pedals and brakes
+  gently to a stop while the card (or the pause menu) is up.
+- Skill tree is cheaper: damage and health levels cost 50, 100, 175, 275, 400, 600, 850, 1,200,
+  1,650, 2,250 (was 300 up to 8,550; a whole branch is 7,550 instead of about 28,500). Ammo is 50
+  then 20 more per level (was 300 then 100 more).
+- Camo shop back to the original: one camo for the pistol and the baton together, no Pistol/Baton
+  button. The showcase shows the pistol with the baton under it, both in the camo you hover or
+  pick. Separate baton camos bought before are no longer used.
+- Race stats (health, speed, reload, baton damage, casino luck) only count in co-op. In single
+  player every race plays like a human; the RACE STATS card says CO-OP ONLY.
+- The HUD no longer fades when things are calm: the cards stay solid.
 
 ---
 
@@ -498,7 +511,7 @@ Highest risk first.
     the crime disappears for everyone, Steam invite between two Steam accounts (app 480 works).
 11f. **Races**: each race model shows on a teammate and in the customiser preview, walks and runs
     properly (no twisted limbs), stands on the ground at the right height, skin tones colour the
-    skin only, gun and baton sit in the hand, health and speed change in single player and co-op.
+    skin only, gun and baton sit in the hand, health and speed change in co-op (not in single player).
     If a model shows in a T-pose or twisted, the Console will say its bones couldn't be mapped.
 12. **Known gaps**: late joiners spawn at the station rather than near the team; you can't ride in
     or drive a teammate's car; running over a teammate doesn't hurt them.

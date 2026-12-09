@@ -2,23 +2,22 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// The baton has its own camo, bought separately from the pistol's in the camo shop (toggle at the
-/// top). Same camo list as the pistol (<see cref="GunCamos.camoMaterials"/>); the first, free camo
-/// ("Default") means the baton's own colours.
+/// The baton wears the same camo as the pistol: one camo bought and selected in the camo shop goes on
+/// both ("SelectedCamo"). Same camo list as the pistol (<see cref="GunCamos.camoMaterials"/>); the
+/// first, free camo ("Default") means the baton's own colours.
 ///
-/// Saved as "SelectedBatonCamo" and "BatonCamo_Purchased_[name]" (the pistol keeps "SelectedCamo"
-/// and "Camo_Purchased_[name]").
+/// (For a while the baton had its own camo, saved as "SelectedBatonCamo"; that save is no longer used.)
 /// </summary>
 public static class BatonCamos
 {
-    public const string SelectedKey = "SelectedBatonCamo";
-    public const string PurchasedPrefix = "BatonCamo_Purchased_";
+    public const string SelectedKey = "SelectedBatonCamo"; // old save, cleared on a new game
     public const string DefaultName = "Default";
 
     // Each baton part's own materials, kept before any camo goes on
     private static readonly Dictionary<Renderer, Material[]> originals = new Dictionary<Renderer, Material[]>();
 
-    public static string Selected => GameSave.GetString(SelectedKey, "");
+    /// <summary>The camo on the baton: the pistol's.</summary>
+    public static string Selected => GameSave.GetString("SelectedCamo", "");
 
     /// <summary>The baton part's own materials (the colours it has with no camo).</summary>
     public static Material[] Original(Renderer r)

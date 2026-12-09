@@ -61,6 +61,7 @@ public class GoblinGraffitiEnemy : MonoBehaviour
         GameObject pressEObject = GameObject.FindGameObjectWithTag("handcuffText");
         if (pressEObject != null)
             pressE = pressEObject.GetComponent<TMP_Text>();
+        HudTheme.TrackPrompt(pressE); // shows as the same E chip as "E to Enter"
     }
 
     void Update()

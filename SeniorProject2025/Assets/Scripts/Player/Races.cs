@@ -2,7 +2,8 @@ using UnityEngine;
 
 /// <summary>
 /// Playable races, picked in the character customiser (RACE tab). Each has its own skin tones and
-/// stats. Saved with your look, so it applies in single player and co-op, and teammates see it.
+/// stats. Saved with your look and seen by teammates in co-op. The stat boosts only count online
+/// (co-op): in single player every race plays like a human.
 ///   Human:  balanced.
 ///   Elf:    -10% health, +10% speed, better casino odds.
 ///   Orc:    +30% health, -10% speed, +25% baton damage.
@@ -41,9 +42,15 @@ public static class Races
     public static float BatonMultiplier(Race r) => r == Race.Orc ? 1.25f : 1f;
     public static bool HasCasinoLuck(Race r) => r == Race.Elf;
 
-    public static float ReloadSpeedMultiplier => ReloadMultiplier(Current);
-    public static float BatonDamageMultiplier => BatonMultiplier(Current);
-    public static bool CasinoLuck => HasCasinoLuck(Current);
+    /// <summary>Race stats only apply online; single player is the same for every race.</summary>
+    public static bool StatsActive => MultiplayerSession.IsOnline;
+
+    // What the game actually uses (1 / no luck in single player)
+    public static float ActiveHealthMultiplier => StatsActive ? HealthMultiplier(Current) : 1f;
+    public static float ActiveSpeedMultiplier => StatsActive ? SpeedMultiplier(Current) : 1f;
+    public static float ReloadSpeedMultiplier => StatsActive ? ReloadMultiplier(Current) : 1f;
+    public static float BatonDamageMultiplier => StatsActive ? BatonMultiplier(Current) : 1f;
+    public static bool CasinoLuck => StatsActive && HasCasinoLuck(Current);
 
     // ---------------------------------------------------------------- Skin tones (per race)
 

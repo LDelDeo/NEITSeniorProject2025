@@ -78,18 +78,32 @@ public class FPController : MonoBehaviour
 
         mouseSensitivity = GameSave.GetFloat("Sensitivity", 2f);
 
-        // Race: elves and goblins are quicker on their feet, orcs slower
-        float raceSpeed = Races.SpeedMultiplier(Races.Current);
-        moveSpeed *= raceSpeed;
-        sprintSpeed *= raceSpeed;
         walkSpeed = moveSpeed;
+        // Race (co-op only): elves and goblins are quicker on their feet, orcs slower
+        ApplyRaceSpeed();
 
         if (cameraTransform != null)
             cameraStartPos = cameraTransform.localPosition;
     }
 
+    // The race speed boost only counts online, so it's checked again if you go online or offline
+    private float raceSpeed = 1f;
+
+    private void ApplyRaceSpeed()
+    {
+        float want = Races.ActiveSpeedMultiplier;
+        if (Mathf.Approximately(want, raceSpeed))
+            return;
+        float k = want / raceSpeed;
+        raceSpeed = want;
+        sprintSpeed *= k;
+        walkSpeed *= k;
+        moveSpeed = isSprinting ? sprintSpeed : walkSpeed;
+    }
+
     void Update()
     {
+        ApplyRaceSpeed();
         GroundCheck();
         HandleMouseLook();
         HandleMovement();

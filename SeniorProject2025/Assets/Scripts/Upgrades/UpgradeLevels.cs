@@ -4,7 +4,7 @@ using UnityEngine;
 /// One place for what each upgrade level does and costs, so the upgrade store and the game agree.
 /// Levels are saved in PlayerPrefs ("GunLevel", "BatonLevel", "HealthLevel", "AmmoLevel").
 /// The first three levels of gun and baton damage are the same as before; past that they keep
-/// scaling, with costs that climb steeply so the top levels take tier 3 money.
+/// scaling. Costs start low (50) and climb so the top levels take tier 3 money.
 /// </summary>
 public static class UpgradeLevels
 {
@@ -27,23 +27,17 @@ public static class UpgradeLevels
 
     /// <summary>Max health: 200, 230, 260 ... 500 at level 10.</summary>
     public static float MaxHealth(int level) =>
-        Mathf.Round((BaseMaxHealth + HealthPerLevel * Mathf.Clamp(level, 0, MaxHealthLevel)) * Races.HealthMultiplier(Races.Current)); // orcs tougher, goblins frailer
+        Mathf.Round((BaseMaxHealth + HealthPerLevel * Mathf.Clamp(level, 0, MaxHealthLevel)) * Races.ActiveHealthMultiplier); // co-op: orcs tougher, goblins frailer
 
     /// <summary>
-    /// Cost of buying the next level of a damage or health upgrade: 300, 400, 500 like before,
-    /// then 750, 1300, 2150, 3300 ... 9900 for the last one.
+    /// Cost of buying the next level of a damage or health upgrade. Cheap to get going (a couple of
+    /// tier 1 crimes buys the first level), then it climbs so the last few levels take tier 3 money:
+    /// 50, 100, 175, 275, 400, 600, 850, 1,200, 1,650, 2,250 (7,550 for a whole branch).
     /// </summary>
-    public static int Cost(int currentLevel)
-    {
-        int cost = 300 + 100 * currentLevel;
-        if (currentLevel >= 3)
-        {
-            int past = currentLevel - 2;
-            cost += 150 * past * past;
-        }
-        return cost;
-    }
+    private static readonly int[] Costs = { 50, 100, 175, 275, 400, 600, 850, 1200, 1650, 2250 };
 
-    /// <summary>Ammo keeps its old gentle cost, since it has 99 small levels.</summary>
-    public static int AmmoCost(int currentLevel) => 300 + 100 * currentLevel;
+    public static int Cost(int currentLevel) => Costs[Mathf.Clamp(currentLevel, 0, Costs.Length - 1)];
+
+    /// <summary>Ammo has 99 small levels: 50 for the first, then 20 more for each one after.</summary>
+    public static int AmmoCost(int currentLevel) => 50 + 20 * Mathf.Max(0, currentLevel);
 }

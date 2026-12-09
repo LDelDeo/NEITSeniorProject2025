@@ -46,7 +46,7 @@ public class RaceStatsCard : MonoBehaviour
         Image head = RuntimeUI.Panel("Header", p, new Vector2(0.5f, 1f), new Vector2(0f, -24f), new Vector2(size.x, 48f), RuntimeUI.PanelColor);
         Image stripe = RuntimeUI.Panel("Stripe", head.transform, new Vector2(0f, 0.5f), new Vector2(3f, 0f), new Vector2(6f, 48f), MultiplayerUIStyle.Current.accentColor);
         stripe.rectTransform.pivot = new Vector2(0f, 0.5f);
-        RuntimeUI.Text("Heading", head.transform, "RACE STATS", 26, new Vector2(0f, 0.5f), new Vector2(size.x * 0.5f + 10f, 0f), new Vector2(size.x - 40f, 48f), TextAlignmentOptions.Left);
+        RuntimeUI.Text("Heading", head.transform, "RACE STATS  <size=60%><color=#AAAAAA>CO-OP ONLY</color></size>", 26, new Vector2(0f, 0.5f), new Vector2(size.x * 0.5f + 10f, 0f), new Vector2(size.x - 40f, 48f), TextAlignmentOptions.Left);
 
         card.title = RuntimeUI.Text("Race", p, "", 40, new Vector2(0.5f, 1f), new Vector2(0f, -86f), new Vector2(size.x - 40f, 50f));
         card.subtitle = RuntimeUI.Text("Compare", p, "", 20, new Vector2(0.5f, 1f), new Vector2(0f, -122f), new Vector2(size.x - 40f, 30f));

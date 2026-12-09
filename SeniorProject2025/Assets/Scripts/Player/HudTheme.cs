@@ -133,6 +133,19 @@ public class HudTheme : MonoBehaviour
         return l.Trim().TrimEnd('!', '.').ToUpperInvariant();
     }
 
+    /// <summary>
+    /// Hands a prompt text to the HUD chip straight away, even while it's still empty. Without this a
+    /// text that only gets its words for a moment (the handcuff prompt while you catch a goblin) can
+    /// be missed by the twice-a-second scan and show in the old style.
+    /// </summary>
+    public static void TrackPrompt(TMP_Text t)
+    {
+        if (instance == null || t == null || instance.prompts.Contains(t))
+            return;
+        instance.prompts.Add(t);
+        Hide(t.transform);
+    }
+
     private void UpdatePrompt()
     {
         if ((promptScan -= Time.unscaledDeltaTime) <= 0f)
@@ -140,7 +153,7 @@ public class HudTheme : MonoBehaviour
             promptScan = 0.5f;
             foreach (TMP_Text t in FindObjectsByType<TMP_Text>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
-                if (prompts.Contains(t) || !IsPrompt(t.text) || t.transform.IsChildOf(transform))
+                if (prompts.Contains(t) || t.transform.IsChildOf(transform) || !(IsPrompt(t.text) || t.CompareTag("handcuffText")))
                     continue;
                 Canvas c = t.GetComponentInParent<Canvas>(true);
                 if (c == null || c.rootCanvas.renderMode == RenderMode.WorldSpace)
@@ -241,7 +254,6 @@ public class HudTheme : MonoBehaviour
         SetActive(mapCard, mapOpen);
 
         float dt = Time.unscaledDeltaTime;
-        UpdateCalm(dt, onFoot);
         UpdateGains();
         AnimatePops(dt);
         if (!mapOpen)
@@ -253,36 +265,6 @@ public class HudTheme : MonoBehaviour
         }
         if (driving)
             UpdateCar(dt);
-    }
-
-    // ---------------------------------------------------------------- Calm dimming
-
-    private const float CalmAfter = 5f, CalmAlpha = 0.4f;
-    private CanvasGroup profileGroup, vitalsGroup, weaponGroup;
-    private float calmAlpha = 1f;
-
-    // On foot and nothing happening for a few seconds: the cards fade back; a shot, a hit or
-    // damage brings them straight back
-    private void UpdateCalm(float dt, bool onFoot)
-    {
-        if (profileGroup == null)
-        {
-            profileGroup = Group(profile);
-            vitalsGroup = Group(vitals);
-            weaponGroup = Group(weapon);
-        }
-        bool calm = onFoot && Time.unscaledTime - Juice.LastCombatTime > CalmAfter && profilePulse <= 0f;
-        float target = calm ? CalmAlpha : 1f;
-        calmAlpha = Mathf.MoveTowards(calmAlpha, target, dt * (calm ? 0.5f : 6f));
-        profileGroup.alpha = vitalsGroup.alpha = weaponGroup.alpha = calmAlpha;
-    }
-
-    private static CanvasGroup Group(RectTransform card)
-    {
-        CanvasGroup g = card.GetComponent<CanvasGroup>();
-        if (g == null) g = card.gameObject.AddComponent<CanvasGroup>();
-        g.blocksRaycasts = false;
-        return g;
     }
 
     // ---------------------------------------------------------------- Reward orbs land here
@@ -300,7 +282,7 @@ public class HudTheme : MonoBehaviour
         return true;
     }
 
-    /// <summary>The PROFILE card bumps (and wakes up) as the coins and XP land.</summary>
+    /// <summary>The PROFILE card bumps as the coins and XP land.</summary>
     public static void PulseProfile()
     {
         if (instance != null)

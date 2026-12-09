@@ -41,67 +41,20 @@ public class CamoShopUI : MonoBehaviour
 
     private List<CamoItemData> camoButtons = new List<CamoItemData>();
 
-    // Pistol and baton camos are bought and selected separately (toggle at the top)
-    private bool baton;
-    private TMP_Text toggleLabel;
-    private string PurchasedPrefix => baton ? BatonCamos.PurchasedPrefix : "Camo_Purchased_";
-    private string SelectedKey => baton ? BatonCamos.SelectedKey : "SelectedCamo";
+    // One camo for both weapons, like the original shop: it goes on the pistol and the baton
+    private const string PurchasedPrefix = "Camo_Purchased_";
+    private const string SelectedKey = "SelectedCamo";
 
     private void Start()
     {
         Cursor.visible = true;
         Cursor.lockState = CursorLockMode.None;
 
-        BuildWeaponToggle();
         BuildList();
-    }
-
-    // A copy of the shop's Exit button: switches the list between pistol and baton camos
-    private void BuildWeaponToggle()
-    {
-        Transform exit = null;
-        Canvas canvas = camoListContainer.GetComponentInParent<Canvas>(true);
-        if (canvas != null)
-            foreach (Button b in canvas.rootCanvas.GetComponentsInChildren<Button>(true))
-                if (b.name == "ExitBTN") { exit = b.transform; break; }
-        Button toggle;
-        if (exit != null)
-        {
-            GameObject copy = Instantiate(exit.gameObject, exit.parent);
-            copy.name = "WeaponToggle";
-            var rect = (RectTransform)copy.transform;
-            rect.anchoredPosition = ((RectTransform)exit).anchoredPosition + new Vector2(-330f, 0f);
-            rect.sizeDelta = new Vector2(200f, rect.sizeDelta.y);
-            toggle = copy.GetComponent<Button>();
-            toggle.onClick = new Button.ButtonClickedEvent(); // drop Exit's own click
-            toggleLabel = copy.GetComponentInChildren<TMP_Text>();
-            if (toggleLabel != null)
-            {
-                toggleLabel.enableAutoSizing = true;
-                toggleLabel.fontSizeMin = 8f;
-                toggleLabel.fontSizeMax = toggleLabel.fontSize;
-            }
-        }
-        else
-        {
-            toggle = RuntimeUI.Button("WeaponToggle", camoListContainer.parent, "", new Vector2(0.5f, 0.5f),
-                new Vector2(30f, 198f), new Vector2(150f, 44f), null);
-            toggleLabel = toggle.GetComponentInChildren<TMP_Text>();
-        }
-        toggle.onClick.AddListener(() =>
-        {
-            baton = !baton;
-            BuildList();
-        });
     }
 
     private void BuildList()
     {
-        // Make it obvious which weapon you're buying for: the title says it, the button says
-        // what it switches to, and the showcase shows that weapon
-        if (toggleLabel != null)
-            toggleLabel.text = baton ? "SWITCH TO PISTOL" : "SWITCH TO BATON";
-        SetTitle();
         SetShowcase();
 
         foreach (Transform old in camoListContainer)
@@ -180,7 +133,7 @@ public class CamoShopUI : MonoBehaviour
                     selectButton.gameObject.SetActive(true);
                     selectButton.interactable = true;
 
-                    animationText.text = "- " + camoPrice + (baton ? " (baton)" : " (pistol)");
+                    animationText.text = "- " + camoPrice;
                     purchaseAnim.SetTrigger("Bought");
 
                     SteamAchievementsManager.Unlock("paintWeapon");
@@ -274,46 +227,20 @@ public class CamoShopUI : MonoBehaviour
         }
     }
 
-    // ---------------------------------------------------------------- Pistol or baton
+    // ---------------------------------------------------------------- Showcase: pistol and baton
 
-    private TMP_Text title;
     private GameObject showcaseBaton;
     private Material batonDefault;
     private Bounds gunBounds;
     private bool gunMeasured;
 
-    private void SetTitle()
-    {
-        if (title == null)
-        {
-            Canvas canvas = camoListContainer.GetComponentInParent<Canvas>(true);
-            if (canvas != null)
-                foreach (TMP_Text t in canvas.rootCanvas.GetComponentsInChildren<TMP_Text>(true))
-                    if (t.name == "Title") { title = t; break; }
-            if (title == null)
-                return;
-            title.rectTransform.sizeDelta = new Vector2(Mathf.Max(320f, title.rectTransform.sizeDelta.x), title.rectTransform.sizeDelta.y);
-            title.enableAutoSizing = true;
-            title.fontSizeMin = 8f;
-            title.fontSizeMax = title.fontSize;
-            title.textWrappingMode = TextWrappingModes.NoWrap;
-        }
-        title.text = baton ? "BATON CAMOS" : "PISTOL CAMOS";
-        title.color = baton ? new Color(0.45f, 0.7f, 1f) : new Color(1f, 0.6f, 0.35f);
-    }
-
-    // The showcase shows the pistol or a baton, whichever you're buying for
+    // The showcase shows the pistol with the baton under it, both wearing the camo
     private void SetShowcase()
     {
         if (!gunMeasured)
             MeasureGun();
-        if (baton && showcaseBaton == null)
+        if (showcaseBaton == null)
             BuildShowcaseBaton();
-        if (showcaseGunRenderers != null)
-            foreach (MeshRenderer r in showcaseGunRenderers)
-                if (r != null) r.enabled = !baton || showcaseBaton == null;
-        if (showcaseBaton != null)
-            showcaseBaton.SetActive(baton);
     }
 
     private void MeasureGun()
@@ -360,7 +287,7 @@ public class CamoShopUI : MonoBehaviour
         foreach (Transform t in copy.GetComponentsInChildren<Transform>(true))
             t.gameObject.layer = gun.gameObject.layer;
 
-        // Lie it down the gun's long way, as big as the gun, centred
+        // Lie it down the gun's long way, as long as the gun, just under it
         Bounds bb = Measure(copy);
         Vector3 size = bb.size;
         Vector3 gunSize = gunBounds.size;
@@ -373,7 +300,8 @@ public class CamoShopUI : MonoBehaviour
         if (longest > 0.0001f)
             copy.transform.localScale *= want / longest;
         bb = Measure(copy);
-        copy.transform.position += gunBounds.center - bb.center;
+        float gap = Mathf.Max(gunSize.y * 0.6f, bb.size.y * 0.5f) + bb.size.y * 0.5f + gunSize.y * 0.15f;
+        copy.transform.position += gunBounds.center - Vector3.up * gap - bb.center;
 
         showcaseBaton = pivot;
         Renderer first = copy.GetComponentInChildren<MeshRenderer>(true);
@@ -395,7 +323,15 @@ public class CamoShopUI : MonoBehaviour
 
     private void ApplyCamoToGun(Material camoMaterial)
     {
-        if (baton && showcaseBaton != null)
+        if (showcaseGunRenderers != null)
+        {
+            foreach (var renderer in showcaseGunRenderers)
+            {
+                if (renderer != null)
+                    renderer.material = camoMaterial;
+            }
+        }
+        if (showcaseBaton != null)
         {
             // The first, free camo is the baton's own look
             Material m = camoMaterial == purchaseableCamoMaterials[0] && batonDefault != null ? batonDefault : camoMaterial;
@@ -404,15 +340,6 @@ public class CamoShopUI : MonoBehaviour
                 var mats = new Material[r.sharedMaterials.Length];
                 for (int i = 0; i < mats.Length; i++) mats[i] = m;
                 r.sharedMaterials = mats;
-            }
-            return;
-        }
-        if (showcaseGunRenderers != null)
-        {
-            foreach (var renderer in showcaseGunRenderers)
-            {
-                if (renderer != null)
-                    renderer.material = camoMaterial;
             }
         }
     }

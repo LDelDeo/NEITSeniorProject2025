@@ -66,7 +66,7 @@ public class GunCamos : MonoBehaviour
             muzzleFlashRenderer.material = selectedMuzzleFlashMaterial;
         }
 
-        // The baton has its own camo (bought separately in the camo shop)
+        // The baton wears the same camo as the pistol
         FPShooting shooting = LocalPlayer.Shooting;
         if (shooting != null && shooting.melee != null)
             BatonCamos.Apply(shooting.melee, BatonCamos.Selected);

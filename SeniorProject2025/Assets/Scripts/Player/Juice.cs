@@ -6,7 +6,7 @@ using UnityEngine.UI;
 
 /// <summary>
 /// Game feel, all in one place, all local to this player (nothing here is sent online):
-///   - Hit markers: a small X at the crosshair (white, red on a headshot, bigger on a takedown) and a
+///   - Hit markers: a small X at the crosshair (white body shot, yellow headshot, big red kill) and a
 ///     short ARREST / DOWN tag under it
 ///   - Damage direction: a red arc at the edge of the screen pointing at whoever hit you
 ///   - Hit-stop: a few frames' freeze on baton hits and headshots (single player only, so time
@@ -14,7 +14,7 @@ using UnityEngine.UI;
 ///   - Reward orbs: coins and XP fly from the suspect to the PROFILE card
 ///   - Sounds made in code: a deep tail under each gunshot, a cuff click, and a chime whose pitch
 ///     rises with each arrest in a row
-///   - When the player was last in a fight (the HUD dims when things are calm)
+///   - When the player was last in a fight
 /// The car's own juice (speed lines, FOV, sparks, siren glow) is <see cref="CarJuice"/>.
 /// </summary>
 public class Juice : MonoBehaviour
@@ -51,7 +51,8 @@ public class Juice : MonoBehaviour
     public static void Hit(bool headshot, bool kill, string tag)
     {
         Combat();
-        Ensure().ShowX(headshot || kill ? Red : Color.white, kill ? 1.35f : headshot ? 1.15f : 1f);
+        // White body shot, yellow headshot, red kill (a headshot kill is red too)
+        Ensure().ShowX(kill ? Red : headshot ? HeadshotYellow : Color.white, kill ? 1.35f : headshot ? 1.15f : 1f);
         if (!string.IsNullOrEmpty(tag))
             instance.ShowTag(tag, tag == "ARREST" ? ArrestBlue : Red);
     }
@@ -120,6 +121,7 @@ public class Juice : MonoBehaviour
 
     private const float ChainSeconds = 8f;
     private static readonly Color Red = new Color(1f, 0.2f, 0.15f);
+    private static readonly Color HeadshotYellow = new Color(1f, 0.85f, 0.1f);
     private static readonly Color ArrestBlue = new Color(0.35f, 0.65f, 1f);
     private static readonly Color Gold = new Color(1f, 0.84f, 0.3f);
     private static readonly Color XpBlue = new Color(0.4f, 0.75f, 1f);

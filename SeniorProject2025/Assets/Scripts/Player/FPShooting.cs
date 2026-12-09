@@ -93,7 +93,7 @@ public class FPShooting : MonoBehaviour
     private void Start()
     {
         SwitchWeapon(WeaponType.Melee);
-        BatonCamos.Apply(melee, BatonCamos.Selected); // the baton's own camo (camo shop)
+        BatonCamos.Apply(melee, BatonCamos.Selected); // same camo as the pistol (camo shop)
 
         playerStats.bullets = GameSave.GetInt("Bullets", GetMaxBullets());
         playerStats.playerRangedDamage = LoadRangedDamage();
@@ -564,7 +564,7 @@ public class FPShooting : MonoBehaviour
     }
 
     // ---------------------------------------------------------------- Headshots
-    // Body hit: white X. Headshot: red X and extra damage. Kill: big red X and an ARREST / DOWN tag (see Juice).
+    // Body hit: white X. Headshot: yellow X and extra damage. Kill: big red X and an ARREST / DOWN tag (see Juice).
 
     private const float HeadshotGunMultiplier = 2f;
     private const float HeadshotBatonMultiplier = 1.5f;
@@ -634,7 +634,7 @@ public class FPShooting : MonoBehaviour
             StopCoroutine(hitmarkerRoutine);
         CountHit();
 
-        // A small X at the crosshair (red on a headshot); baton hits and headshots freeze a few frames
+        // A small X at the crosshair (yellow on a headshot); baton hits and headshots freeze a few frames
         Juice.Hit(markerHeadshot, false, null);
         if (markerHeadshot || currentWeapon == WeaponType.Melee)
             Juice.HitStop();
