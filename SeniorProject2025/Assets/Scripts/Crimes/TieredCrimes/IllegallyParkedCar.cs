@@ -1,7 +1,15 @@
+using TMPro;
 using UnityEngine;
 
+/// <summary>
+/// The illegally parked car. Walk up to it and press E to write the ticket (the HUD shows
+/// "E WRITE TICKET" while you're next to it); it no longer pops up just from walking into it.
+/// </summary>
 public class IllegallyParkedCar : MonoBehaviour
 {
+    private bool inside;
+    private GameObject prompt;
+
     public void ParkedCarGone()
     {
         Destroy(gameObject);
@@ -9,16 +17,40 @@ public class IllegallyParkedCar : MonoBehaviour
 
     private void OnTriggerEnter(Collider other)
     {
-        if (!other.CompareTag("Player"))
-            return;
+        if (other.CompareTag("Player"))
+            inside = true;
+    }
 
-        // Don't pop the minigame up while driving past
-        EnterCarScript car = LocalPlayer.Car;
-        if (car != null && car.isInCar)
-            return;
+    private void OnTriggerExit(Collider other)
+    {
+        if (other.CompareTag("Player"))
+            inside = false;
+    }
 
-        Minigames minigames = Minigames.Find();
-        if (minigames != null)
+    private void Update()
+    {
+        Minigames minigames = inside ? Minigames.Find() : null;
+        bool ticketOpen = minigames != null && minigames.writeTicketGame != null && minigames.writeTicketGame.activeInHierarchy;
+        // Not while driving past, in a menu, or with the ticket already out
+        bool show = inside && minigames != null && !ticketOpen && !LocalPlayer.IsInCar && !PauseMenu.IsPausedNow
+                    && !CrimeStoppedCard.AnyOpen && LocalPlayer.Controller != null && LocalPlayer.Controller.enabled;
+
+        if (show && prompt == null)
+        {
+            // Styled by the HUD like every other "E to" prompt
+            Canvas c = RuntimeUI.CreateOverlayCanvas("TicketPromptCanvas", 12);
+            c.transform.SetParent(transform, false);
+            TextMeshProUGUI t = RuntimeUI.Text("Prompt", c.transform, "E to write ticket", 30, new Vector2(0.5f, 0.5f), new Vector2(0f, -150f), new Vector2(600f, 50f));
+            prompt = t.gameObject;
+        }
+        if (prompt != null && prompt.activeSelf != show)
+            prompt.SetActive(show);
+
+        if (show && Input.GetKeyDown(KeyCode.E) && !ChatBox.BlocksKeys)
+        {
             minigames.WriteTicketGameStart();
+            if (prompt != null)
+                prompt.SetActive(false);
+        }
     }
 }

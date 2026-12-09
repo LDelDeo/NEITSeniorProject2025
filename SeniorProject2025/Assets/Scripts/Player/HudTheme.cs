@@ -217,19 +217,157 @@ public class HudTheme : MonoBehaviour
             }
         }
 
-        bool show = hudCanvas != null && hudCanvas.gameObject.activeInHierarchy && hudCanvas.enabled
+        // On foot, in the car, or with the big map open: each has its own set of cards
+        PlayerMap map = LocalPlayer.Map;
+        HideCarAndMapOriginals(map);
+        bool mapOpen = map != null && map.isMapOpen;
+        bool carHud = map != null && map.carHUD != null && map.carHUD.activeInHierarchy;
+        bool footHud = hudCanvas != null && hudCanvas.gameObject.activeInHierarchy && hudCanvas.enabled;
+        bool inCar = LocalPlayer.IsInCar;
+        bool show = (footHud || carHud || mapOpen)
                     && !PauseMenu.IsPausedNow && !ProgressScreen.IsOpen && !OfficersScreen.IsOpen && !OnlineOverlay.IsOpen && !CrimeStoppedCard.AnyOpen;
         if (canvas.gameObject.activeSelf != show)
             canvas.gameObject.SetActive(show);
         if (!show)
             return;
 
+        bool onFoot = footHud && !inCar && !mapOpen;
+        bool driving = inCar && !mapOpen;
+        SetActive(profile, !mapOpen);
+        SetActive(vitals, onFoot);
+        SetActive(weapon, onFoot);
+        SetActive(carCard, driving);
+        SetActive(controlsCard, driving);
+        SetActive(mapCard, mapOpen);
+
         float dt = Time.unscaledDeltaTime;
         UpdateGains();
         AnimatePops(dt);
-        UpdateProfile(dt);
-        UpdateVitals(dt);
-        UpdateWeapon(dt);
+        if (!mapOpen)
+            UpdateProfile(dt);
+        if (onFoot)
+        {
+            UpdateVitals(dt);
+            UpdateWeapon(dt);
+        }
+        if (driving)
+            UpdateCar(dt);
+    }
+
+    private static void SetActive(Component c, bool on)
+    {
+        if (c != null && c.gameObject.activeSelf != on)
+            c.gameObject.SetActive(on);
+    }
+
+    // ---------------------------------------------------------------- Car and map
+
+    private RectTransform carCard, controlsCard, mapCard;
+    private TextMeshProUGUI speedText, sirenText;
+    private Image speedFill, sirenBadge;
+    private TMP_Text carSpeedSource;
+    private GameObject hiddenCarHud, hiddenMapText;
+    private float shownSpeed;
+    private const float MaxMph = 50f; // the car's speedometer tops out here
+
+    // The car HUD's and the big map's own texts: hidden, the cards show them instead
+    private void HideCarAndMapOriginals(PlayerMap map)
+    {
+        if (map == null)
+            return;
+        if (map.carHUD != null && map.carHUD != hiddenCarHud)
+        {
+            hiddenCarHud = map.carHUD;
+            Transform root = map.carHUD.transform;
+            Transform speed = Find(root, "MPH_Number");
+            carSpeedSource = speed != null ? speed.GetComponent<TMP_Text>() : null;
+            Hide(speed);
+            Hide(Find(root, "MPH_Abreviation"));
+            Hide(Find(root, "ControlsText"));
+            Hide(Find(root, "ExitCarToPause"));
+            Hide(Find(root, "MapIcon"));
+        }
+        if (map.mapToggleText != null && map.mapToggleText != hiddenMapText)
+        {
+            hiddenMapText = map.mapToggleText;
+            Hide(map.mapToggleText.transform);
+        }
+    }
+
+    private void BuildCarAndMap()
+    {
+        // CRUISER, bottom right: speed and the light bar
+        carCard = Card("CRUISER", new Vector2(1f, 0f), new Vector2(-Pad, Pad), WeaponW, WeaponH, out _);
+        sirenBadge = RuntimeUI.Panel("Siren", carCard, new Vector2(1f, 1f), new Vector2(-8f, -18f), new Vector2(130f, 26f), new Color(1f, 1f, 1f, 0.2f));
+        sirenBadge.rectTransform.pivot = new Vector2(1f, 0.5f);
+        sirenText = RuntimeUI.Text("SirenText", sirenBadge.transform, "SIREN OFF", 16, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(130f, 26f));
+        sirenText.fontStyle = FontStyles.Bold;
+        speedText = RuntimeUI.Text("Speed", carCard, "0", 58, new Vector2(0f, 1f), new Vector2(20f, -80f), new Vector2(150f, 70f), TextAlignmentOptions.Left);
+        speedText.rectTransform.pivot = new Vector2(0f, 0.5f);
+        speedText.fontStyle = FontStyles.Bold;
+        Label(carCard, "MPH", 20, new Vector2(150f, -88f), 80f).color = Dim;
+        speedFill = Bar(carCard, new Vector2(20f, -126f), WeaponW - 40f, 8f, Gold, out _);
+
+        // CONTROLS, bottom left
+        controlsCard = Card("DRIVING", new Vector2(0f, 0f), new Vector2(Pad, Pad), VitalsW, VitalsH, out _);
+        string[,] rows = { { "W", "S", "Gas / reverse" }, { "A", "D", "Steer" }, { "SPACE", "", "Brake" }, { "Q", "", "Lights and siren" }, { "E", "", "Get out" } };
+        for (int i = 0; i < rows.GetLength(0); i++)
+        {
+            float y = -54f - i * 24f;
+            float x = 16f;
+            KeyChip(controlsCard, rows[i, 0], new Vector2(x, y));
+            x += 16f + rows[i, 0].Length * 12f + 6f;
+            if (rows[i, 1].Length > 0)
+            {
+                KeyChip(controlsCard, rows[i, 1], new Vector2(x, y));
+                x += 16f + rows[i, 1].Length * 12f + 6f;
+            }
+            Label(controlsCard, rows[i, 2], 17, new Vector2(Mathf.Max(x, 110f), y), 260f).color = Dim;
+        }
+        Label(controlsCard, "Get out of the car to pause", 15, new Vector2(16f, -54f - rows.GetLength(0) * 24f), 360f).color = new Color(1f, 1f, 1f, 0.45f);
+        // Space for the rows: the card grows to fit them
+        controlsCard.sizeDelta = new Vector2(VitalsW, 54f + (rows.GetLength(0) + 1) * 24f + 8f);
+
+        // CITY MAP, top left, while the big map is open
+        mapCard = Card("CITY MAP", new Vector2(0f, 1f), new Vector2(Pad, -Pad), 300f, 300f, out _);
+        KeyChip(mapCard, "TAB", new Vector2(16f, -56f));
+        Label(mapCard, "Close the map", 17, new Vector2(70f, -56f), 200f).color = Dim;
+        float ly = -92f;
+        LegendRow(mapCard, ref ly, Color.white, "You");
+        if (MultiplayerSession.IsOnline)
+            LegendRow(mapCard, ref ly, NetworkPlayer.SlotColors[1], "Teammates (their colour)");
+        for (int tier = 1; tier <= 4; tier++)
+            LegendRow(mapCard, ref ly, CrimesHud.TierColor(tier), "Tier " + CrimesHud.TierLabel(tier) + " crime");
+        mapCard.sizeDelta = new Vector2(300f, -ly + 10f);
+
+        carCard.gameObject.SetActive(false);
+        controlsCard.gameObject.SetActive(false);
+        mapCard.gameObject.SetActive(false);
+    }
+
+    private static void LegendRow(Transform card, ref float y, Color c, string text)
+    {
+        Image dot = RuntimeUI.Panel("Dot", card, new Vector2(0f, 1f), new Vector2(26f, y), new Vector2(14f, 14f), c);
+        dot.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
+        Label(card, text, 17, new Vector2(48f, y), 240f).color = Dim;
+        y -= 28f;
+    }
+
+    private void UpdateCar(float dt)
+    {
+        float mph = 0f;
+        if (carSpeedSource != null)
+            float.TryParse(carSpeedSource.text, out mph);
+        shownSpeed = Mathf.Lerp(shownSpeed, mph, 1f - Mathf.Exp(-12f * dt));
+        speedText.text = Mathf.RoundToInt(shownSpeed).ToString();
+        speedFill.rectTransform.sizeDelta = new Vector2((WeaponW - 40f) * Mathf.Clamp01(shownSpeed / MaxMph), 8f);
+
+        EnterCarScript car = LocalPlayer.Car;
+        bool on = car != null && car.areLightsOn;
+        bool red = Mathf.Repeat(Time.unscaledTime * 3f, 1f) < 0.5f;
+        sirenBadge.color = on ? (red ? new Color(0.95f, 0.25f, 0.25f) : new Color(0.3f, 0.5f, 1f)) : new Color(1f, 1f, 1f, 0.2f);
+        sirenText.text = on ? "SIREN ON" : "SIREN OFF";
+        sirenText.color = on ? new Color(0.06f, 0.06f, 0.08f) : Dim;
     }
 
     // ---------------------------------------------------------------- Setup
@@ -394,6 +532,8 @@ public class HudTheme : MonoBehaviour
         ammo.fontStyle = FontStyles.Bold;
         reload = Label(weapon, "", 18, new Vector2(20f, -128f), WeaponW - 40f);
         reload.color = Gold;
+
+        BuildCarAndMap();
     }
 
     // ---------------------------------------------------------------- Gains

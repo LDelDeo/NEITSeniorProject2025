@@ -365,6 +365,16 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
   shirt (the officer's shirt and shoes share a material, his trousers are another one), and the
   elf/goblin shirt doing nothing. The Console prints "Officer clothes" and "RaceBody ... clothes"
   lines saying what went where.
+- Car HUD in the HUD style: PROFILE stays up while driving; a CRUISER card (bottom right) with the
+  speed counting smoothly, a speed bar and a SIREN ON/OFF badge that flashes red and blue; a
+  DRIVING card (bottom left) with key chips for gas, steer, brake, lights/siren, get out, and the
+  "get out to pause" note. The old car texts are hidden (they still update underneath).
+- Big map in the HUD style: a CITY MAP card (top left) with the TAB key chip and a legend (you,
+  teammates, tier I-IV crime colours) replaces the old "[Tab] to Minimize" text.
+- Illegal parking: walk up and press E ("E WRITE TICKET" chip) instead of the ticket popping up
+  as soon as you touch the car.
+- Weapon sway stops while your controls are off (ticket, crime complete card, menus); it kept
+  swaying with your last walking direction.
 - Elves and goblins swapped perks: elves get the better casino odds, goblins the 15% faster
   reloads (health and speed unchanged).
 - A teammate who gets revived no longer floats: getting up resets their body like a respawn does.

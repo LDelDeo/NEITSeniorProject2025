@@ -23,7 +23,9 @@ public class WeaponSway : MonoBehaviour
     {
         if (player == null) return;
 
-        bool isMoving = player.moveDirection.magnitude > 0.1f && player.isGrounded;
+        // Controls off (ticket, crime complete card, menus): the last move direction is left over,
+        // so don't keep swaying as if still walking
+        bool isMoving = player.enabled && player.moveDirection.magnitude > 0.1f && player.isGrounded;
         float currentSwaySpeed = player.isSprinting ? swaySpeed * sprintSwayMultiplier : swaySpeed;
 
         if (onlyWhenMoving && !isMoving)
