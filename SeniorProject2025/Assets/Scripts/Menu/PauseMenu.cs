@@ -35,8 +35,32 @@ public class PauseMenu : MonoBehaviour
     private CursorLockMode previousLockMode;
     private bool previousCursorVisible;
 
-    void Start()
+    // The menu sits on the player's HUD, which is switched off while driving: a small helper
+    // outside it listens for Escape, so you can pause in the car too
+    private GameObject driver;
+    private bool setUp;
+
+    void Awake()
     {
+        current = this;
+        SetUp();
+        driver = new GameObject("PauseMenuKeys");
+        driver.AddComponent<PauseMenuKeys>().menu = this;
+    }
+
+    void OnDestroy()
+    {
+        if (driver != null)
+            Destroy(driver);
+    }
+
+    void Start() => SetUp();
+
+    private void SetUp()
+    {
+        if (setUp)
+            return;
+        setUp = true;
         pauseMenu.SetActive(false);
 
         resumeButton.onClick.AddListener(Resume);
@@ -54,7 +78,8 @@ public class PauseMenu : MonoBehaviour
         }
     }
 
-    void Update()
+    /// <summary>Called every frame by PauseMenuKeys, even while the HUD is off.</summary>
+    public void Tick()
     {
         // (Escape while typing in the chat just closes the chat, and on the settings screen it
         // goes back to the options)
@@ -88,6 +113,8 @@ public class PauseMenu : MonoBehaviour
         Time.timeScale = 1f;
         isPaused = false;
         FPController.InputBlocked = false;
+        if (LocalPlayer.IsInCar && LocalPlayer.Car.carControllerScript != null && !CrimeStoppedCard.AnyOpen)
+            LocalPlayer.Car.carControllerScript.enabled = true; // back to driving
 
         // Online the game keeps running while paused. If something else turned movement off in
         // the meantime (dying and getting the medical bill), that screen is in charge now:
@@ -127,6 +154,9 @@ public class PauseMenu : MonoBehaviour
         Cursor.lockState = CursorLockMode.None;
 
         fPShooting.enabled = false;
+        // Paused at the wheel: online the car keeps going, so let go of the pedals
+        if (LocalPlayer.IsInCar && LocalPlayer.Car.carControllerScript != null)
+            LocalPlayer.Car.carControllerScript.enabled = false;
 
         if (MultiplayerSession.IsOnline)
         {
@@ -179,4 +209,18 @@ public class PauseMenu : MonoBehaviour
         GameSettings.Set(GameSettings.WindowMode, isFullscreen ? 1 : 2);
     }
 
+}
+
+/// <summary>Runs the pause menu's keys from outside the player's HUD (which is off while driving).</summary>
+public class PauseMenuKeys : MonoBehaviour
+{
+    public PauseMenu menu;
+
+    private void Update()
+    {
+        if (menu == null)
+            Destroy(gameObject);
+        else
+            menu.Tick();
+    }
 }

@@ -125,8 +125,7 @@ public class CrimeCompletion : MonoBehaviour
 
     private void FreezeControls()
     {
-        if (enterCarScript.isInCar)
-            enterCarScript.ExitCar();
+        HoldCar();
         fPShooting.CancelReload();
         fPShooting.enabled = false;
         fPController.enabled = false;
@@ -135,10 +134,7 @@ public class CrimeCompletion : MonoBehaviour
 
     private void ShowStop(int XP, int Credits, bool Incorrect, int tier, GameObject crime)
     {
-        if (enterCarScript.isInCar)
-        {
-            enterCarScript.ExitCar();
-        }
+        HoldCar();
         fPShooting.CancelReload();
 
         // Hide the stim "stunned" overlay in case the crime ended mid-stim
@@ -215,12 +211,25 @@ public class CrimeCompletion : MonoBehaviour
     }
 
     // Closing the results: controls and HUD back, cursor locked again
+    // In the car you stay in the car: the pedals just let go while the card is up
+    private void HoldCar()
+    {
+        if (enterCarScript != null && enterCarScript.isInCar && enterCarScript.carControllerScript != null)
+            enterCarScript.carControllerScript.enabled = false;
+    }
+
     private void HandBackControls()
     {
         if (this == null)
             return;
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
+        if (enterCarScript != null && enterCarScript.isInCar)
+        {
+            // Still driving: the car gets its controls back, the on-foot ones stay off
+            if (enterCarScript.carControllerScript != null) enterCarScript.carControllerScript.enabled = true;
+            return;
+        }
         if (fPShooting != null) fPShooting.enabled = true;
         if (fPController != null) fPController.enabled = true;
         if (playerHUD != null) playerHUD.SetActive(true);

@@ -398,6 +398,13 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
 - Headshots on the orcs (the city orcs that fight back): their rig has no humanoid avatar and the
   shot usually lands on the ragdoll's small head collider, so a headshot never counted. The head
   is now found by bone name, and hitting the head collider always counts.
+- Crime complete card while driving: you stay in the car (the car just lets go of the pedals
+  while the card is up, and you drive on after CONTINUE). Getting into a car while the card is up
+  is blocked; doing that used to leave you stuck in the car.
+- Pause works in the car: Escape opens the pause menu while driving (the car lets go of the pedals
+  until you resume). The pause menu lived on the on-foot HUD, which is switched off in the car, so
+  a small helper now listens for Escape. The DRIVING card shows ESC Pause instead of "Get out of
+  the car to pause".
 
 ---
 

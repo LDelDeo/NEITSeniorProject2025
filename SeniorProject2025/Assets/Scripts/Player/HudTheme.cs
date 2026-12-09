@@ -310,7 +310,7 @@ public class HudTheme : MonoBehaviour
 
         // CONTROLS, bottom left
         controlsCard = Card("DRIVING", new Vector2(0f, 0f), new Vector2(Pad, Pad), VitalsW, VitalsH, out _);
-        string[,] rows = { { "W", "S", "Gas / reverse" }, { "A", "D", "Steer" }, { "SPACE", "", "Brake" }, { "Q", "", "Lights and siren" }, { "E", "", "Get out" } };
+        string[,] rows = { { "W", "S", "Gas / reverse" }, { "A", "D", "Steer" }, { "SPACE", "", "Brake" }, { "Q", "", "Lights and siren" }, { "E", "", "Get out" }, { "ESC", "", "Pause" } };
         for (int i = 0; i < rows.GetLength(0); i++)
         {
             float y = -54f - i * 24f;
@@ -324,9 +324,8 @@ public class HudTheme : MonoBehaviour
             }
             Label(controlsCard, rows[i, 2], 17, new Vector2(Mathf.Max(x, 110f), y), 260f).color = Dim;
         }
-        Label(controlsCard, "Get out of the car to pause", 15, new Vector2(16f, -54f - rows.GetLength(0) * 24f), 360f).color = new Color(1f, 1f, 1f, 0.45f);
         // Space for the rows: the card grows to fit them
-        controlsCard.sizeDelta = new Vector2(VitalsW, 54f + (rows.GetLength(0) + 1) * 24f + 8f);
+        controlsCard.sizeDelta = new Vector2(VitalsW, 54f + rows.GetLength(0) * 24f + 8f);
 
         // CITY MAP, top left, while the big map is open (just the key to close it)
         mapCard = Card("CITY MAP", new Vector2(0f, 1f), new Vector2(Pad, -Pad), 300f, 300f, out _);

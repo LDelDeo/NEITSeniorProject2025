@@ -77,15 +77,13 @@ public class EnterCarScript : MonoBehaviour
             player.transform.rotation = car.transform.rotation * Quaternion.Euler(0, 180, 0);
 
             carYaw = car.transform.eulerAngles.y;
-
-            if (Input.GetKeyDown(KeyCode.Escape))
-            {
-                exitCarText.SetTrigger("PauseAttempt");
-            }
+            // (Escape pauses in the car now, so no more "get out to pause" flash)
         }
 
-        // If the player is in the trigger zone and presses the 'E' key
-        if (playerInTriggerZone && (Input.GetKeyDown(KeyCode.E) && !ChatBox.BlocksKeys) && !debugConsole.consoleOpen && !fpShooting.isInNoWeaponZone)
+        // If the player is in the trigger zone and presses the 'E' key. Not while paused or while a
+        // crime results card is up: getting in under the card left you stuck in the car.
+        if (playerInTriggerZone && (Input.GetKeyDown(KeyCode.E) && !ChatBox.BlocksKeys) && !debugConsole.consoleOpen && !fpShooting.isInNoWeaponZone
+            && !PauseMenu.IsPausedNow && !CrimeStoppedCard.AnyOpen && (isInCar || playerMovement.enabled))
         {
             if (!isInCar)
             {
