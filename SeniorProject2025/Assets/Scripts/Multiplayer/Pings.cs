@@ -81,7 +81,7 @@ public class Pings : MonoBehaviour
 
     private static bool CanPing =>
         LocalPlayer.Transform != null && !ChatBox.BlocksKeys && !PauseMenu.IsPausedNow && !OnlineOverlay.IsOpen
-        && !ProgressScreen.IsOpen && !OfficersScreen.IsOpen && !CrimeStoppedCard.AnyOpen && !Revive.IsDowned
+        && !ProgressScreen.IsOpen && !(OfficersScreen.IsOpen || StationScreen.IsOpen) && !CrimeStoppedCard.AnyOpen && !Revive.IsDowned
         && SceneManager.GetActiveScene().name == MultiplayerSession.GameScene;
 
     private void PingWhatYouSee()
@@ -221,7 +221,7 @@ public class Pings : MonoBehaviour
         if (Mouse.current != null && Mouse.current.middleButton.wasPressedThisFrame && CanPing)
             PingWhatYouSee();
 
-        bool hidden = PauseMenu.IsPausedNow || OnlineOverlay.IsOpen || ProgressScreen.IsOpen || OfficersScreen.IsOpen
+        bool hidden = PauseMenu.IsPausedNow || OnlineOverlay.IsOpen || ProgressScreen.IsOpen || (OfficersScreen.IsOpen || StationScreen.IsOpen)
                       || LocalPlayer.Transform == null;
         canvas.enabled = !hidden;
 

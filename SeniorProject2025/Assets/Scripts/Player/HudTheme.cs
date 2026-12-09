@@ -171,7 +171,7 @@ public class HudTheme : MonoBehaviour
                 action = Action(t.text);
                 break;
             }
-        if (PauseMenu.IsPausedNow || CrimeStoppedCard.AnyOpen || ProgressScreen.IsOpen || OfficersScreen.IsOpen)
+        if (PauseMenu.IsPausedNow || CrimeStoppedCard.AnyOpen || ProgressScreen.IsOpen || (OfficersScreen.IsOpen || StationScreen.IsOpen))
             action = null;
 
         if (action != null && promptCanvas == null)
@@ -238,7 +238,7 @@ public class HudTheme : MonoBehaviour
         bool footHud = hudCanvas != null && hudCanvas.gameObject.activeInHierarchy && hudCanvas.enabled;
         bool inCar = LocalPlayer.IsInCar;
         bool show = (footHud || carHud || mapOpen)
-                    && !PauseMenu.IsPausedNow && !ProgressScreen.IsOpen && !OfficersScreen.IsOpen && !OnlineOverlay.IsOpen && !CrimeStoppedCard.AnyOpen;
+                    && !PauseMenu.IsPausedNow && !ProgressScreen.IsOpen && !(OfficersScreen.IsOpen || StationScreen.IsOpen) && !OnlineOverlay.IsOpen && !CrimeStoppedCard.AnyOpen;
         if (canvas.gameObject.activeSelf != show)
             canvas.gameObject.SetActive(show);
         if (!show)

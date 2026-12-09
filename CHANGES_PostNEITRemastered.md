@@ -494,6 +494,35 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
   Tier timers are 40 / 70 / 110 s with a little randomness, and a due crime waits for room
   instead of being skipped. Bigger crimes get first pick. The Most Wanted event still forces its
   crime. All numbers are on the Crime Spawner in MainScene.
+- Districts, station and officers (the Schedule I style "something that grows"):
+  - Districts (Districts.cs): you start with Hannara on your beat; crimes only spawn at spawn points
+    in districts you've unlocked (each spawn point belongs to the district trigger it's in, or the
+    nearest one). Order: Hannara, DelDedria, Morgatelis, Colezaria. Hannara and DelDedria only get
+    Tier I-II crimes; Tier III needs Morgatelis or Colezaria. Reckless Driving needs DelDedria, the
+    Casino Heist needs Morgatelis. Locked districts are still open to drive around.
+  - Heat 0-100 per district (starts at 80): clearing a crime there cools it (-6 / -10 / -16 by tier,
+    half if done the wrong way), a crime left sitting over 3 minutes warms it, and with no officer
+    on duty there it creeps back up to 60 (1 a minute). Hotter districts get more of the crimes. At 0
+    a district is Cleaned Up: one-time bonus ($400 / $800 / $1,500 / $2,500).
+  - The next district opens by itself once the previous one is under 40 Heat and the station is
+    the right level.
+  - Station levels (Station.cs) 1-5: Rookie Office, Precinct ($600, player level 2), Division HQ
+    ($2,000, level 4), Metro HQ ($6,000, level 6), City Command ($15,000, level 8). Officer slots
+    1/2/3/4/6, opens districts 2-4, Metro HQ adds +20% pay for crimes you stop, City Command halves
+    officers' time on scene.
+  - PRECINCT screen (StationScreen.cs): a third card at the upgrade NPC next to Skill Tree and
+    Police Officers: station level, perks, the upgrade button, and the four districts with Heat
+    bars and what opens each one.
+  - The "entering district" banner shows the district's Heat under its name (or "Not on your beat
+    yet"); the map tints each district by Heat (grey when locked).
+  - Officers: each officer is assigned to a district (arrows on their card) and only takes crimes
+    there, now any tier up to their own (pay follows the crime's tier). They leave Tier III crimes in
+    a district above 50 Heat to you. Hiring needs a free station slot. Wages each in-game day (5 min)
+    for officers on duty: $40 / $90 / $180; if you can't pay, they go off duty.
+  - Online: the host's districts and station are the squad's (NetworkPlayer.PrecinctState); each
+    officer's district is shared with the squad. Only the host can upgrade the station.
+  - Old saves: districts your level already reached are opened and the station is set to match, so
+    nobody loses crimes they had. A new career starts in Hannara.
 
 ---
 

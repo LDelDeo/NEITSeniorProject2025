@@ -52,8 +52,23 @@ public class MusicManager : MonoBehaviour
         if (lastBanner.TryGetValue(cityName, out float shownAt) && Time.time - shownAt < BannerCooldown)
             return;
         lastBanner[cityName] = Time.time;
-        cityNameText.text = cityName;
+        cityNameText.text = cityName + DistrictLine(cityName);
         anim.SetTrigger("enteringCity");
+    }
+
+    // Under the name: the district's Heat, or that it isn't on your beat yet
+    private static string DistrictLine(string cityName)
+    {
+        int d = System.Array.IndexOf(Districts.Names, cityName);
+        if (d < 0)
+            return "";
+        if (!Districts.IsUnlocked(d))
+            return "\n<size=40%><color=#bbb>Not on your beat yet</color></size>";
+        if (Districts.IsCleanedUp(d))
+            return "\n<size=40%><color=#7f7>Cleaned up</color></size>";
+        float heat = Districts.Heat(d);
+        string hex = ColorUtility.ToHtmlStringRGB(StationScreen.HeatColor(heat));
+        return "\n<size=40%><color=#" + hex + ">Heat " + heat.ToString("0") + "</color></size>";
     }
 
     private const float BannerCooldown = 30f;

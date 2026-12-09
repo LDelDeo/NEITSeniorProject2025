@@ -84,7 +84,7 @@ public class PauseMenu : MonoBehaviour
         // (Escape while typing in the chat just closes the chat, and on the settings screen it
         // goes back to the options)
         if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame && !ChatBox.BlocksKeys
-            && !SettingsScreen.BlocksEscape && !ProgressScreen.BlocksEscape && !OfficersScreen.BlocksEscape)
+            && !SettingsScreen.BlocksEscape && !ProgressScreen.BlocksEscape && !OfficersScreen.BlocksEscape && !StationScreen.BlocksEscape)
         {
             if (isPaused) Resume();
             else Pause();

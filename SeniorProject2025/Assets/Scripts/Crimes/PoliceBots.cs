@@ -38,8 +38,92 @@ public static class PoliceBots
     private static readonly float[] WorkTimes = { 8f, 15f, 25f };    // seconds on scene
 
     public static int HireCost(int tier) => Costs[tier - 1];
+
+    /// <summary>The tier of a crime from its tag (fallback if it isn't one of the tiered crimes).</summary>
+    public static int TierOfTag(string tag, int fallback)
+    {
+        for (int t = 0; t < TierTags.Length; t++)
+            if (System.Array.IndexOf(TierTags[t], tag) >= 0)
+                return t + 1;
+        return fallback;
+    }
     public static int RequiredLevel(int tier) => Levels[tier - 1];
-    public static float WorkSeconds(int tier) => WorkTimes[tier - 1];
+    public static float WorkSeconds(int tier) => WorkTimes[tier - 1] * Station.OfficerWorkMultiplier;
+
+    // ---------------------------------------------------------------- Districts and wages
+
+    private static readonly int[] Wages = { 40, 90, 180 };              // credits per in-game day, on duty only
+    public const float DaySeconds = 300f;                                // LightingManager's day length
+
+    public static int Wage(int tier) => Wages[tier - 1];
+
+    /// <summary>The district this officer patrols (only crimes there, up to their tier).</summary>
+    public static int DistrictOf(int tier) => Mathf.Clamp(GameSave.GetInt("PoliceBotDistrict" + tier, Districts.Hannara), 0, Districts.Count - 1);
+
+    public static void SetDistrict(int tier, int district)
+    {
+        GameSave.SetInt("PoliceBotDistrict" + tier, Mathf.Clamp(district, 0, Districts.Count - 1));
+        GameSave.Save();
+        SyncLocal();
+    }
+
+    /// <summary>The station has room for another officer (online: counts the whole squad's).</summary>
+    public static bool HasFreeSlot
+    {
+        get
+        {
+            int used = 0;
+            for (int t = 1; t <= Tiers; t++)
+                if (IsHired(t) || TeammateOwner(t) != null) used++;
+            return used < Station.OfficerSlots;
+        }
+    }
+
+    /// <summary>On-duty officers in the squad patrolling a district (stops its Heat creeping up).</summary>
+    public static int OnDutyIn(int district)
+    {
+        int n = 0;
+        for (int t = 1; t <= Tiers; t++)
+        {
+            if (OnDuty(t) && DistrictOf(t) == district) { n++; continue; }
+            if (!MultiplayerSession.IsOnline) continue;
+            foreach (NetworkPlayer np in NetworkPlayer.All)
+                if (np != null && np.IsSpawned && !np.IsOwner && np.OfficerOnDuty(t) && np.OfficerDistrict(t) == district)
+                    n++;
+        }
+        return n;
+    }
+
+    private static float wageTimer = -1f;
+
+    /// <summary>Every in-game day, pay your on-duty officers. Can't pay: they go off duty.</summary>
+    public static void TickWages(float dt)
+    {
+        if (wageTimer < 0f) wageTimer = DaySeconds;
+        if ((wageTimer -= dt) > 0f)
+            return;
+        wageTimer = DaySeconds;
+        PlayerData data = LocalPlayer.Data;
+        if (data == null)
+            return;
+        int total = 0;
+        for (int t = 1; t <= Tiers; t++)
+        {
+            if (!OnDuty(t)) continue;
+            if (data.credits >= Wage(t))
+            {
+                data.SpendCredits(Wage(t));
+                total += Wage(t);
+            }
+            else
+            {
+                SetDuty(t, false);
+                MultiplayerToast.Show("Couldn't pay " + NameOf(t) + "'s wage ($" + Wage(t) + "). They went off duty.");
+            }
+        }
+        if (total > 0)
+            MultiplayerToast.Show("Paid officer wages: -$" + total);
+    }
 
     public static bool IsHired(int tier) => GameSave.GetInt("PoliceBotHired" + tier, 0) == 1;
     public static bool OnDuty(int tier) => IsHired(tier) && GameSave.GetInt("PoliceBotDuty" + tier, 1) == 1;
@@ -57,7 +141,7 @@ public static class PoliceBots
 
     public static bool TryHire(int tier, PlayerData data)
     {
-        if (IsHired(tier) || data == null || data.level < RequiredLevel(tier) || data.credits < HireCost(tier))
+        if (IsHired(tier) || data == null || data.level < RequiredLevel(tier) || data.credits < HireCost(tier) || !HasFreeSlot)
             return false;
         if (TeammateOwner(tier) != null)
             return false; // one per squad
@@ -114,7 +198,7 @@ public static class PoliceBots
 
     // ---------------------------------------------------------------- Squad (online)
 
-    /// <summary>Bits 0-2: hired Tier I-III. Bits 3-5: on duty.</summary>
+    /// <summary>Bits 0-2: hired Tier I-III. Bits 3-5: on duty. Bits 6-11: each one's district (2 bits).</summary>
     public static int LocalState
     {
         get
@@ -124,6 +208,7 @@ public static class PoliceBots
             {
                 if (IsHired(t)) s |= 1 << (t - 1);
                 if (OnDuty(t)) s |= 1 << (t + 2);
+                s |= (DistrictOf(t) & 0x3) << (6 + 2 * (t - 1));
             }
             return s;
         }
@@ -208,6 +293,7 @@ public static class PoliceBots
             GameSave.DeleteKey("PoliceBotHired" + t);
             GameSave.DeleteKey("PoliceBotDuty" + t);
             GameSave.DeleteKey("PoliceBotLook" + t);
+            GameSave.DeleteKey("PoliceBotDistrict" + t);
         }
         GameSave.DeleteKey("PoliceBots");
         GameSave.DeleteKey("PoliceBotsDuty");
@@ -264,6 +350,7 @@ public class PoliceDispatch : MonoBehaviour
 
     private void Update()
     {
+        PoliceBots.TickWages(Time.deltaTime);
         if ((checkTimer -= Time.deltaTime) > 0f)
             return;
         checkTimer = 2f;
@@ -274,18 +361,23 @@ public class PoliceDispatch : MonoBehaviour
 
         for (int tier = 1; tier <= PoliceBots.Tiers; tier++)
         {
-            if (busy[tier] != null || !OnDutyInSquad(tier, out int look, out string whose))
+            if (busy[tier] != null || !OnDutyInSquad(tier, out int look, out string whose, out int district))
                 continue;
 
-            // The nearest free crime of this tier
+            // The nearest free crime in their district, up to their tier. Big crimes in a hot
+            // district are left for the players.
             GameObject best = null;
             float bestSq = float.MaxValue;
             Vector3 from = StationPosition();
-            foreach (string tag in PoliceBots.TierTags[tier - 1])
+            for (int crimeTier = 1; crimeTier <= tier; crimeTier++)
+            foreach (string tag in PoliceBots.TierTags[crimeTier - 1])
             {
+                if (crimeTier == 3 && Districts.Heat(district) > 50f)
+                    continue;
                 foreach (GameObject crime in GameObject.FindGameObjectsWithTag(tag))
                 {
-                    if (crime == null || PoliceBotCar.IsAssigned(crime) || PlayerNear(crime.transform.position))
+                    if (crime == null || PoliceBotCar.IsAssigned(crime) || PlayerNear(crime.transform.position)
+                        || Districts.Of(crime.transform.position) != district)
                         continue;
                     float d = (crime.transform.position - from).sqrMagnitude;
                     if (d < bestSq) { bestSq = d; best = crime; }
@@ -297,10 +389,11 @@ public class PoliceDispatch : MonoBehaviour
     }
 
     // This tier's officer, if anyone in the squad has one on duty: yours first, then a teammate's
-    private static bool OnDutyInSquad(int tier, out int look, out string whose)
+    private static bool OnDutyInSquad(int tier, out int look, out string whose, out int district)
     {
         look = PoliceBots.LookOf(tier);
         whose = "";
+        district = PoliceBots.DistrictOf(tier);
         if (PoliceBots.OnDuty(tier))
             return true;
         if (!MultiplayerSession.IsOnline)
@@ -311,6 +404,7 @@ public class PoliceDispatch : MonoBehaviour
                 continue;
             look = np.OfficerLookOf(tier);
             whose = PoliceBots.PlayerName(np);
+            district = np.OfficerDistrict(tier);
             return true;
         }
         return false;
@@ -727,14 +821,17 @@ public class PoliceBotCar : MonoBehaviour
         if (crime != null)
         {
             string what = CrimesHud.NameForTag(crime.tag);
+            string crimeTag = crime.tag;
             RemoveCrime(crime);
 
             CrimeCompletion completion = FindFirstObjectByType<CrimeCompletion>();
             if (completion != null)
             {
                 // The officer's pay (half the crime's), split evenly between everyone in the squad
-                int fullXP = Tier == 3 ? completion.tierThreeXP : Tier == 2 ? completion.tierTwoXP : completion.tierOneXP;
-                int fullCredits = Tier == 3 ? completion.tierThreeCredits : Tier == 2 ? completion.tierTwoCredits : completion.tierOneCredits;
+                // Paid by the crime's tier (a Tier III officer on a parking ticket earns parking-ticket money)
+                int crimeTier = PoliceBots.TierOfTag(crimeTag, Tier);
+                int fullXP = crimeTier == 3 ? completion.tierThreeXP : crimeTier == 2 ? completion.tierTwoXP : completion.tierOneXP;
+                int fullCredits = crimeTier == 3 ? completion.tierThreeCredits : crimeTier == 2 ? completion.tierTwoCredits : completion.tierOneCredits;
                 int split = PoliceBots.SquadSize;
                 int xp = Mathf.RoundToInt(fullXP * PoliceBots.PayShare / split);
                 int credits = Mathf.RoundToInt(fullCredits * PoliceBots.PayShare / split);

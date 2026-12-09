@@ -64,6 +64,7 @@ public class CrimeSpawner : MonoBehaviour
         public string key;
         public GameObject prefab;
         public GameObject[] locations;
+        public List<int> allowed; // spawn points inside districts on your beat
     }
 
     /// <summary>The city's spawner (online, teammates build the host's crimes through it).</summary>
@@ -106,6 +107,7 @@ public class CrimeSpawner : MonoBehaviour
             return;
 
         CityEvents.Tick(this, Time.deltaTime);
+        Districts.Tick(Time.deltaTime);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         // Testing: F6 starts the next city event now
         // F7 starts a casino heist, F8 a pursuit (ignoring level)
@@ -202,8 +204,8 @@ public class CrimeSpawner : MonoBehaviour
         candidates.Clear();
         if (tier == 3)
         {
-            AddIfAvailable("ArmedRobbery", armedRobberyPrefab, armedRobberyLocations, "crimeFive", 6);
-            AddIfAvailable("BombPlant", bombPlantPrefab, bombPlantLocations, "crimeSix", 7);
+            AddIfAvailable("ArmedRobbery", armedRobberyPrefab, armedRobberyLocations, "crimeFive", 6, 3);
+            AddIfAvailable("BombPlant", bombPlantPrefab, bombPlantLocations, "crimeSix", 7, 3);
         }
         bool any = candidates.Count > 0;
         candidates.Clear();
@@ -227,23 +229,23 @@ public class CrimeSpawner : MonoBehaviour
         switch (tier)
         {
             case 1:
-                AddIfAvailable("IllegalParking", illegalParkedCarPrefab, illegalParkedCarLocations, "crimeOne", 1);
-                AddIfAvailable("Graffiti", graffitiPrefab, graffitiLocations, "crimeTwo", 2);
+                AddIfAvailable("IllegalParking", illegalParkedCarPrefab, illegalParkedCarLocations, "crimeOne", 1, 1);
+                AddIfAvailable("Graffiti", graffitiPrefab, graffitiLocations, "crimeTwo", 2, 1);
                 break;
 
             case 2:
-                AddIfAvailable("Vandalism", vandalismPrefab, vandalismLocations, "crimeSeven", 3);
-                AddIfAvailable("StreetFight", streetFightPrefab, streetFightLocations, "crimeThree", 4);
-                AddIfAvailable("DrugDeal", drugDealPrefab, drugDealLocations, "crimeFour", 5);
-                if (UnlockedLevel() >= PursuitCrime.RequiredLevel && !PursuitCrime.AnyActive)
+                AddIfAvailable("Vandalism", vandalismPrefab, vandalismLocations, "crimeSeven", 3, 2);
+                AddIfAvailable("StreetFight", streetFightPrefab, streetFightLocations, "crimeThree", 4, 2);
+                AddIfAvailable("DrugDeal", drugDealPrefab, drugDealLocations, "crimeFour", 5, 2);
+                if (UnlockedLevel() >= PursuitCrime.RequiredLevel && !PursuitCrime.AnyActive && Districts.IsUnlocked(Districts.DelDedria))
                     candidates.Add(new CrimeOption { key = PursuitCrime.Key });
                 break;
 
             case 3:
-                AddIfAvailable("ArmedRobbery", armedRobberyPrefab, armedRobberyLocations, "crimeFive", 6);
-                AddIfAvailable("BombPlant", bombPlantPrefab, bombPlantLocations, "crimeSix", 7);
+                AddIfAvailable("ArmedRobbery", armedRobberyPrefab, armedRobberyLocations, "crimeFive", 6, 3);
+                AddIfAvailable("BombPlant", bombPlantPrefab, bombPlantLocations, "crimeSix", 7, 3);
                 // Tier 4: a rare casino heist for the whole team
-                if (UnlockedLevel() >= CasinoHeist.RequiredLevel && !CasinoHeist.AnyActive && Random.value < 0.35f)
+                if (UnlockedLevel() >= CasinoHeist.RequiredLevel && !CasinoHeist.AnyActive && Districts.IsUnlocked(Districts.Morgatelis) && Random.value < 0.35f)
                     candidates.Add(new CrimeOption { key = CasinoHeist.Key });
                 break;
         }
@@ -271,10 +273,11 @@ public class CrimeSpawner : MonoBehaviour
         }
         else
         {
-            location = Random.Range(0, chosen.locations.Length);
+            location = PickLocation(chosen, tier);
             crime = Instantiate(chosen.prefab, chosen.locations[location].transform.position, Quaternion.identity);
         }
         CrimeNet.HostSpawned(crime, chosen.key, location); // online: teammates get the same crime
+        Districts.Track(crime, tier);
 
         if (playSound && crimeSpawnerAudioSource != null)
             crimeSpawnerAudioSource.PlayOneShot(spawnCrimeSound, 1.5f);
@@ -282,7 +285,7 @@ public class CrimeSpawner : MonoBehaviour
     }
 
     // A crime can spawn if the player is a high enough level and it isn't already running
-    private void AddIfAvailable(string key, GameObject prefab, GameObject[] locations, string crimeTag, int requiredLevel)
+    private void AddIfAvailable(string key, GameObject prefab, GameObject[] locations, string crimeTag, int requiredLevel, int tier)
     {
         if (prefab == null || locations == null || locations.Length == 0)
             return;
@@ -290,7 +293,31 @@ public class CrimeSpawner : MonoBehaviour
         if (UnlockedLevel() < requiredLevel || isCrimeActive(crimeTag))
             return;
 
-        candidates.Add(new CrimeOption { key = key, prefab = prefab, locations = locations });
+        // Only spawn points in districts on your beat (that allow crimes this big)
+        var allowed = new List<int>();
+        for (int i = 0; i < locations.Length; i++)
+            if (locations[i] != null && Districts.SpawnWeight(Districts.Of(locations[i].transform.position), tier) > 0f)
+                allowed.Add(i);
+        if (allowed.Count == 0)
+            return;
+
+        candidates.Add(new CrimeOption { key = key, prefab = prefab, locations = locations, allowed = allowed });
+    }
+
+    // Hotter districts get more of the crimes
+    private static int PickLocation(CrimeOption option, int tier)
+    {
+        float total = 0f;
+        foreach (int i in option.allowed)
+            total += Districts.SpawnWeight(Districts.Of(option.locations[i].transform.position), tier);
+        float roll = Random.value * total;
+        foreach (int i in option.allowed)
+        {
+            roll -= Districts.SpawnWeight(Districts.Of(option.locations[i].transform.position), tier);
+            if (roll <= 0f)
+                return i;
+        }
+        return option.allowed[option.allowed.Count - 1];
     }
 
     // Online, the highest level in the room unlocks crimes for everyone

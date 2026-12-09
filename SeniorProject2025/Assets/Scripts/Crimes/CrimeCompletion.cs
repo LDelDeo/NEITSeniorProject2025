@@ -64,8 +64,10 @@ public class CrimeCompletion : MonoBehaviour
         if (applyCityEvent && !Incorrect)
         {
             XP = Mathf.RoundToInt(XP * CityEvents.XPMultiplier);
-            Credits = Mathf.RoundToInt(Credits * CityEvents.CreditMultiplier(tier));
+            Credits = Mathf.RoundToInt(Credits * CityEvents.CreditMultiplier(tier) * Station.PayMultiplier); // holding cells
         }
+        if (Incorrect)
+            Districts.MarkIncorrect(crime); // only cools the district half as much
 
         recentStop = new Stop { xp = XP, credits = Credits, incorrect = Incorrect, tier = tier, frame = Time.frameCount };
         hasRecentStop = true;

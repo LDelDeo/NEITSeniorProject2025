@@ -40,6 +40,8 @@ public class OfficersScreen : MonoBehaviour
     private readonly TextMeshProUGUI[] status = new TextMeshProUGUI[PoliceBots.Tiers + 1];
     private readonly Button[] action = new Button[PoliceBots.Tiers + 1];
     private readonly Image[] dutyLight = new Image[PoliceBots.Tiers + 1];
+    private readonly TextMeshProUGUI[] districtName = new TextMeshProUGUI[PoliceBots.Tiers + 1];
+    private readonly Button[] districtLeft = new Button[PoliceBots.Tiers + 1], districtRight = new Button[PoliceBots.Tiers + 1];
 
     private enum Part { Skin, Shirt, Pants }
     private readonly TextMeshProUGUI[] partName = new TextMeshProUGUI[3];
@@ -179,7 +181,7 @@ public class OfficersScreen : MonoBehaviour
         title.fontStyle = FontStyles.Bold;
         string info = MultiplayerSession.IsOnline
             ? "One of each officer per squad. Whoever buys it keeps it, and its pay is split evenly between everyone."
-            : "On duty, they drive out and clear crimes of their tier for half pay.";
+            : "On duty, they patrol their district and clear crimes up to their tier for half pay. Wages are paid each day.";
         RuntimeUI.Text("Info", bar.transform, info, 20, new Vector2(0.5f, 0.5f), new Vector2(120f, 0f), new Vector2(760f, 60f)).color = new Color(1f, 1f, 1f, 0.6f);
         credits = RuntimeUI.Text("Credits", bar.transform, "", 40, new Vector2(1f, 0.5f), new Vector2(-200f, 0f), new Vector2(360f, 60f), TextAlignmentOptions.Right);
         credits.color = Gold;
@@ -209,13 +211,18 @@ public class OfficersScreen : MonoBehaviour
         RuntimeUI.Text("Sub", choice, "What do you want to look at?", 24, new Vector2(0.5f, 0.5f), new Vector2(0f, 195f), new Vector2(1000f, 40f))
             .color = new Color(1f, 1f, 1f, 0.6f);
 
-        ChoiceCard("SKILL TREE", "Firearm, baton, vitality and ammo upgrades.", new Color(1f, 0.80f, 0.25f), -270f, () =>
+        ChoiceCard("SKILL TREE", "Firearm, baton, vitality and ammo upgrades.", new Color(1f, 0.80f, 0.25f), -540f, () =>
         {
             System.Action go = toSkillTree;
             Close();
             go?.Invoke();
         });
-        ChoiceCard("POLICE OFFICERS", "Hire officers, send them on duty, pick their looks.", new Color(0.25f, 0.45f, 1f), 270f, () =>
+        ChoiceCard("PRECINCT", "Upgrade your station, see each district's Heat and what opens next.", new Color(0.45f, 0.85f, 0.5f), 0f, () =>
+        {
+            Close();
+            StationScreen.Open();
+        });
+        ChoiceCard("POLICE OFFICERS", "Hire officers, send them on duty, pick their looks.", new Color(0.25f, 0.45f, 1f), 540f, () =>
         {
             PlayClip(MultiplayerUIStyle.Current.resultsTick);
             ShowOfficers();
@@ -274,12 +281,22 @@ public class OfficersScreen : MonoBehaviour
         name.fontStyle = FontStyles.Bold;
         RuntimeUI.Text("Role", c.transform, "TIER " + CrimesHud.TierLabel(tier) + " OFFICER", 20, new Vector2(0f, 1f), new Vector2(330f, -74f), new Vector2(330f, 30f), TextAlignmentOptions.Left)
             .color = tc;
-        RuntimeUI.Text("Handles", c.transform, "Handles " + PoliceBots.TierCrimes[tier - 1] + "  |  " + PoliceBots.WorkSeconds(tier).ToString("0") + "s on scene", 19,
+        RuntimeUI.Text("Handles", c.transform, "Handles Tier " + (tier == 1 ? "I" : "I-" + CrimesHud.TierLabel(tier)) + " crimes in their district  |  " + PoliceBots.WorkSeconds(tier).ToString("0") + "s on scene", 19,
             new Vector2(0f, 1f), new Vector2(340f, -116f), new Vector2(620f, 30f), TextAlignmentOptions.Left).color = new Color(1f, 1f, 1f, 0.7f);
 
         dutyLight[tier] = RuntimeUI.Panel("DutyLight", c.transform, new Vector2(0f, 0f), new Vector2(42f, 40f), new Vector2(16f, 16f), OffColor);
         dutyLight[tier].raycastTarget = false;
         status[tier] = RuntimeUI.Text("Status", c.transform, "", 22, new Vector2(0f, 0f), new Vector2(230f, 40f), new Vector2(340f, 36f), TextAlignmentOptions.Left);
+
+        // Which district they patrol
+        Image drow = RuntimeUI.Panel("District", c.transform, new Vector2(1f, 1f), new Vector2(-150f, -42f), new Vector2(260f, 46f), RowColor);
+        drow.raycastTarget = false;
+        districtLeft[tier] = RuntimeUI.Button("Left", drow.transform, "<", new Vector2(0f, 0.5f), new Vector2(22f, 0f), new Vector2(40f, 40f), () => StepDistrict(t, -1));
+        districtRight[tier] = RuntimeUI.Button("Right", drow.transform, ">", new Vector2(1f, 0.5f), new Vector2(-22f, 0f), new Vector2(40f, 40f), () => StepDistrict(t, 1));
+        districtLeft[tier].GetComponentInChildren<TextMeshProUGUI>().fontSize = 26;
+        districtRight[tier].GetComponentInChildren<TextMeshProUGUI>().fontSize = 26;
+        districtName[tier] = RuntimeUI.Text("Name", drow.transform, "", 20, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(170f, 40f));
+        districtName[tier].fontStyle = FontStyles.Bold;
 
         action[tier] = RuntimeUI.Button("Action", c.transform, "", new Vector2(1f, 0f), new Vector2(-150f, 42f), new Vector2(260f, 54f), () => Press(t));
         action[tier].GetComponentInChildren<TextMeshProUGUI>().fontSize = 22;
@@ -371,6 +388,24 @@ public class OfficersScreen : MonoBehaviour
         Refresh();
     }
 
+    // Next/previous district that's on your beat
+    private void StepDistrict(int tier, int dir)
+    {
+        Select(tier);
+        if (TeammateHas(tier, out _) || !PoliceBots.IsHired(tier))
+            return;
+        int d = PoliceBots.DistrictOf(tier);
+        for (int i = 0; i < Districts.Count; i++)
+        {
+            d = Wrap(d + dir, Districts.Count);
+            if (Districts.IsUnlocked(d))
+                break;
+        }
+        PoliceBots.SetDistrict(tier, d);
+        PlayClip(MultiplayerUIStyle.Current.resultsTick);
+        Refresh();
+    }
+
     private void Step(Part part, int dir)
     {
         if (TeammateHas(selected, out _))
@@ -409,6 +444,12 @@ public class OfficersScreen : MonoBehaviour
 
         for (int tier = 1; tier <= PoliceBots.Tiers; tier++)
         {
+            bool mine = PoliceBots.IsHired(tier) && !TeammateHas(tier, out _);
+            int district = TeammateHas(tier, out NetworkPlayer patrolOwner) ? patrolOwner.OfficerDistrict(tier) : PoliceBots.DistrictOf(tier);
+            districtName[tier].text = Districts.Names[district].ToUpperInvariant();
+            districtName[tier].color = Districts.Colors[district];
+            districtLeft[tier].interactable = districtRight[tier].interactable = mine && Districts.IsUnlocked(1);
+
             TextMeshProUGUI label = action[tier].GetComponentInChildren<TextMeshProUGUI>();
             if (TeammateHas(tier, out NetworkPlayer owner))
             {
@@ -422,16 +463,18 @@ public class OfficersScreen : MonoBehaviour
             else if (!PoliceBots.IsHired(tier))
             {
                 bool levelOk = level >= PoliceBots.RequiredLevel(tier);
-                status[tier].text = levelOk ? "NOT HIRED" : "UNLOCKS AT LEVEL " + PoliceBots.RequiredLevel(tier);
+                bool slotOk = PoliceBots.HasFreeSlot;
+                status[tier].text = !levelOk ? "UNLOCKS AT LEVEL " + PoliceBots.RequiredLevel(tier)
+                    : !slotOk ? "NO FREE SLOT (UPGRADE STATION)" : "NOT HIRED";
                 status[tier].color = OffColor;
                 dutyLight[tier].color = OffColor;
                 label.text = "HIRE  $" + PoliceBots.HireCost(tier).ToString("N0");
-                action[tier].interactable = levelOk && data != null && data.credits >= PoliceBots.HireCost(tier);
+                action[tier].interactable = levelOk && slotOk && data != null && data.credits >= PoliceBots.HireCost(tier);
             }
             else
             {
                 bool on = PoliceBots.OnDuty(tier);
-                status[tier].text = on ? "ON DUTY" : "OFF DUTY";
+                status[tier].text = on ? "ON DUTY  $" + PoliceBots.Wage(tier) + "/DAY" : "OFF DUTY";
                 status[tier].color = on ? OnColor : OffColor;
                 bool blink = Mathf.Repeat(Time.unscaledTime * 2f, 1f) < 0.5f;
                 dutyLight[tier].color = on ? (blink ? new Color(0.95f, 0.2f, 0.2f) : new Color(0.25f, 0.45f, 1f)) : OffColor;

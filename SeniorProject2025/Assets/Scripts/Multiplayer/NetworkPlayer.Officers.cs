@@ -18,6 +18,7 @@ public partial class NetworkPlayer
 
     public bool HasOfficer(int tier) => (Officers.Value & (1 << (tier - 1))) != 0;
     public bool OfficerOnDuty(int tier) => HasOfficer(tier) && (Officers.Value & (1 << (tier + 2))) != 0;
+    public int OfficerDistrict(int tier) => (Officers.Value >> (6 + 2 * (tier - 1))) & 0x3;
     public int OfficerLookOf(int tier) => PoliceBots.Expand((OfficerLooks.Value >> (10 * (tier - 1))) & 0x3FF);
 
     // Host -> everyone else: an officer cleared a crime, here's your share

@@ -29,7 +29,7 @@ public class EnterUpgradeScene : MonoBehaviour
             // The player upgrades NPC asks first: skill tree (this scene) or police officers
             if (gameScene != null && gameScene.Contains("Upgrade"))
             {
-                if (!OfficersScreen.IsOpen && !PauseMenu.IsPausedNow)
+                if (!(OfficersScreen.IsOpen || StationScreen.IsOpen) && !PauseMenu.IsPausedNow)
                     OfficersScreen.OpenChoice(() => isLoading = SceneHelper.SaveAndLoadScene(gameScene));
                 return;
             }
