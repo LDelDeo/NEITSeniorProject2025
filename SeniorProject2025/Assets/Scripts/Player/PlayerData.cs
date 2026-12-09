@@ -125,14 +125,12 @@ public class PlayerData : MonoBehaviour
         // Recalculate the requirement every loop, otherwise a big XP reward
         // levels you up several times using the old (cheaper) requirement
         CheckCurrentLvl();
-        int levelBefore = level;
         while (xp >= xpToNextLevel)
         {
             xp -= xpToNextLevel;
             level++;
             CheckCurrentLvl();
         }
-        Progression.OnLevelUp(levelBefore, level);
 
         GameSave.SetInt("Level", level);
         GameSave.SetInt("XP", xp);

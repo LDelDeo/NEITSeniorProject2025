@@ -4,7 +4,7 @@ using UnityEngine;
 /// Police ranks from your level, each with a passive perk that stays once you reach it:
 ///   Officer (1), Detective (5): faster reloads, Sergeant (10): half-price medical bills,
 ///   Chief (15): better casino odds (roulette and slots).
-/// Promotions show in the level-up popup (Progression.OnLevelUp); every rank is on the CAREER screen.
+/// Every rank and perk is on the CAREER screen (C, or the pause menu).
 /// </summary>
 public static class Ranks
 {

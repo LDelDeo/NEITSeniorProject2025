@@ -24,6 +24,7 @@ public class ObjectivesList : MonoBehaviour
     void Start()
     {
         CrimesHud.Ensure(gameObject);
+        CompassHud.Ensure(gameObject);
         foreach (GameObject entry in new[] { objectiveIP, objectiveG, objectiveA, objectiveDD, objectiveV, objectiveAR, objectiveBP })
         {
             // Hide only the old list's container: the crime complete screen is also put on this

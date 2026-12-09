@@ -72,6 +72,14 @@ public class CrimesHud : MonoBehaviour
     private readonly List<(GameObject crime, string name, int tier)> found = new List<(GameObject, string, int)>();
     private float scanTimer;
 
+    private static CrimesHud current;
+
+    /// <summary>The crimes going on right now (crime, name, tier), as last scanned.</summary>
+    public static IReadOnlyList<(GameObject crime, string name, int tier)> Found =>
+        current != null ? current.found : (IReadOnlyList<(GameObject, string, int)>)System.Array.Empty<(GameObject, string, int)>();
+
+    private void OnEnable() => current = this;
+
     public static void Ensure(GameObject host)
     {
         if (host.GetComponent<CrimesHud>() == null)

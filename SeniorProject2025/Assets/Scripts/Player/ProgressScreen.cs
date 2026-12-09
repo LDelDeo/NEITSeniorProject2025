@@ -6,7 +6,7 @@ using UnityEngine.UI;
 
 /// <summary>
 /// Everything you unlock by levelling up, in one place: the ranks and their perks, and the crimes
-/// each level opens up. Used by the CAREER screen and the level-up popup.
+/// each level opens up. Used by the CAREER screen.
 /// </summary>
 public static class Progression
 {
@@ -39,107 +39,6 @@ public static class Progression
 
     public static string TierTag(int tier) =>
         "<color=#" + ColorUtility.ToHtmlStringRGB(CrimesHud.TierColor(tier)) + ">[" + CrimesHud.TierLabel(tier) + "]</color>";
-
-    /// <summary>Called after a level up: pops up the new level and everything it unlocked.</summary>
-    public static void OnLevelUp(int before, int after)
-    {
-        if (after <= before)
-            return;
-
-        var lines = new List<string>();
-        Ranks.Rank oldRank = Ranks.For(before), newRank = Ranks.For(after);
-        if (newRank > oldRank)
-            lines.Add("<color=#FFD54A>PROMOTED TO " + Ranks.Name(newRank).ToUpper() + "</color>   <size=85%>Perk: " + Ranks.PerkText(newRank) + "</size>");
-        foreach (CrimeUnlock c in Crimes)
-            if (c.Level > before && c.Level <= after)
-                lines.Add("NEW CRIME   " + TierTag(c.tier) + " " + c.name);
-
-        UnlockPopup.Show(after, lines);
-    }
-}
-
-/// <summary>
-/// "LEVEL 6" card that drops in at the top of the screen with what you just unlocked. Doesn't
-/// block anything, and queues up if you level twice in a row.
-/// </summary>
-public class UnlockPopup : MonoBehaviour
-{
-    private static UnlockPopup instance;
-    private readonly Queue<(int level, List<string> lines)> queue = new Queue<(int, List<string>)>();
-
-    private Canvas canvas;
-    private CanvasGroup group;
-    private RectTransform card;
-    private TextMeshProUGUI title, body;
-    private float shownFor = -1f;
-    private const float Hold = 6f;
-
-    public static void Show(int level, List<string> lines)
-    {
-        if (instance == null)
-        {
-            var go = new GameObject("UnlockPopup");
-            DontDestroyOnLoad(go);
-            instance = go.AddComponent<UnlockPopup>();
-        }
-        instance.queue.Enqueue((level, lines));
-    }
-
-    private void Build()
-    {
-        canvas = RuntimeUI.CreateOverlayCanvas("UnlockPopupCanvas", 945);
-        canvas.transform.SetParent(transform, false);
-        group = canvas.gameObject.AddComponent<CanvasGroup>();
-        group.blocksRaycasts = false;
-        group.interactable = false;
-
-        Image bg = RuntimeUI.Panel("Card", canvas.transform, new Vector2(0.5f, 1f), new Vector2(0f, -150f), new Vector2(640f, 200f), RuntimeUI.PanelColor);
-        card = bg.rectTransform;
-        Image stripe = RuntimeUI.Panel("Stripe", bg.transform, new Vector2(0.5f, 1f), new Vector2(0f, -3f), new Vector2(640f, 6f), new Color(1f, 0.84f, 0.3f, 1f));
-        stripe.raycastTarget = false;
-        title = RuntimeUI.Text("Title", bg.transform, "", 50, new Vector2(0.5f, 1f), new Vector2(0f, -46f), new Vector2(600f, 60f));
-        title.color = new Color(1f, 0.84f, 0.3f, 1f);
-        body = RuntimeUI.Text("Body", bg.transform, "", 25, new Vector2(0.5f, 1f), new Vector2(0f, -130f), new Vector2(600f, 120f));
-        body.richText = true;
-        canvas.gameObject.SetActive(false);
-    }
-
-    private void Update()
-    {
-        if (shownFor < 0f)
-        {
-            if (queue.Count == 0)
-                return;
-            if (canvas == null)
-                Build();
-            var next = queue.Dequeue();
-            title.text = "LEVEL " + next.level;
-            body.text = next.lines.Count > 0 ? string.Join("\n", next.lines) : "<size=85%><color=#BBBBBB>Keep going: check CAREER in the pause menu for what's next</color></size>";
-            float h = 120f + Mathf.Max(1, next.lines.Count) * 34f;
-            card.sizeDelta = new Vector2(640f, h);
-            body.rectTransform.sizeDelta = new Vector2(600f, h - 90f);
-            body.rectTransform.anchoredPosition = new Vector2(0f, -86f - (h - 90f) * 0.5f);
-            canvas.gameObject.SetActive(true);
-            shownFor = 0f;
-        }
-
-        shownFor += Time.unscaledDeltaTime;
-        // Drops in with a little overshoot, holds, then fades up and away
-        float inK = Mathf.Clamp01(shownFor / 0.45f);
-        float back = 1f + 2.2f * Mathf.Pow(inK - 1f, 3f) + 1.2f * Mathf.Pow(inK - 1f, 2f);
-        float outK = Mathf.Clamp01((shownFor - Hold) / 0.4f);
-        group.alpha = Mathf.Min(inK * 2f, 1f) * (1f - outK);
-        float y = Mathf.LerpUnclamped(80f, -150f, back) + outK * 60f;
-        card.anchoredPosition = new Vector2(0f, y);
-        float pop = 1f + 0.06f * Mathf.Sin(Mathf.Clamp01(shownFor / 0.6f) * Mathf.PI);
-        card.localScale = Vector3.one * pop;
-
-        if (outK >= 1f)
-        {
-            canvas.gameObject.SetActive(false);
-            shownFor = -1f;
-        }
-    }
 }
 
 /// <summary>

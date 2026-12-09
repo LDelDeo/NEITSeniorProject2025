@@ -244,8 +244,6 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
 - CAREER screen (button under your rank in the pause menu): level and XP bar, every rank with its
   perk (current one highlighted, locked ones show the level), every crime with the level it
   unlocks at and its tier, your active perks (ranks and race) and what the next levels bring.
-- Level-up popup: a LEVEL N card drops in at the top listing what you just unlocked (new crimes,
-  promotions and their perk). Replaces the promotion toast.
 - Loading screen rebuilt so it can't get stuck: it exists even if you start in a scene other than
   the main menu, sits above every other UI, shows a real progress bar, percentage and a random tip,
   refuses scenes that aren't in the build instead of hanging on black, unpauses time and audio
@@ -278,6 +276,17 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
   and trousers (picked by where each part sits on the body).
 - Hired officers' cop car faces the way it drives and sits on the road (snapped to the ground as
   it goes).
+- Pursuit getaway car could drop through the road while parked (only its marker and arrow were
+  left on the street). It's now held on the road surface the whole time, parked or fleeing.
+- Compass across the top of the screen: N/E/S/W and ticks scroll as you turn, every active crime
+  sits on it as its tier badge with its name and distance; crimes behind you wait at the edge.
+  The city event countdown, bounty banner, BUSTED meter and coin flip moved down to make room.
+- Level-up popup removed. Instead "+250 XP", "+$120" and "LEVEL UP!" pop out of the PROFILE card
+  whenever you earn something (crimes, officers), after the crime complete screen closes.
+- Race models: they now take the melee orc's T-pose (the one enemy rig set up as a humanoid; same
+  rig tool, same bone orientations) before their avatar is built, falling back to straightening
+  the limbs if that doesn't fit. The console logs which was used, and which of the model's parts
+  got the shirt and pants colours ("RaceBody ... clothes:").
 
 ---
 
@@ -285,7 +294,9 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
 
 Highest risk first.
 
-0. **Races**: elf/orc/goblin idle and walk look right in the customiser and in co-op; shirt and
+0. **Latest**: pursuit car visible on the road; compass markers; XP/credit pops; race idle (check
+   the console "RaceBody" lines if it's still off).
+   **Races**: elf/orc/goblin idle and walk look right in the customiser and in co-op; shirt and
    pants colours land on the right parts of each race (if a colour lands on the wrong part, say
    which race). The RACE STATS card and hover comparison. Officer car orientation and height.
    **New HUD**: the three cards don't overlap the minimap, ACTIVE CRIMES or the city event banner;

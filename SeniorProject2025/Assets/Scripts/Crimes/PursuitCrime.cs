@@ -234,10 +234,50 @@ public class PursuitCrime : MonoBehaviour
     {
         if (rb != null)
         {
-            rb.isKinematic = puppet; // the host's copy pushes traffic; ours just follows
+            // Always kinematic and held on the road by SnapToRoad: left to gravity while parked it
+            // could drop through the road, leaving only its marker and arrow on the street
+            rb.isKinematic = true;
+            rb.useGravity = false;
             rb.interpolation = RigidbodyInterpolation.Interpolate;
-            rb.collisionDetectionMode = puppet ? CollisionDetectionMode.ContinuousSpeculative : CollisionDetectionMode.Continuous;
+            rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
         }
+
+        // How far the car's origin sits above its tyres
+        float bottom = float.MaxValue;
+        foreach (Renderer r in GetComponentsInChildren<Renderer>())
+            if (!(r is ParticleSystemRenderer) && r.enabled && (arrow == null || !r.transform.IsChildOf(arrow)) && r.GetComponent<MapLabel>() == null
+                && r.GetComponentInParent<MapLabel>() == null)
+                bottom = Mathf.Min(bottom, r.bounds.min.y);
+        groundOffset = bottom < float.MaxValue ? Mathf.Clamp(transform.position.y - bottom, 0f, 3f) : 0.5f;
+        if (!puppet)
+        {
+            Vector3 p = transform.position;
+            if (RoadHeight(p, out float y))
+            {
+                p.y = y + groundOffset;
+                transform.position = p;
+                if (rb != null) rb.position = p;
+            }
+        }
+    }
+
+    private float groundOffset;
+
+    // The road surface under a point (ignoring this car, other moving cars and the player)
+    private bool RoadHeight(Vector3 at, out float y)
+    {
+        y = 0f;
+        RaycastHit[] hits = Physics.RaycastAll(at + Vector3.up * 6f, Vector3.down, 40f, ~0, QueryTriggerInteraction.Ignore);
+        float best = float.MaxValue;
+        foreach (RaycastHit h in hits)
+        {
+            if (h.transform.IsChildOf(transform) || (h.rigidbody != null && h.rigidbody != rb && !h.rigidbody.isKinematic))
+                continue;
+            if (h.rigidbody == rb)
+                continue;
+            if (h.distance < best) { best = h.distance; y = h.point.y; }
+        }
+        return best < float.MaxValue;
     }
 
     private void OnDestroy()
@@ -322,10 +362,11 @@ public class PursuitCrime : MonoBehaviour
         float angle = Vector3.Angle(transform.forward, dir);
         float speed = FleeSpeed * (angle > 70f ? 0.35f : angle > 30f ? 0.6f : 1f);
 
-        rb.MovePosition(rb.position + transform.forward * speed * Time.fixedDeltaTime);
+        Vector3 next = rb.position + transform.forward * speed * Time.fixedDeltaTime;
+        if (RoadHeight(next, out float roadY))
+            next.y = Mathf.Lerp(next.y, roadY + groundOffset, 0.5f);
+        rb.MovePosition(next);
         rb.MoveRotation(Quaternion.RotateTowards(rb.rotation, Quaternion.LookRotation(dir), 240f * Time.fixedDeltaTime));
-        rb.linearVelocity = Vector3.zero;
-        rb.angularVelocity = Vector3.zero;
 
         to.y = 0f;
         if (to.magnitude < 2f)
@@ -656,7 +697,7 @@ public class PursuitMeter : MonoBehaviour
     {
         canvas = RuntimeUI.CreateOverlayCanvas("PursuitMeterCanvas", 140);
         canvas.transform.SetParent(transform, false);
-        UnityEngine.UI.Image bg = RuntimeUI.Panel("Meter", canvas.transform, new Vector2(0.5f, 1f), new Vector2(0f, -150f),
+        UnityEngine.UI.Image bg = RuntimeUI.Panel("Meter", canvas.transform, new Vector2(0.5f, 1f), new Vector2(0f, -206f),
             new Vector2(460f, 64f), RuntimeUI.PanelColor);
         label = RuntimeUI.Text("Label", bg.transform, "BUSTED", 24, new Vector2(0.5f, 1f), new Vector2(0f, -16f), new Vector2(440f, 30f));
         UnityEngine.UI.Image track = RuntimeUI.Panel("Track", bg.transform, new Vector2(0.5f, 0f), new Vector2(0f, 16f),

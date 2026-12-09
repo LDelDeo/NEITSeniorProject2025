@@ -63,7 +63,7 @@ public class CoinFlip : MonoBehaviour
         picker.SetActive(false);
 
         // Incoming challenge
-        prompt = RuntimeUI.Panel("Prompt", canvas.transform, new Vector2(0.5f, 1f), new Vector2(0f, -200f), new Vector2(820f, 110f), RuntimeUI.PanelColor).gameObject;
+        prompt = RuntimeUI.Panel("Prompt", canvas.transform, new Vector2(0.5f, 1f), new Vector2(0f, -256f), new Vector2(820f, 110f), RuntimeUI.PanelColor).gameObject;
         promptText = RuntimeUI.Text("Text", prompt.transform, "", 30, center, Vector2.zero, new Vector2(790f, 100f));
         prompt.SetActive(false);
 

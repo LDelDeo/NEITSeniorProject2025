@@ -125,6 +125,8 @@ public class HudTheme : MonoBehaviour
             return;
 
         float dt = Time.unscaledDeltaTime;
+        UpdateGains();
+        AnimatePops(dt);
         UpdateProfile(dt);
         UpdateVitals(dt);
         UpdateWeapon(dt);
@@ -292,6 +294,84 @@ public class HudTheme : MonoBehaviour
         ammo.fontStyle = FontStyles.Bold;
         reload = Label(weapon, "", 18, new Vector2(20f, -128f), WeaponW - 40f);
         reload.color = Gold;
+    }
+
+    // ---------------------------------------------------------------- Gains
+
+    // "+250 XP" and "+$120" pop out of the PROFILE card whenever you earn something (crimes, your
+    // officers, cash bags). Anything earned while the HUD was hidden (the crime complete screen)
+    // pops as soon as it's back.
+    private int seenXP = -1, seenCredits = -1, seenLevel = -1;
+
+    private class Pop
+    {
+        public RectTransform rect;
+        public TextMeshProUGUI text;
+        public float age, delay;
+        public Vector2 from;
+    }
+    private readonly System.Collections.Generic.List<Pop> pops = new System.Collections.Generic.List<Pop>();
+
+    private void UpdateGains()
+    {
+        if (seenXP < 0)
+        {
+            seenXP = ShiftStats.XP;
+            seenCredits = ShiftStats.Credits;
+            seenLevel = data != null ? data.level : -1;
+            return;
+        }
+        float delay = 0.15f; // after the HUD has faded back in
+        if (ShiftStats.XP > seenXP)
+        {
+            AddPop("+" + (ShiftStats.XP - seenXP) + " XP", Gold, new Vector2(Pad + 230f, -Pad - 122f), delay);
+            delay += 0.25f;
+        }
+        if (ShiftStats.Credits > seenCredits)
+        {
+            AddPop("+$" + (ShiftStats.Credits - seenCredits).ToString("N0"), new Color(0.45f, 0.95f, 0.55f), new Vector2(Pad + 230f, -Pad - 92f), delay);
+            delay += 0.25f;
+        }
+        if (data != null && seenLevel > 0 && data.level > seenLevel)
+            AddPop("LEVEL UP!", Gold, new Vector2(Pad + 46f, -Pad - 60f), delay, 34f);
+        seenXP = ShiftStats.XP;
+        seenCredits = ShiftStats.Credits;
+        if (data != null) seenLevel = data.level;
+    }
+
+    private void AddPop(string text, Color color, Vector2 at, float delay, float size = 30f)
+    {
+        TextMeshProUGUI t = RuntimeUI.Text("Pop", canvas.transform, text, size, new Vector2(0f, 1f), at, new Vector2(320f, 50f), TextAlignmentOptions.Left);
+        t.rectTransform.pivot = new Vector2(0f, 0.5f);
+        t.color = color;
+        t.fontStyle = FontStyles.Bold;
+        t.textWrappingMode = TextWrappingModes.NoWrap;
+        t.outlineWidth = 0.2f;
+        t.outlineColor = new Color32(0, 0, 0, 200);
+        t.alpha = 0f;
+        pops.Add(new Pop { rect = t.rectTransform, text = t, delay = delay, from = at });
+    }
+
+    private void AnimatePops(float dt)
+    {
+        for (int i = pops.Count - 1; i >= 0; i--)
+        {
+            Pop p = pops[i];
+            if (p.rect == null) { pops.RemoveAt(i); continue; }
+            if (p.delay > 0f) { p.delay -= dt; continue; }
+            p.age += dt;
+            // Pops in big, settles, drifts right and up, fades
+            float inK = Mathf.Clamp01(p.age / 0.18f);
+            float scale = p.age < 0.18f ? Mathf.Lerp(1.6f, 1f, inK) : 1f;
+            p.rect.localScale = Vector3.one * scale;
+            p.rect.anchoredPosition = p.from + new Vector2(30f * Mathf.Min(p.age, 1f), 26f * p.age);
+            p.text.alpha = p.age < 1.2f ? inK : Mathf.Clamp01(1f - (p.age - 1.2f) / 0.5f);
+            if (p.age > 1.7f)
+            {
+                Destroy(p.rect.gameObject);
+                pops.RemoveAt(i);
+            }
+        }
     }
 
     // ---------------------------------------------------------------- Live

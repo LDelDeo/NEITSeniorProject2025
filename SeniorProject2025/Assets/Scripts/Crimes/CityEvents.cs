@@ -196,7 +196,7 @@ public class CityEventBanner : MonoBehaviour
         canvas = RuntimeUI.CreateOverlayCanvas("CityEventsCanvas", 150);
         canvas.transform.SetParent(transform, false);
 
-        Image bg = RuntimeUI.Panel("Banner", canvas.transform, new Vector2(0.5f, 1f), new Vector2(0f, -190f),
+        Image bg = RuntimeUI.Panel("Banner", canvas.transform, new Vector2(0.5f, 1f), new Vector2(0f, -246f),
             new Vector2(820f, 130f), RuntimeUI.PanelColor);
         banner = bg.rectTransform;
         bannerGroup = bg.gameObject.AddComponent<CanvasGroup>();
@@ -205,7 +205,7 @@ public class CityEventBanner : MonoBehaviour
         bannerBody = RuntimeUI.Text("Body", banner, "", 26, new Vector2(0.5f, 0f), new Vector2(0f, 32f), new Vector2(780f, 44f));
         bg.gameObject.SetActive(false);
 
-        pillBg = RuntimeUI.Panel("Countdown", canvas.transform, new Vector2(0.5f, 1f), new Vector2(0f, -28f),
+        pillBg = RuntimeUI.Panel("Countdown", canvas.transform, new Vector2(0.5f, 1f), new Vector2(0f, -84f),
             new Vector2(360f, 40f), RuntimeUI.PanelColor);
         pill = pillBg.rectTransform;
         pillText = RuntimeUI.Text("Text", pill, "", 24, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(350f, 40f));
@@ -230,7 +230,7 @@ public class CityEventBanner : MonoBehaviour
             float t = bannerTime;
             float drop = 1f - Mathf.Pow(1f - Mathf.Clamp01(t / 0.4f), 3f);
             float scale = t < 0.4f ? Mathf.Lerp(1.25f, 1f, drop) : 1f;
-            banner.anchoredPosition = new Vector2(0f, Mathf.Lerp(80f, -190f, drop));
+            banner.anchoredPosition = new Vector2(0f, Mathf.Lerp(80f, -246f, drop));
             banner.localScale = Vector3.one * scale;
             bannerGroup.alpha = t < BannerSeconds - 0.6f ? 1f : Mathf.Clamp01((BannerSeconds - t) / 0.6f);
             banner.gameObject.SetActive(true);
@@ -252,7 +252,7 @@ public class CityEventBanner : MonoBehaviour
             pillText.text = "<color=#" + ColorUtility.ToHtmlStringRGB(c) + ">" + CityEvents.Title(CityEvents.Current)
                             + "</color>  " + (s / 60) + ":" + (s % 60).ToString("00");
             // Below the bounty banner when there is one
-            pill.anchoredPosition = new Vector2(0f, MultiplayerSession.IsOnline && Bounty.Holder != null ? -95f : -28f);
+            pill.anchoredPosition = new Vector2(0f, MultiplayerSession.IsOnline && Bounty.Holder != null ? -151f : -84f);
             // Pulses in the last 10 seconds
             float pulse = s <= 10 ? 1f + 0.06f * Mathf.Sin(Time.unscaledTime * 10f) : 1f;
             pill.localScale = Vector3.one * pulse;

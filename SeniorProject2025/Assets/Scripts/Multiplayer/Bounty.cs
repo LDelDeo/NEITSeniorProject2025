@@ -81,7 +81,7 @@ public class Bounty : MonoBehaviour
     {
         canvas = RuntimeUI.CreateOverlayCanvas("BountyCanvas", 850);
         canvas.transform.SetParent(transform, false);
-        banner = RuntimeUI.Text("Banner", canvas.transform, "", 40, new Vector2(0.5f, 1f), new Vector2(0f, -45f), new Vector2(1400f, 60f));
+        banner = RuntimeUI.Text("Banner", canvas.transform, "", 40, new Vector2(0.5f, 1f), new Vector2(0f, -101f), new Vector2(1400f, 60f));
         banner.fontStyle = FontStyles.Bold;
         banner.color = new Color(1f, 0.15f, 0.1f);
         banner.outlineWidth = 0.25f;

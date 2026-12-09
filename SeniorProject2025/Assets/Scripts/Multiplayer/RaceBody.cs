@@ -67,6 +67,8 @@ public class RaceBody : MonoBehaviour
     // Which of the model's materials are its top and its trousers, from where each part sits on the
     // body: upper body is the top, between the hips and the ankles is the trousers. The head (hair,
     // eyes) and the feet (boots) are left alone.
+    private readonly System.Text.StringBuilder log = new System.Text.StringBuilder();
+
     private void FindClothes(Renderer r, Material[] mats)
     {
         var smr = r as SkinnedMeshRenderer;
@@ -81,11 +83,20 @@ public class RaceBody : MonoBehaviour
             Material m = mats[i];
             if (m == null || IsSkin(m))
                 continue;
-            float t = (mesh.GetSubMesh(i).bounds.center[up] - min) / height;
+            Bounds sb = mesh.GetSubMesh(i).bounds;
+            float t = (sb.center[up] - min) / height;
+            string kind = "left alone";
             if (t >= 0.5f && t < 0.8f)
+            {
                 clothSlots.Add((m, Colour(m), true));
+                kind = "SHIRT";
+            }
             else if (t >= 0.14f && t < 0.5f)
+            {
                 clothSlots.Add((m, Colour(m), false));
+                kind = "PANTS";
+            }
+            log.Append("\n  ").Append(m.name).Append(" at ").Append(t.ToString("0.00")).Append(" of height: ").Append(kind);
         }
     }
 
@@ -143,6 +154,8 @@ public class RaceBody : MonoBehaviour
                     skinSlots.Add((m, Colour(m)));
             FindClothes(r, mats);
         }
+        // So a wrong guess can be fixed: which part of the model got the shirt and pants colours
+        Debug.Log("RaceBody " + race + " clothes:" + (log.Length > 0 ? log.ToString() : " none found") + "\n  skin: " + skinSlots.Count + " material(s)");
 
         // Hide the officer's body (not the gun, baton or shield) but keep it animating
         foreach (SkinnedMeshRenderer r in officer.GetComponentsInChildren<SkinnedMeshRenderer>(true))
@@ -216,10 +229,84 @@ public class RaceBody : MonoBehaviour
         return null;
     }
 
-    // Humanoid retargeting expects the model's rest pose to be a T-pose. These models rest with
-    // their arms down (and legs not quite straight), so every animation came out twisted on them,
-    // most visibly the idle. Straighten the limbs into a T-pose before the avatar is built.
+    // The T-pose of the melee orc (the one enemy model set up as a humanoid in the project), as
+    // local bone rotations. The race models come from the same rig tool, so their bones are oriented
+    // the same way: putting these rotations on them puts them in the same T-pose.
+    private static readonly (string bone, Quaternion rot)[] ReferenceTPose =
+    {
+        ("Hips", new Quaternion(0.47779247f, -0.5212623f, -0.47779247f, 0.52126235f)),
+        ("LeftUpLeg", new Quaternion(-0.038671583f, -0.0033682287f, 0.99035037f, 0.13303936f)),
+        ("LeftLeg", new Quaternion(-0.0028802322f, 0.00013204901f, -0.04122218f, 0.9991459f)),
+        ("LeftFoot", new Quaternion(0.019161087f, 0.02847268f, -0.61863023f, -0.7849324f)),
+        ("LeftToeBase", Quaternion.identity),
+        ("RightUpLeg", new Quaternion(-0.0033685714f, 0.038666964f, -0.13303527f, 0.9903511f)),
+        ("RightLeg", new Quaternion(-0.0028610043f, 0.00013245642f, -0.041230008f, 0.9991456f)),
+        ("RightFoot", new Quaternion(-0.019175978f, -0.028456496f, 0.6186331f, 0.7849304f)),
+        ("RightToeBase", Quaternion.identity),
+        ("Spine", new Quaternion(0f, 0f, 0.049321085f, 0.99878305f)),
+        ("Spine1", Quaternion.identity),
+        ("Spine2", new Quaternion(0f, 0f, -0.049954582f, 0.9987515f)),
+        ("LeftShoulder", new Quaternion(-0.478123f, 0.5209591f, 0.47812304f, 0.52095914f)),
+        ("LeftArm", new Quaternion(0.7466104f, 0.030112762f, 0.027854225f, 0.66399574f)),
+        ("LeftForeArm", new Quaternion(-0.0014773005f, -0.020487342f, -0.030110708f, 0.99933547f)),
+        ("LeftHand", Quaternion.identity),
+        ("RightShoulder", new Quaternion(0.52095914f, 0.478123f, -0.5209591f, 0.478123f)),
+        ("RightArm", new Quaternion(-0.7476957f, -0.029537741f, -0.028479986f, -0.6627727f)),
+        ("RightForeArm", new Quaternion(-0.0017257327f, -0.02193274f, -0.03137674f, 0.9992655f)),
+        ("RightHand", Quaternion.identity),
+        ("Neck", new Quaternion(0f, 0f, -0.1703332f, 0.9853865f)),
+        ("Head", new Quaternion(0f, 0f, 0f, -1f)),
+    };
+
+    // Humanoid retargeting expects the model's rest pose to be a T-pose. These models don't rest in
+    // one, so every animation came out twisted on them, most visibly the idle. Put them in a T-pose
+    // before the avatar is built: the melee orc's T-pose if it fits this rig (checked: upright
+    // spine, level arms, straight legs), otherwise straighten the limbs by hand.
     private static void EnforceTPose(Transform root)
+    {
+        var saved = new List<(Transform t, Quaternion rot)>();
+        foreach (var (bone, rot) in ReferenceTPose)
+        {
+            Transform t = FindBone(root, bone);
+            if (t == null) continue;
+            saved.Add((t, t.localRotation));
+            t.localRotation = rot;
+        }
+        if (LooksLikeTPose(root))
+        {
+            Debug.Log("RaceBody: " + root.name + " set to the reference T-pose");
+            return;
+        }
+        foreach (var (t, rot) in saved)
+            t.localRotation = rot;
+        StraightenLimbs(root);
+        Debug.Log("RaceBody: " + root.name + " limbs straightened into a T-pose (reference pose didn't fit: "
+                  + (LooksLikeTPose(root) ? "now ok" : "still off") + ")");
+    }
+
+    private static bool LooksLikeTPose(Transform root)
+    {
+        Vector3 up = root.up;
+        bool Along(string a, string b, Vector3 dir, float min)
+        {
+            Transform x = FindBone(root, a), y = FindBone(root, b);
+            if (x == null || y == null) return true;
+            Vector3 d = y.position - x.position;
+            return d.sqrMagnitude < 1e-8f || Vector3.Dot(d.normalized, dir) >= min;
+        }
+        bool Level(string a, string b)
+        {
+            Transform x = FindBone(root, a), y = FindBone(root, b);
+            if (x == null || y == null) return true;
+            Vector3 d = (y.position - x.position).normalized;
+            return Mathf.Abs(Vector3.Dot(d, up)) < 0.25f;
+        }
+        return Along("Hips", "Head", up, 0.9f)
+            && Level("LeftArm", "LeftHand") && Level("RightArm", "RightHand")
+            && Along("LeftUpLeg", "LeftFoot", -up, 0.9f) && Along("RightUpLeg", "RightFoot", -up, 0.9f);
+    }
+
+    private static void StraightenLimbs(Transform root)
     {
         Transform hips = FindBone(root, "Hips");
         if (hips == null)
@@ -356,6 +443,8 @@ public class RaceBody : MonoBehaviour
                 Destroy(m);
         ownMaterials.Clear();
         skinSlots.Clear();
+        clothSlots.Clear();
+        log.Clear();
         from?.Dispose();
         to?.Dispose();
         from = to = null;
