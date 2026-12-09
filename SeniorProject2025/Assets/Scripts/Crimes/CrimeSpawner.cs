@@ -94,8 +94,22 @@ public class CrimeSpawner : MonoBehaviour
         CityEvents.Tick(this, Time.deltaTime);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         // Testing: F6 starts the next city event now
-        if (UnityEngine.InputSystem.Keyboard.current != null && UnityEngine.InputSystem.Keyboard.current.f6Key.wasPressedThisFrame)
+        // F7 starts a casino heist, F8 a pursuit (ignoring level)
+        var keys = UnityEngine.InputSystem.Keyboard.current;
+        if (keys != null && keys.f6Key.wasPressedThisFrame)
             CityEvents.StartNextNow();
+        if (keys != null && keys.f7Key.wasPressedThisFrame && !CasinoHeist.AnyActive)
+        {
+            int seed = Random.Range(1, int.MaxValue);
+            GameObject heist = CasinoHeist.Build(seed, this);
+            if (heist != null) CrimeNet.HostSpawned(heist, CasinoHeist.Key, seed);
+        }
+        if (keys != null && keys.f8Key.wasPressedThisFrame && !PursuitCrime.AnyActive)
+        {
+            int loc = PursuitCrime.PickLocation();
+            GameObject car = loc >= 0 ? PursuitCrime.Build(loc, this) : null;
+            if (car != null) CrimeNet.HostSpawned(car, PursuitCrime.Key, loc);
+        }
 #endif
 
         if (Tick(ref tierOneTimer, tierOneInterval)) spawnCrime(1);
