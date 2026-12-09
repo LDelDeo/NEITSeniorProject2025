@@ -147,7 +147,7 @@ public class OfficerLookApplier : MonoBehaviour
         Material[] own = body.materials;
         int skinIndex = skinSlot;
         var found = loggedClothes ? null : new System.Text.StringBuilder();
-        clothes = ClothesSplitter.Split(body, own, i => i == skinIndex, found);
+        clothes = ClothesSplitter.Split(body, own, i => i == skinIndex, found, transform, feetArePants: true);
         if (found != null)
         {
             loggedClothes = true; // once: what became the shirt and the pants

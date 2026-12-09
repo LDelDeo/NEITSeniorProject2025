@@ -146,7 +146,7 @@ public class RaceBody : MonoBehaviour
     // Clothes from the skeleton, triangle by triangle (see ClothesSplitter); false if it can't
     private bool SplitClothes(Renderer r, Material[] mats)
     {
-        ClothesSplitter.Result found = ClothesSplitter.Split(r as SkinnedMeshRenderer, mats, i => mats[i] != null && IsSkin(mats[i]), log);
+        ClothesSplitter.Result found = ClothesSplitter.Split(r as SkinnedMeshRenderer, mats, i => mats[i] != null && IsSkin(mats[i]), log, model);
         if (found == null)
             return false;
         foreach (Material m in found.shirts) clothSlots.Add((m, Colour(m), true));

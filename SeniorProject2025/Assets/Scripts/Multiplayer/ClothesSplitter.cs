@@ -27,14 +27,25 @@ public static class ClothesSplitter
 
     /// <param name="materials">The renderer's own material copies (from renderer.materials).</param>
     /// <param name="leaveAlone">Parts that are never clothes (the skin).</param>
-    public static Result Split(SkinnedMeshRenderer r, Material[] materials, Func<int, bool> leaveAlone, StringBuilder log)
+    /// <param name="skeleton">The whole model: where to find the hips, neck and feet when this part
+    /// isn't skinned to all of them (the elf's pants, jacket and head are separate parts, and each
+    /// only keeps the bones that move it).</param>
+    /// <param name="feetArePants">Shoes take the pants colour (the human officer's boots).</param>
+    public static Result Split(SkinnedMeshRenderer r, Material[] materials, Func<int, bool> leaveAlone, StringBuilder log,
+        Transform skeleton = null, bool feetArePants = false)
     {
         Mesh mesh = r != null ? r.sharedMesh : null;
         if (mesh == null || !mesh.isReadable)
             return null;
-        if (!Bone(r, mesh, "Hips", out Vector3 hips) || !Bone(r, mesh, "Neck", out Vector3 neck))
-            return null;
-        if (!Bone(r, mesh, "LeftFoot", out Vector3 foot) && !Bone(r, mesh, "RightFoot", out foot))
+        bool own = Bone(r, mesh, "Hips", out Vector3 hips) && Bone(r, mesh, "Neck", out _)
+            && (Bone(r, mesh, "LeftFoot", out _) || Bone(r, mesh, "RightFoot", out _));
+        Vector3 neck, foot;
+        if (own)
+        {
+            Bone(r, mesh, "Neck", out neck);
+            if (!Bone(r, mesh, "LeftFoot", out foot)) Bone(r, mesh, "RightFoot", out foot);
+        }
+        else if (!FromSkeleton(r, mesh, skeleton, out hips, out neck, out foot))
             return null;
 
         Vector3 up = (neck - hips).normalized;
@@ -63,6 +74,12 @@ public static class ClothesSplitter
             int count = tris.Length / 3;
             if (count == 0)
                 continue;
+            if (!own && Span(tris, h) < 0.1f * tall)
+            {
+                // A thin band on a separate part (wristbands, a badge): not the shirt or pants
+                log?.Append("\n  ").Append(r.name).Append(" / ").Append(m.name).Append(": left alone (small part)");
+                continue;
+            }
 
             // Triangles from bottom to top, then into pieces wherever there's a gap
             var order = new int[count];
@@ -82,7 +99,7 @@ public static class ClothesSplitter
             {
                 if (k < count && centre[order[k]] - centre[order[k - 1]] < gap)
                     continue;
-                Piece(order, start, k, centre, tris, waist, ankle, neckH, tops, bottoms, rest);
+                Piece(order, start, k, centre, tris, waist, ankle, neckH, feetArePants, tops, bottoms, rest);
                 start = k;
             }
 
@@ -126,17 +143,20 @@ public static class ClothesSplitter
 
     // One piece of a clothing material: all shirt, all pants, all left alone, or cut at the waist
     private static void Piece(int[] order, int from, int to, float[] centre, int[] tris, float waist, float ankle, float neck,
-        List<int> tops, List<int> bottoms, List<int> rest)
+        bool feetArePants, List<int> tops, List<int> bottoms, List<int> rest)
     {
-        int above = 0, below = 0, n = to - from;
+        int above = 0, below = 0, feet = 0, n = to - from;
         for (int k = from; k < to; k++)
         {
             float c = centre[order[k]];
             if (c >= waist && c < neck) above++;
             else if (c >= ankle && c < waist) below++;
+            else if (c < ankle) feet++;
         }
         bool cut = above >= 0.2f * n && below >= 0.2f * n;
         List<int> whole = above >= below && above > 0.3f * n ? tops : below > 0.3f * n ? bottoms : rest;
+        if (feetArePants && whole == rest && feet + below > 0.5f * n)
+            whole = bottoms; // shoes
         for (int k = from; k < to; k++)
         {
             int t = order[k];
@@ -144,7 +164,7 @@ public static class ClothesSplitter
             if (cut)
             {
                 float c = centre[t];
-                into = c >= neck || c < ankle ? rest : c >= waist ? tops : bottoms;
+                into = c >= neck ? rest : c < ankle ? (feetArePants ? bottoms : rest) : c >= waist ? tops : bottoms;
             }
             into.Add(tris[3 * t]); into.Add(tris[3 * t + 1]); into.Add(tris[3 * t + 2]);
         }
@@ -159,6 +179,51 @@ public static class ClothesSplitter
         list.Add(mat);
         into.Add(mat);
         made.Add(mat);
+    }
+
+    private static float Span(int[] tris, float[] h)
+    {
+        float lo = float.MaxValue, hi = float.MinValue;
+        foreach (int v in tris) { lo = Mathf.Min(lo, h[v]); hi = Mathf.Max(hi, h[v]); }
+        return hi - lo;
+    }
+
+    // Hips, neck and a foot from the model's skeleton, moved into this part's mesh space through one
+    // of the part's own bones (mesh space -> that bone's bind pose -> where the bone is now)
+    private static bool FromSkeleton(SkinnedMeshRenderer r, Mesh mesh, Transform skeleton,
+        out Vector3 hips, out Vector3 neck, out Vector3 foot)
+    {
+        hips = neck = foot = Vector3.zero;
+        if (skeleton == null)
+            return false;
+        Transform h = Find(skeleton, "Hips"), n = Find(skeleton, "Neck"), f = Find(skeleton, "LeftFoot") ?? Find(skeleton, "RightFoot");
+        if (h == null || n == null || f == null)
+            return false;
+        Matrix4x4 meshToWorld = r.localToWorldMatrix;
+        Transform[] bones = r.bones;
+        Matrix4x4[] binds = mesh.bindposes;
+        for (int i = 0; i < bones.Length && i < binds.Length; i++)
+            if (bones[i] != null)
+            {
+                meshToWorld = bones[i].localToWorldMatrix * binds[i];
+                break;
+            }
+        Matrix4x4 toMesh = meshToWorld.inverse;
+        hips = toMesh.MultiplyPoint3x4(h.position);
+        neck = toMesh.MultiplyPoint3x4(n.position);
+        foot = toMesh.MultiplyPoint3x4(f.position);
+        return true;
+    }
+
+    private static Transform Find(Transform root, string name)
+    {
+        foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+        {
+            string n = t.name;
+            if (n == name || n.EndsWith(":" + name) || n.EndsWith("_" + name))
+                return t;
+        }
+        return null;
     }
 
     // A bone's position in the mesh's own space, from the bind pose

@@ -384,6 +384,12 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
   copies of the host's cars (same model and paint, solid, moved only by the host), and a
   pedestrian killed on any machine dies everywhere. Host respawns and replacement cars show up
   for everyone. NPC cars now get one paint for the whole car.
+- Elf and goblin shirt and pants colours really work now: the elf's pants, jacket and head are
+  separate meshes, and each one only keeps the bones that move it (the pants have no neck bone),
+  so the skeleton lookup gave up and nothing was coloured. Parts missing a bone now take the
+  hips, neck and feet from the whole model. Thin bands on those parts (wristbands, a badge) stay
+  as they are. Elf boots are unchanged. Orc and skin tones untouched.
+- The human officer's boots take the pants colour.
 
 ---
 
