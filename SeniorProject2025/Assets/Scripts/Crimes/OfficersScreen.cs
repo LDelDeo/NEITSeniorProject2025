@@ -285,6 +285,8 @@ public class OfficersScreen : MonoBehaviour
             if (!PoliceBots.TryHire(tier, LocalPlayer.Data))
                 return;
             PlayClip(MultiplayerUIStyle.Current.resultsCash);
+            if (PoliceBots.HiredCount >= PoliceBots.Tiers)
+                SteamAchievementsManager.Unlock("fullSquad");
             MultiplayerToast.Show(PoliceBots.NameOf(tier) + " joined your squad and is on duty");
         }
         else
@@ -304,6 +306,7 @@ public class OfficersScreen : MonoBehaviour
             default: pants = Wrap(pants + dir, OfficerLook.Pants.Length); break;
         }
         PoliceBots.SetLook(selected, PoliceBots.PackLook(skin, shirt, pants));
+        SteamAchievementsManager.Unlock("dressCode");
         PlayClip(MultiplayerUIStyle.Current.resultsTick);
         Refresh();
     }

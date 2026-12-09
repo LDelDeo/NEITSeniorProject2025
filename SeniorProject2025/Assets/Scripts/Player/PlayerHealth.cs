@@ -247,7 +247,36 @@ public class PlayerHealth : MonoBehaviour
             return;
 
         playerStats.isRespawning = true;
+
+        // Online with a teammate around: down, not out (they can pick you up)
+        if (Revive.TryGoDown(this))
+            return;
         StartCoroutine(FadeOutAndRespawn());
+    }
+
+    /// <summary>Downed: no moving or shooting while you wait for a teammate.</summary>
+    public void GoDown()
+    {
+        fPController.enabled = false;
+        fpsShooting.CancelReload();
+        fpsShooting.enabled = false;
+        rb.linearVelocity = Vector3.zero;
+    }
+
+    /// <summary>Nobody came (or you gave up): the normal respawn and medical bill.</summary>
+    public void BleedOut()
+    {
+        StartCoroutine(FadeOutAndRespawn());
+    }
+
+    /// <summary>A teammate picked you up: back on your feet with some health.</summary>
+    public void GetUp(float healthFraction)
+    {
+        playerStats.health = Mathf.Max(1f, Mathf.Round(playerStats.maxHealth * healthFraction));
+        UpdateHealthUI();
+        playerStats.isRespawning = false;
+        fPController.enabled = true;
+        fpsShooting.enabled = true;
     }
 
     // Stim Stuff

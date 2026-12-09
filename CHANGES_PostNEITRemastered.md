@@ -337,6 +337,26 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
   BATON CAMOS (orange or blue), the button says SWITCH TO BATON / SWITCH TO PISTOL, the showcase
   swaps the spinning pistol for a baton (camos preview on it, Default shows it dark), and the
   purchase pop says "(baton)" or "(pistol)".
+- Squad pings: middle-click marks what you're looking at for everyone: ENEMY (followed as it
+  moves), the crime's name, SUSPECT CAR, VEHICLE, or LOOK HERE for a spot. Shows in your player
+  colour with your name and the distance, pinned to the screen edge when off screen, for 8
+  seconds, with a tick sound. One ping per player (a new one replaces your last). Works in single
+  player too.
+- Revives (online): when you'd die and a teammate is in the city and up, you go DOWN instead:
+  red screen, no moving or shooting, 15 seconds to bleed out (hold Space to give up). Teammates
+  see a pulsing "DOWNED: NAME" marker over you from anywhere; standing next to you and holding E
+  for 3 seconds picks you up with 35% health (your bleed-out clock pauses while they hold). If
+  nobody comes, it's the usual respawn and medical bill. Alone, dying is unchanged.
+- 11 new Steam achievements (they need creating in Steamworks with these exact API names; the
+  100% achievement now also needs them):
+  `secondWind` Second Wind: get picked up by a teammate. `guardianAngel` Guardian Angel: revive
+  10 teammates. `lookHere` Look Here!: ping 100 things. `badBeat` Bad Beat: lose $10,000 at
+  blackjack (on duty, in total). `frequentFlyer` Frequent Flyer: pay 10 medical bills.
+  `fullSquad` Full Squad: hire all three officers. `dressCode` Dress Code: change an officer's
+  look. `splitTheBill` Split the Bill: get paid by a teammate's officer. `fullyLoaded` Fully
+  Loaded: max every skill tree branch. `pursuitBust` End of the Road: bust a getaway car.
+  `heistStopped` House Always Wins: stop the casino heist. Counters (revives, pings, blackjack
+  losses, bills) are saved, so they still unlock later if Steam wasn't running.
 
 ---
 
@@ -344,7 +364,10 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
 
 Highest risk first.
 
-0. **Newest**: the upgrade skill tree (nodes line up, hover/click/Enter buy, EXIT returns to the
+0. **Newest**: pings (middle-click on an enemy, crime, car and a wall; teammates see them and
+   enemies are followed); revives with 2 players (go down, teammate holds E, get up with 35%;
+   bleed out after 15 s; Space gives up; pausing while downed); achievements once created in
+   Steamworks. **Before that**: the upgrade skill tree (nodes line up, hover/click/Enter buy, EXIT returns to the
    city, online too); the officer desk beside the store (placed somewhere sensible, not inside a
    wall; the officer behind it looks right); the POLICE OFFICERS screen (E opens it, Escape closes
    it without the pause menu, look changes show on the preview); officers standing by their car at

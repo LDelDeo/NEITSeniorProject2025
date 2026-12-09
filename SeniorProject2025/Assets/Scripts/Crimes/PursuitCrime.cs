@@ -587,6 +587,8 @@ public class PursuitCrime : MonoBehaviour
         bool online = MultiplayerSession.IsOnline;
         bool paid = how == State.Busted && (!online || helped);
         if (paid)
+            SteamAchievementsManager.Unlock("pursuitBust");
+        if (paid)
         {
             CrimeCompletion completion = FindFirstObjectByType<CrimeCompletion>();
             if (completion != null)

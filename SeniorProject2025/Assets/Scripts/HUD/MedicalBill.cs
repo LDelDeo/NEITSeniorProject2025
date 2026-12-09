@@ -28,6 +28,7 @@ public class MedicalBill : MonoBehaviour
     public void PayFee()
     {
         playerData.SpendCredits(Ranks.MedicalBillCost(BaseFee));
+        SteamAchievementsManager.Count("MedicalBills", 1, 10, "frequentFlyer");
 
         Cursor.visible = false;
         Cursor.lockState = CursorLockMode.Locked;

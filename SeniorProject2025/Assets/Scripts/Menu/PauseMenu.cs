@@ -102,14 +102,19 @@ public class PauseMenu : MonoBehaviour
         Cursor.visible = previousCursorVisible;
         Cursor.lockState = previousLockMode;
 
-        fPShooting.enabled = shootingWasEnabled;
-        fPMovement.enabled = movementWasEnabled;
+        // Picked up by a teammate while the menu was open: on your feet again
+        bool gotUp = wasDowned && !Revive.IsDowned && fPMovement.enabled;
+        fPShooting.enabled = shootingWasEnabled || gotUp;
+        fPMovement.enabled = movementWasEnabled || gotUp;
     }
+
+    private bool wasDowned;
 
     void Pause()
     {
         shootingWasEnabled = fPShooting.enabled;
         movementWasEnabled = fPMovement.enabled;
+        wasDowned = Revive.IsDowned;
         previousLockMode = Cursor.lockState;
         previousCursorVisible = Cursor.visible;
 

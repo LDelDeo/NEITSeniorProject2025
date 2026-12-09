@@ -26,6 +26,8 @@ public partial class NetworkPlayer
     {
         string me = PoliceBots.PlayerName(Local);
         PoliceBots.ReceivePay(tier, credits, xp, split, what, owner == me ? "Your" : owner + "'s");
+        if (owner != me)
+            SteamAchievementsManager.Unlock("splitTheBill");
     }
 
     // Host -> everyone else: where each squad car is, so teammates see the officers too
