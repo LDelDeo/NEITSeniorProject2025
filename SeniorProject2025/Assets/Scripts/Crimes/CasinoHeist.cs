@@ -140,7 +140,6 @@ public class CasinoHeist : MonoBehaviour
         }
 
         done = true;
-        SteamAchievementsManager.Unlock("heistStopped");
         if (completion != null)
             completion.CrimeStopped(Mathf.RoundToInt(completion.tierThreeXP * XPMultiplier),
                 Mathf.RoundToInt(completion.tierThreeCredits * CreditMultiplier), false, 3, gameObject);

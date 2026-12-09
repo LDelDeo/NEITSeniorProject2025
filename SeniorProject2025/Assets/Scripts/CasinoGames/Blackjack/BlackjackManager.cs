@@ -234,7 +234,6 @@ public class BlackjackManager : MonoBehaviour
         else
         {
             resultText.text = "You lose.";
-            SteamAchievementsManager.Count("BlackjackLost", currentBet, 10000, "badBeat");
         }
 
         UpdatePointsUI();

@@ -102,7 +102,6 @@ public class Pings : MonoBehaviour
             Kind kind = Classify(h.collider, out string label, out Transform follow);
             Vector3 at = follow != null ? follow.position : h.point;
             Place(LocalSlot, at, label, kind, "You", follow, true);
-            SteamAchievementsManager.Count("Pings", 1, 100, "lookHere");
 
             NetworkPlayer local = NetworkPlayer.Local;
             if (MultiplayerSession.IsOnline && local != null && local.IsSpawned)

@@ -25,19 +25,7 @@ public class SteamAchievementsManager : MonoBehaviour
         "truck",
         "jackpot",
         "tierTwoCrime",
-        "tierThreeCrime",
-        // Co-op, officers, upgrades and the silly ones (create these in Steamworks with these IDs)
-        "secondWind",      // get revived by a teammate
-        "guardianAngel",   // revive 10 teammates
-        "lookHere",        // ping 100 things for your squad
-        "badBeat",         // lose $10,000 at blackjack (in total)
-        "frequentFlyer",   // pay 10 medical bills
-        "fullSquad",       // hire all three officers
-        "dressCode",       // change an officer's look
-        "splitTheBill",    // get a share of a teammate's officer's pay
-        "fullyLoaded",     // max every branch of the skill tree
-        "pursuitBust",     // bust a getaway car
-        "heistStopped"     // stop the casino heist
+        "tierThreeCrime"
     };
 
     void Awake()
@@ -83,20 +71,6 @@ public class SteamAchievementsManager : MonoBehaviour
 
         if (achievementID != MetaAchievement)
             CheckForMetaAchievement();
-    }
-
-    /// <summary>
-    /// Adds to a saved counter (e.g. revives, money lost at blackjack) and unlocks the achievement
-    /// once it reaches the goal. The counter is kept even without Steam, so it unlocks later.
-    /// </summary>
-    public static void Count(string counter, int amount, int goal, string achievementID)
-    {
-        string key = "Stat_" + counter;
-        int total = GameSave.GetInt(key, 0) + amount;
-        GameSave.SetInt(key, total);
-        GameSave.Save();
-        if (total >= goal)
-            Unlock(achievementID);
     }
 
     // Kept so existing callers and inspector events keep working.

@@ -110,7 +110,6 @@ public class Revive : MonoBehaviour
         EndDowned();
         h.GetUp(GetUpHealth);
         MultiplayerToast.Show(by + " picked you up!");
-        SteamAchievementsManager.Unlock("secondWind");
         AudioClip clip = MultiplayerUIStyle.Current.resultsLevelUp;
         if (clip != null && instance != null)
             instance.GetComponent<AudioSource>().PlayOneShot(clip, 0.7f);
@@ -268,7 +267,6 @@ public class Revive : MonoBehaviour
         {
             target.ReviveRpc(mine);
             MultiplayerToast.Show("You picked up " + name + "!");
-            SteamAchievementsManager.Count("Revives", 1, 10, "guardianAngel");
             held = 0f;
             target = null;
         }

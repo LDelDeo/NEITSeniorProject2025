@@ -365,12 +365,6 @@ public class UpgradeSkillTree : MonoBehaviour
         creditPopAge = 0f;
         creditPop.gameObject.SetActive(true);
 
-        bool all = true;
-        for (int i = 0; i < Branches; i++)
-            if (Level((Branch)i) < MaxLevel((Branch)i)) all = false;
-        if (all)
-            SteamAchievementsManager.Unlock("fullyLoaded");
-
         // Keep the details on the branch's next node
         int after = NextNode(b);
         selectedIndex = after >= 0 ? after : next;
