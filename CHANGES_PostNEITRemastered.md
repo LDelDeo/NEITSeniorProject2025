@@ -191,6 +191,20 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
 - Teammate animation: walk and run clips match real speed, legs turn toward strafing while the
   chest keeps facing the aim.
 
+**Feature round (Dec 2026)**
+- Headshots: double gun damage, 1.5x baton. Hit marker is white on the body, yellow on the head,
+  red on a kill, and pops in and fades.
+- Slow motion for a moment when you take down the last enemy of a tier 2 or 3 crime (single player).
+- THIS SHIFT card on the left of the pause menu: time on duty, crimes, arrests, kills, headshots,
+  accuracy, credits and XP since you came in from the main menu, plus your rank and perks.
+- Every button grows on hover and squashes on click.
+- Ranks from your level: Officer, Detective (5, faster reloads), Sergeant (10, medical bills half
+  price), Chief (15, better roulette and slots odds). A message pops up when you're promoted.
+- City events every 6 to 9 minutes (first after 4 to 6): Crime Wave (crimes 2.5x faster), Double XP,
+  Payday (+50% credits), Most Wanted (a tier 3 crime starts, tier 3 pays double). Banner when one
+  starts and a countdown at the top. Online the host runs them. F6 starts one now (editor and
+  development builds only).
+
 ---
 
 ## 2. Still to test or check (needs Unity)
@@ -222,6 +236,10 @@ Highest risk first.
 11c. **Playtest round**: all of the above; especially wrecks vanishing only out of sight, the new co-op
     spawn spots, baton camo on teammates, strafing teammates' legs and chest, blackjack and
     upgrade sounds online.
+11d. **Feature round**: headshot detection on each enemy type (yellow marker only on the head),
+    slow motion returns to normal speed (also if you pause during it), the THIS SHIFT card doesn't
+    cover the pause buttons, reload speed at Detective, the medical bill shows $75 at Sergeant,
+    city events online (a teammate who joins mid-event sees the countdown).
 12. **Known gaps**: late joiners spawn at the station rather than near the team; you can't ride in
     or drive a teammate's car; running over a teammate doesn't hurt them.
 
