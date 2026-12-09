@@ -36,7 +36,10 @@ public static class CityPerformance
             return; // a shop on top of the city keeps the city's settings
         inCity = scene.name == CityScene;
         if (!inCity)
+        {
+            SetFog(RenderSettings.fog); // don't carry the city's fog switch into other scenes
             return;
+        }
 
         ApplyFog();
 
@@ -66,6 +69,17 @@ public static class CityPerformance
         RenderSettings.fogEndDistance = FogEnd;
     }
 
+    // Fog on or off for the camera about to draw. RenderSettings alone isn't enough: the fog shader
+    // switch can be set once per frame, before any camera draws, so flip that switch as well.
+    private static void SetFog(bool on)
+    {
+        RenderSettings.fog = on;
+        if (on && RenderSettings.fogMode == FogMode.Linear)
+            Shader.EnableKeyword("FOG_LINEAR");
+        else
+            Shader.DisableKeyword("FOG_LINEAR");
+    }
+
     // Every game camera in the city (on foot, in the car, Cinemachine or not), right before it draws.
     // Cameras that render to a texture (map, previews) and orthographic ones are left alone.
     private static void ClampCamera(ScriptableRenderContext context, Camera cam)
@@ -76,7 +90,7 @@ public static class CityPerformance
         // The map camera floats ~800 m above the city, past where the fog is solid, so with fog on
         // the whole map came out grey. Fog only for the cameras you look through.
         bool viewCamera = !cam.orthographic && cam.targetTexture == null && cam.cameraType == CameraType.Game;
-        RenderSettings.fog = viewCamera || cam.cameraType == CameraType.SceneView;
+        SetFog(viewCamera || cam.cameraType == CameraType.SceneView);
         if (!viewCamera)
             return;
         float far = FarClip;
