@@ -237,7 +237,7 @@ public class PlayerData : MonoBehaviour
     {
         if (playerTransform != null && MultiplayerSession.IsOnline)
         {
-            // Everyone starts at the station, each next to their own car (see CoopSpawns)
+            // The host starts at the station, everyone else in their own town by their car (see CoopSpawns)
             playerTransform.position = CoopSpawns.PlayerSpot(CoopSpawns.LocalSlot);
             return;
         }
@@ -274,7 +274,7 @@ public class PlayerData : MonoBehaviour
     {
         if (carTransform != null && MultiplayerSession.IsOnline)
         {
-            // Everyone's car waits at the station in its own spot, well apart (see CoopSpawns)
+            // Your car waits at your start spot: the station for the host, a town for the others (CoopSpawns)
             CoopSpawns.CarSpot(CoopSpawns.LocalSlot, out Vector3 spot, out Quaternion facing);
             carTransform.SetPositionAndRotation(spot, facing);
             if (carTransform.TryGetComponent(out Rigidbody carBody))
