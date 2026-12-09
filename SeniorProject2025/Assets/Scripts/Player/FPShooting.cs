@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using System.Collections;
 using UnityEngine.UI;
@@ -259,22 +260,31 @@ public class FPShooting : MonoBehaviour
 
         Collider col = hit.collider;
 
+        // Headshots do double damage and flash a yellow hit marker
+        markerHeadshot = IsHeadshot(hit);
+        float damage = playerStats.playerRangedDamage * (markerHeadshot ? HeadshotGunMultiplier : 1f);
+        try { ShootTarget(hit, col, damage); }
+        finally { markerHeadshot = false; }
+    }
+
+    private void ShootTarget(RaycastHit hit, Collider col, float damage)
+    {
         // Friendly fire
-        if (NetworkPlayer.TryHitTeammate(col, NetworkPlayer.FriendlyGunDamage * playerStats.playerRangedDamage))
+        if (NetworkPlayer.TryHitTeammate(col, NetworkPlayer.FriendlyGunDamage * damage))
         {
             Hitmarker();
             return;
         }
 
         // Online: shared enemies are run by the host, so the hit is sent there
-        if (EnemySync.TryForwardHit(col, false, playerStats.playerRangedDamage))
+        if (EnemySync.TryForwardHit(col, false, damage))
         {
             Hitmarker();
             SpawnHitEffects(hit);
             return;
         }
 
-        if (!ApplyGunHit(col.gameObject, playerStats.playerRangedDamage))
+        if (!ApplyGunHit(col.gameObject, damage))
             HitCivilianOrVick(col);
 
         SpawnHitEffects(hit);
@@ -293,21 +303,28 @@ public class FPShooting : MonoBehaviour
 
         // Baton can't damage orcs, but can damage humans, elves & other species
         Collider col = hit.collider;
+        markerHeadshot = IsHeadshot(hit);
+        float damage = playerStats.playerMeleeDamage * (markerHeadshot ? HeadshotBatonMultiplier : 1f);
+        try { BatonTarget(col, damage); }
+        finally { markerHeadshot = false; }
+    }
 
+    private void BatonTarget(Collider col, float damage)
+    {
         // Friendly fire
-        if (NetworkPlayer.TryHitTeammate(col, NetworkPlayer.FriendlyBatonDamage * playerStats.playerMeleeDamage))
+        if (NetworkPlayer.TryHitTeammate(col, NetworkPlayer.FriendlyBatonDamage * damage))
         {
             Hitmarker();
             return;
         }
 
-        if (EnemySync.TryForwardHit(col, true, playerStats.playerMeleeDamage))
+        if (EnemySync.TryForwardHit(col, true, damage))
         {
             Hitmarker();
             return;
         }
 
-        if (!ApplyBatonHit(col.gameObject, playerStats.playerMeleeDamage))
+        if (!ApplyBatonHit(col.gameObject, damage))
             HitCivilianOrVick(col);
     }
 
@@ -528,12 +545,43 @@ public class FPShooting : MonoBehaviour
         shieldCooldownRoutine = StartCoroutine(ShieldCooldown());
     }
 
+    // ---------------------------------------------------------------- Headshots
+    // Body hit: white marker. Headshot: yellow marker and extra damage. Kill: red marker.
+
+    private const float HeadshotGunMultiplier = 2f;
+    private const float HeadshotBatonMultiplier = 1.5f;
+    private static readonly Color BodyMarkerColor = Color.white;
+    private static readonly Color HeadMarkerColor = new Color(1f, 0.85f, 0.1f);
+    private static readonly Color KillMarkerColor = new Color(1f, 0.15f, 0.1f);
+    private bool markerHeadshot;
+
+    /// <summary>True while a headshot is being applied (enemies call Hitmarker during it).</summary>
+    public bool LastHitWasHeadshot => markerHeadshot;
+
+    private static bool IsHeadshot(RaycastHit hit)
+    {
+        if (hit.collider == null)
+            return false;
+        // Humanoid enemies: close to the head bone
+        Animator anim = hit.collider.GetComponentInParent<Animator>();
+        if (anim != null && anim.isHuman)
+        {
+            Transform head = anim.GetBoneTransform(HumanBodyBones.Head);
+            if (head != null)
+                return hit.point.y > head.position.y - 0.12f && (hit.point - head.position).sqrMagnitude < 0.3f * 0.3f;
+        }
+        // Anything else: the top 15% of its collider
+        Bounds b = hit.collider.bounds;
+        return b.size.y > 0.5f && hit.point.y > b.max.y - b.size.y * 0.15f;
+    }
+
     public void Hitmarker()
     {
         if (EnemySync.ApplyingRemoteHit)
             return; // the teammate who hit it gets the hitmarker, not the host
         if (hitmarkerRoutine != null)
             StopCoroutine(hitmarkerRoutine);
+        hitmarkerImage.color = markerHeadshot ? HeadMarkerColor : BodyMarkerColor;
 
         hitmarkerRoutine = StartCoroutine(ShowMarker(hitmarkerImage, hitmarkerDuration, () => hitmarkerRoutine = null));
     }
@@ -544,6 +592,13 @@ public class FPShooting : MonoBehaviour
             return;
         if (deathmarkerRoutine != null)
             StopCoroutine(deathmarkerRoutine);
+        if (hitmarkerRoutine != null)
+        {
+            StopCoroutine(hitmarkerRoutine); // the kill marker replaces it
+            hitmarkerRoutine = null;
+            hitmarkerImage.enabled = false;
+        }
+        DeathMarkerImage.color = KillMarkerColor;
 
         deathmarkerRoutine = StartCoroutine(ShowMarker(DeathMarkerImage, DeathmarkerDuration, () => deathmarkerRoutine = null));
     }
@@ -643,10 +698,25 @@ public class FPShooting : MonoBehaviour
         shieldStatusText.text = "Shield Ready";
     }
 
-    private static IEnumerator ShowMarker(Image marker, float duration, System.Action onFinished)
+    private readonly Dictionary<Image, Vector3> markerScales = new Dictionary<Image, Vector3>();
+
+    // Pops in slightly big and settles, then fades out
+    private IEnumerator ShowMarker(Image marker, float duration, System.Action onFinished)
     {
+        if (!markerScales.TryGetValue(marker, out Vector3 baseScale))
+            markerScales[marker] = baseScale = marker.rectTransform.localScale;
+        Color c = marker.color;
+        float total = Mathf.Max(duration, 0.18f);
         marker.enabled = true;
-        yield return new WaitForSeconds(duration);
+        for (float t = 0f; t < total; t += Time.unscaledDeltaTime)
+        {
+            float k = t / total;
+            marker.rectTransform.localScale = baseScale * Mathf.Lerp(1.45f, 1f, Mathf.Clamp01(k * 3f));
+            marker.color = new Color(c.r, c.g, c.b, c.a * (k < 0.6f ? 1f : 1f - (k - 0.6f) / 0.4f));
+            yield return null;
+        }
+        marker.rectTransform.localScale = baseScale;
+        marker.color = c;
         marker.enabled = false;
         onFinished();
     }
