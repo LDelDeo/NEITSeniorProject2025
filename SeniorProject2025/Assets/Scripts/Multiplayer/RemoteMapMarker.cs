@@ -132,10 +132,10 @@ public class RemoteMapMarker : MonoBehaviour
         // Sized from the arrow, so it scales with the map like the arrow does
         float arrow = sprite != null ? Mathf.Max(sprite.bounds.size.x, sprite.bounds.size.z) : transform.localScale.x;
         arrow = Mathf.Max(arrow, 1f);
-        label.fontSize = arrow * 2.5f; // about a quarter of the arrow's size tall
+        label.fontSize = arrow * 1.1f; // small: a name tag, not a headline
         label.rectTransform.sizeDelta = new Vector2(arrow * 12f, arrow);
 
-        Vector3 above = new Vector3(playerPosition.x, MarkerHeight + 0.2f, playerPosition.z) + mapUp * (arrow * 0.6f);
+        Vector3 above = new Vector3(playerPosition.x, MarkerHeight + 0.2f, playerPosition.z) + mapUp * (arrow * 0.32f); // just above the arrow
         label.transform.SetPositionAndRotation(above, Quaternion.Euler(90f, yaw, 0f));
     }
 

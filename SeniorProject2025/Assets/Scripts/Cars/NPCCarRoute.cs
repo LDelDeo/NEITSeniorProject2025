@@ -57,8 +57,22 @@ public class NPCCarRoute : MonoBehaviour
     /// <summary>The last car couldn't find a spot (the spawner tries again later).</summary>
     public static bool LastSpawnFailed;
 
+    /// <summary>Every driving NPC car (the host sends these to teammates).</summary>
+    public static readonly List<NPCCarRoute> All = new List<NPCCarRoute>();
+
+    /// <summary>Which of <see cref="possibleMaterials"/> it's painted (-1: its own paint).</summary>
+    public int PaintIndex { get; private set; } = -1;
+
     void Awake()
     {
+        // Online, teammates get the host's traffic (AmbientSync) instead of their own
+        if (CrimeNet.IsClient)
+        {
+            LastSpawnFailed = false;
+            Destroy(gameObject);
+            return;
+        }
+        All.Add(this);
         rb = GetComponent<Rigidbody>();
 
         // Pick the spawn point here (Awake runs inside Instantiate) so the car is never left sitting at the
@@ -126,8 +140,10 @@ public class NPCCarRoute : MonoBehaviour
 
         if (possibleMaterials.Count > 0)
         {
+            // One paint for the whole car, so teammates can be sent the same one
+            PaintIndex = Random.Range(0, possibleMaterials.Count);
             foreach (MeshRenderer meshRenderer in GetComponentsInChildren<MeshRenderer>())
-                meshRenderer.material = possibleMaterials[Random.Range(0, possibleMaterials.Count)];
+                meshRenderer.material = possibleMaterials[PaintIndex];
         }
 
         if (enterCarScript == null)
@@ -138,6 +154,7 @@ public class NPCCarRoute : MonoBehaviour
 
     private void OnDestroy()
     {
+        All.Remove(this);
         // Free the spawn point so a replacement car can use it (the overlap check above still
         // stops it from spawning on a car that is currently there)
         if (spawnNode != null)

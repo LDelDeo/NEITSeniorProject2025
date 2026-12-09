@@ -350,6 +350,17 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
 - Buildings vanishing (main menu and city): GPU occlusion culling is off again in the PC render
   settings. It hides whatever it thinks is behind something using the last frame's depth, and the
   extra cameras (character preview, officer preview, map) confuse it. Small-mesh culling stays on.
+- Your race now shows on teammates' screens: the race was saved in the single-player save only, so
+  co-op read "Human". It's shared like skin, shirt and pants now (pick it again once if needed).
+- Elves and goblins swapped perks: elves get the better casino odds, goblins the 15% faster
+  reloads (health and speed unchanged).
+- A teammate who gets revived no longer floats: getting up resets their body like a respawn does.
+- Teammates' names on the big map are much smaller and sit just above their arrow.
+- Pedestrians and traffic are shared online: the host runs them and sends where each one is ten
+  times a second. Teammates' pedestrians follow (their own walking AI is off), their traffic is
+  copies of the host's cars (same model and paint, solid, moved only by the host), and a
+  pedestrian killed on any machine dies everywhere. Host respawns and replacement cars show up
+  for everyone. NPC cars now get one paint for the whole car.
 
 ---
 
@@ -357,7 +368,10 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
 
 Highest risk first.
 
-0. **Newest**: pings (middle-click on an enemy, crime, car and a wall; teammates see them and
+0. **Newest**: co-op with two machines: your orc/elf/goblin shows on the other screen; pedestrians
+   and traffic match on both screens and move smoothly (watch for cars stuttering or sliding, and
+   pedestrians killed by either player); revived teammate stands on the ground; big-map names.
+   **Then**: pings (middle-click on an enemy, crime, car and a wall; teammates see them and
    enemies are followed); revives with 2 players (go down, teammate holds E, get up with 35%;
    bleed out after 15 s; Space gives up; pausing while downed); buildings stay put in the menu
    and the city (if they still vanish, note where and whether a preview or map was open).

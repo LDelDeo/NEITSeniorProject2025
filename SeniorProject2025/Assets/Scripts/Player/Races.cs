@@ -4,9 +4,9 @@ using UnityEngine;
 /// Playable races, picked in the character customiser (RACE tab). Each has its own skin tones and
 /// stats. Saved with your look, so it applies in single player and co-op, and teammates see it.
 ///   Human:  balanced.
-///   Elf:    -10% health, +10% speed, 15% faster reloads.
+///   Elf:    -10% health, +10% speed, better casino odds.
 ///   Orc:    +30% health, -10% speed, +25% baton damage.
-///   Goblin: -25% health, +20% speed, better casino odds.
+///   Goblin: -25% health, +20% speed, 15% faster reloads.
 /// </summary>
 public static class Races
 {
@@ -16,9 +16,9 @@ public static class Races
     public static readonly string[] Blurbs =
     {
         "Balanced",
-        "-10% health, +10% speed, faster reloads",
+        "-10% health, +10% speed, better casino odds",
         "+30% health, -10% speed, harder baton hits",
-        "-25% health, +20% speed, better casino odds",
+        "-25% health, +20% speed, faster reloads",
     };
 
     public const string Key = "LookRace";
@@ -37,9 +37,9 @@ public static class Races
     public static float SpeedMultiplier(Race r) =>
         r == Race.Orc ? 0.9f : r == Race.Elf ? 1.1f : r == Race.Goblin ? 1.2f : 1f;
 
-    public static float ReloadMultiplier(Race r) => r == Race.Elf ? 1.15f : 1f;
+    public static float ReloadMultiplier(Race r) => r == Race.Goblin ? 1.15f : 1f;
     public static float BatonMultiplier(Race r) => r == Race.Orc ? 1.25f : 1f;
-    public static bool HasCasinoLuck(Race r) => r == Race.Goblin;
+    public static bool HasCasinoLuck(Race r) => r == Race.Elf;
 
     public static float ReloadSpeedMultiplier => ReloadMultiplier(Current);
     public static float BatonDamageMultiplier => BatonMultiplier(Current);

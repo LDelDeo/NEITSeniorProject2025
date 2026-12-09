@@ -28,6 +28,46 @@ public class NPCRespawner : MonoBehaviour
     }
 
     private readonly List<Walker> walkers = new List<Walker>();
+
+    /// <summary>The city's pedestrians (one per scene, while the city is loaded).</summary>
+    public static NPCRespawner Instance { get; private set; }
+    public int Count => walkers.Count;
+
+    /// <summary>Pedestrian <paramref name="i"/> as it is now (null while dead and not back yet).</summary>
+    public GameObject Current(int i)
+    {
+        Walker w = walkers[i];
+        if (w.current == null || (w.currentRagdoll != null && w.currentRagdoll.IsDead))
+            return null;
+        return w.current;
+    }
+
+    /// <summary>Which pedestrian this is, or -1.</summary>
+    public int IndexOf(GameObject npc)
+    {
+        for (int i = 0; i < walkers.Count; i++)
+            if (walkers[i].current == npc) return i;
+        return -1;
+    }
+
+    /// <summary>Online teammates: bring pedestrian <paramref name="i"/> back where the host has it.</summary>
+    public GameObject SpawnAt(int i, Vector3 at, Quaternion rotation)
+    {
+        Walker w = walkers[i];
+        GameObject npc = Instantiate(w.template, at, rotation);
+        npc.name = w.template.name;
+        w.current = npc;
+        w.currentRagdoll = npc.GetComponent<NPCRagdoll>();
+        w.respawnAt = -1f;
+        return npc;
+    }
+
+    private void Awake() => Instance = this;
+
+    private void OnDestroy()
+    {
+        if (Instance == this) Instance = null;
+    }
     private Transform templates;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -84,6 +124,8 @@ public class NPCRespawner : MonoBehaviour
 
     void Update()
     {
+        if (CrimeNet.IsClient)
+            return; // online, the host brings them back (AmbientSync)
         foreach (Walker w in walkers)
         {
             bool gone = w.current == null || (w.currentRagdoll != null && w.currentRagdoll.IsDead);

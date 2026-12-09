@@ -65,6 +65,7 @@ public class NPCRagdoll : MonoBehaviour
         if (isDead)
             return;
         isDead = true;
+        AmbientSync.PedestrianDied(gameObject); // online: it dies for everyone
 
         if (npcVoiceSource != null)
         {

@@ -336,12 +336,21 @@ public partial class NetworkPlayer : NetworkBehaviour
         lastPosition = position;
         hasLastPosition = true;
 
+        // Getting back up without a teleport (a teammate's revive): the dead pose left the body
+        // floating, so reset it the same way
+        bool dead = IsDead.Value;
+        if (wasDead && !dead)
+            ScheduleReset();
+        wasDead = dead;
+
         if (resetAt >= 0f && Time.time >= resetAt)
         {
             resetAt = -1f;
             NetworkPlayerReset.Toggle(gameObject);
         }
     }
+
+    private bool wasDead;
 
     private void ScheduleReset()
     {
