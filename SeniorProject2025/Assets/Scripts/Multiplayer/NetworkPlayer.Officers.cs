@@ -1,4 +1,5 @@
 using Unity.Netcode;
+using UnityEngine;
 
 /// <summary>
 /// Hired police officers in co-op: which tiers this player owns (and has on duty) and how they look,
@@ -25,5 +26,19 @@ public partial class NetworkPlayer
     {
         string me = PoliceBots.PlayerName(Local);
         PoliceBots.ReceivePay(tier, credits, xp, split, what, owner == me ? "Your" : owner + "'s");
+    }
+
+    // Host -> everyone else: where each squad car is, so teammates see the officers too
+    [Rpc(SendTo.NotServer, Delivery = RpcDelivery.Unreliable)]
+    public void OfficerCarMoveRpc(int tier, Vector3 position, float yaw)
+    {
+        PoliceBotGhost.Move(tier, position, yaw);
+    }
+
+    // Host -> everyone else: 0 gone, 1 driving, 2 the officer is out working (standing there)
+    [Rpc(SendTo.NotServer)]
+    public void OfficerCarStateRpc(int tier, int state, int look, Vector3 officerAt, float officerYaw)
+    {
+        PoliceBotGhost.State(tier, state, look, officerAt, officerYaw);
     }
 }

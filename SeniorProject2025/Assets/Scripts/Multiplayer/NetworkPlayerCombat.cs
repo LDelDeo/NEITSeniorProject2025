@@ -19,6 +19,8 @@ public class NetworkPlayerCombat : NetworkBehaviour
     [Header("Weapons in hand (built by the setup tool, under the right hand bone)")]
     [SerializeField] private GameObject gunInHand;
     [SerializeField] private GameObject batonInHand;
+    /// <summary>The baton model in the officer's hand (the camo shop shows a copy of it).</summary>
+    public GameObject BatonModel => batonInHand;
 
     [Header("Effects")]
     [SerializeField] private float muzzleFlashTime = 0.05f;

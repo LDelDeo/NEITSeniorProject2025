@@ -357,6 +357,9 @@ public class PoliceBotCar : MonoBehaviour
         all.Remove(this);
         if (officer != null)
             Destroy(officer);
+        NetworkPlayer me = NetworkPlayer.Local;
+        if (MultiplayerSession.IsOnline && me != null && me.IsSpawned)
+            me.OfficerCarStateRpc(Tier, 0, look, Vector3.zero, 0f);
     }
 
     /// <summary>Is an officer on the way to (or working) this crime?</summary>
@@ -543,28 +546,12 @@ public class PoliceBotCar : MonoBehaviour
     // Red and blue flashing on the light bar
     private Light[] red, blue;
 
-    private void FlashLights()
-    {
-        if (red == null)
-        {
-            var r = new List<Light>();
-            var b = new List<Light>();
-            foreach (Light l in GetComponentsInChildren<Light>(true))
-            {
-                if (l.color.r > l.color.b * 1.3f && l.color.g < 0.6f) r.Add(l);
-                else if (l.color.b > l.color.r * 1.3f) b.Add(l);
-            }
-            red = r.ToArray();
-            blue = b.ToArray();
-        }
-        bool redOn = Mathf.Repeat(Time.time * 3f, 1f) < 0.5f;
-        foreach (Light l in red) if (l != null) l.enabled = redOn;
-        foreach (Light l in blue) if (l != null) l.enabled = !redOn;
-    }
+    private void FlashLights() => Flash(transform, ref red, ref blue);
 
     private void Update()
     {
         FlashLights();
+        Broadcast(false);
         lifetime += Time.deltaTime;
         if (lifetime > 300f)
         {
@@ -622,16 +609,27 @@ public class PoliceBotCar : MonoBehaviour
     {
         if (officer != null || Crime == null)
             return;
-        officer = new GameObject("Officer " + PoliceBots.NameOf(Tier));
-        Transform body = OfficerPreview.BuildBody(officer.transform, 0);
-        if (body == null)
+        Vector3 spot = transform.position + transform.right * 2.4f;
+        Vector3 face = Crime.transform.position - spot;
+        face.y = 0f;
+        float yaw = face.sqrMagnitude > 0.01f ? Quaternion.LookRotation(face).eulerAngles.y : transform.eulerAngles.y;
+        officer = SpawnOfficer(spot, yaw, look, Tier);
+        officerAt = officer != null ? officer.transform.position : spot;
+        officerYaw = yaw;
+        Broadcast(true);
+    }
+
+    /// <summary>A hired officer standing on the ground at <paramref name="spot"/> (also used for teammates' copies).</summary>
+    public static GameObject SpawnOfficer(Vector3 spot, float yaw, int look, int tier)
+    {
+        var officer = new GameObject("Officer " + PoliceBots.NameOf(tier));
+        if (OfficerPreview.BuildBody(officer.transform, 0) == null)
         {
             Destroy(officer);
-            return;
+            return null;
         }
         officer.AddComponent<OfficerLookApplier>().Apply(look);
 
-        Vector3 spot = transform.position + transform.right * 2.4f;
         RaycastHit[] hits = Physics.RaycastAll(spot + Vector3.up * 3f, Vector3.down, 8f, ~0, QueryTriggerInteraction.Ignore);
         float best = float.MaxValue;
         foreach (RaycastHit h in hits)
@@ -639,17 +637,66 @@ public class PoliceBotCar : MonoBehaviour
             if (h.rigidbody != null && !h.rigidbody.isKinematic) continue;
             if (h.distance < best) { best = h.distance; spot.y = h.point.y; }
         }
-        officer.transform.position = spot;
-        Vector3 face = Crime.transform.position - spot;
-        face.y = 0f;
-        if (face.sqrMagnitude > 0.01f)
-            officer.transform.rotation = Quaternion.LookRotation(face);
+        officer.transform.SetPositionAndRotation(spot, Quaternion.Euler(0f, yaw, 0f));
+        return officer;
+    }
+
+    // ---------------------------------------------------------------- Online: teammates see it too
+
+    private Vector3 officerAt;
+    private float officerYaw, moveTimer, stateTimer;
+
+    private int NetState => !gameObject.activeSelf ? 0 : officer != null ? 2 : 1;
+
+    private void Broadcast(bool stateNow)
+    {
+        NetworkPlayer me = NetworkPlayer.Local;
+        if (!MultiplayerSession.IsOnline || me == null || !me.IsSpawned)
+            return;
+        // State now and then (so late joiners catch up), movement ten times a second
+        if (stateNow || (stateTimer -= Time.deltaTime) <= 0f)
+        {
+            stateTimer = 2f;
+            me.OfficerCarStateRpc(Tier, NetState, look, officerAt, officerYaw);
+        }
+        if (NetState != 0 && (moveTimer -= Time.deltaTime) <= 0f)
+        {
+            moveTimer = 0.1f;
+            me.OfficerCarMoveRpc(Tier, transform.position, transform.eulerAngles.y);
+        }
+    }
+
+    /// <summary>The squad car with no driving: for teammates' copies.</summary>
+    public static GameObject BuildVisual(out float groundOffset) => Rig(BuildCar(), out groundOffset);
+
+    /// <summary>Red and blue flashing on a car's light bar.</summary>
+    public static void Flash(Transform car, ref Light[] red, ref Light[] blue)
+    {
+        if (red == null)
+        {
+            var r = new List<Light>();
+            var b = new List<Light>();
+            foreach (Light l in car.GetComponentsInChildren<Light>(true))
+            {
+                if (l.color.r > l.color.b * 1.3f && l.color.g < 0.6f) r.Add(l);
+                else if (l.color.b > l.color.r * 1.3f) b.Add(l);
+            }
+            red = r.ToArray();
+            blue = b.ToArray();
+        }
+        bool redOn = Mathf.Repeat(Time.time * 3f, 1f) < 0.5f;
+        foreach (Light l in red) if (l != null) l.enabled = redOn;
+        foreach (Light l in blue) if (l != null) l.enabled = !redOn;
     }
 
     private void Leave()
     {
         if (officer != null)
+        {
             Destroy(officer);
+            officer = null;
+            Broadcast(true);
+        }
         leaving = true;
         working = false;
         if (!gameObject.activeSelf)
@@ -756,5 +803,94 @@ public class PoliceBotCar : MonoBehaviour
             route.Add(n.transform.position);
         route.Reverse();
         return route;
+    }
+}
+
+
+/// <summary>
+/// Online, on teammates' screens: a copy of the host's squad car for one officer tier, following
+/// where the host says it is, and the officer standing by it while they work.
+/// </summary>
+public class PoliceBotGhost : MonoBehaviour
+{
+    private static readonly PoliceBotGhost[] ghosts = new PoliceBotGhost[PoliceBots.Tiers + 1];
+
+    private Vector3 target;
+    private float targetYaw;
+    private GameObject officer;
+    private Vector3 officerAt;
+    private Light[] red, blue;
+
+    public static void Move(int tier, Vector3 position, float yaw)
+    {
+        PoliceBotGhost g = Get(tier, position, yaw);
+        if (g == null)
+            return;
+        g.target = position;
+        g.targetYaw = yaw;
+    }
+
+    public static void State(int tier, int state, int look, Vector3 officerAt, float officerYaw)
+    {
+        if (tier < 1 || tier > PoliceBots.Tiers)
+            return;
+        if (state == 0)
+        {
+            if (ghosts[tier] != null)
+                Destroy(ghosts[tier].gameObject);
+            ghosts[tier] = null;
+            return;
+        }
+        PoliceBotGhost g = ghosts[tier];
+        if (g == null)
+            return; // made by the first movement message, which says where it is
+        if (state == 2 && (g.officer == null || (g.officerAt - officerAt).sqrMagnitude > 1f))
+        {
+            if (g.officer != null) Destroy(g.officer);
+            g.officer = PoliceBotCar.SpawnOfficer(officerAt, officerYaw, look, tier);
+            g.officerAt = officerAt;
+        }
+        else if (state == 1 && g.officer != null)
+        {
+            Destroy(g.officer);
+            g.officer = null;
+        }
+    }
+
+    private static PoliceBotGhost Get(int tier, Vector3 position, float yaw)
+    {
+        if (tier < 1 || tier > PoliceBots.Tiers)
+            return null;
+        if (ghosts[tier] != null)
+            return ghosts[tier];
+        GameObject car = PoliceBotCar.BuildVisual(out _);
+        car.name = "PoliceOfficerCar (squad)";
+        car.transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
+        PoliceBotGhost g = car.AddComponent<PoliceBotGhost>();
+        g.target = position;
+        g.targetYaw = yaw;
+        ghosts[tier] = g;
+        return g;
+    }
+
+    private void Update()
+    {
+        PoliceBotCar.Flash(transform, ref red, ref blue);
+        float k = 1f - Mathf.Exp(-10f * Time.deltaTime);
+        // Far off (a missed message or a teleport): jump there
+        if ((transform.position - target).sqrMagnitude > 400f)
+            transform.position = target;
+        transform.position = Vector3.Lerp(transform.position, target, k);
+        transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.Euler(0f, targetYaw, 0f), k);
+
+        // Left online play
+        if (!MultiplayerSession.IsOnline)
+            Destroy(gameObject);
+    }
+
+    private void OnDestroy()
+    {
+        if (officer != null)
+            Destroy(officer);
     }
 }

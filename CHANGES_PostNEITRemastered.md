@@ -330,6 +330,13 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
   player's on-duty officers, and when one clears a crime the officer's pay (half the crime's reward)
   is split evenly between everyone in the session: 100 alone, 50 each for 2, 33 each for 3, 25 each
   for 4 (XP too).
+- Teammates now see the squad officers: the host sends each squad car's position (10 times a
+  second) and whether its officer is out, so everyone sees the car drive with lights and siren and
+  the officer standing at the crime in their look. Late joiners catch up within 2 seconds.
+- Camo shop: it's now obvious which weapon you're buying for. The title reads PISTOL CAMOS or
+  BATON CAMOS (orange or blue), the button says SWITCH TO BATON / SWITCH TO PISTOL, the showcase
+  swaps the spinning pistol for a baton (camos preview on it, Default shows it dark), and the
+  purchase pop says "(baton)" or "(pistol)".
 
 ---
 
@@ -341,7 +348,9 @@ Highest risk first.
    city, online too); the officer desk beside the store (placed somewhere sensible, not inside a
    wall; the officer behind it looks right); the POLICE OFFICERS screen (E opens it, Escape closes
    it without the pause menu, look changes show on the preview); officers standing by their car at
-   a crime; online: a teammate can't buy a tier you own, and an officer's pay splits evenly.
+   a crime; online: a teammate can't buy a tier you own, an officer's pay splits evenly, and
+   teammates see the squad cars and officers. Camo shop: the baton in the showcase sits where the
+   pistol was at a sensible size, and the title and switch button read clearly.
    **Latest**: pursuit car visible on the road; compass markers; XP/credit pops; race idle (check
    the console "RaceBody" lines if it's still off).
    **Races**: elf/orc/goblin idle and walk look right in the customiser and in co-op; shirt and

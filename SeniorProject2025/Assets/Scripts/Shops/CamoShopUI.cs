@@ -71,10 +71,16 @@ public class CamoShopUI : MonoBehaviour
             copy.name = "WeaponToggle";
             var rect = (RectTransform)copy.transform;
             rect.anchoredPosition = ((RectTransform)exit).anchoredPosition + new Vector2(-330f, 0f);
-            rect.sizeDelta = new Vector2(150f, rect.sizeDelta.y);
+            rect.sizeDelta = new Vector2(200f, rect.sizeDelta.y);
             toggle = copy.GetComponent<Button>();
             toggle.onClick = new Button.ButtonClickedEvent(); // drop Exit's own click
             toggleLabel = copy.GetComponentInChildren<TMP_Text>();
+            if (toggleLabel != null)
+            {
+                toggleLabel.enableAutoSizing = true;
+                toggleLabel.fontSizeMin = 8f;
+                toggleLabel.fontSizeMax = toggleLabel.fontSize;
+            }
         }
         else
         {
@@ -91,8 +97,12 @@ public class CamoShopUI : MonoBehaviour
 
     private void BuildList()
     {
+        // Make it obvious which weapon you're buying for: the title says it, the button says
+        // what it switches to, and the showcase shows that weapon
         if (toggleLabel != null)
-            toggleLabel.text = baton ? "Baton" : "Pistol";
+            toggleLabel.text = baton ? "SWITCH TO PISTOL" : "SWITCH TO BATON";
+        SetTitle();
+        SetShowcase();
 
         foreach (Transform old in camoListContainer)
             Destroy(old.gameObject);
@@ -170,7 +180,7 @@ public class CamoShopUI : MonoBehaviour
                     selectButton.gameObject.SetActive(true);
                     selectButton.interactable = true;
 
-                    animationText.text = "- " + camoPrice;
+                    animationText.text = "- " + camoPrice + (baton ? " (baton)" : " (pistol)");
                     purchaseAnim.SetTrigger("Bought");
 
                     SteamAchievementsManager.Unlock("paintWeapon");
@@ -264,8 +274,139 @@ public class CamoShopUI : MonoBehaviour
         }
     }
 
+    // ---------------------------------------------------------------- Pistol or baton
+
+    private TMP_Text title;
+    private GameObject showcaseBaton;
+    private Material batonDefault;
+    private Bounds gunBounds;
+    private bool gunMeasured;
+
+    private void SetTitle()
+    {
+        if (title == null)
+        {
+            Canvas canvas = camoListContainer.GetComponentInParent<Canvas>(true);
+            if (canvas != null)
+                foreach (TMP_Text t in canvas.rootCanvas.GetComponentsInChildren<TMP_Text>(true))
+                    if (t.name == "Title") { title = t; break; }
+            if (title == null)
+                return;
+            title.rectTransform.sizeDelta = new Vector2(Mathf.Max(320f, title.rectTransform.sizeDelta.x), title.rectTransform.sizeDelta.y);
+            title.enableAutoSizing = true;
+            title.fontSizeMin = 8f;
+            title.fontSizeMax = title.fontSize;
+            title.textWrappingMode = TextWrappingModes.NoWrap;
+        }
+        title.text = baton ? "BATON CAMOS" : "PISTOL CAMOS";
+        title.color = baton ? new Color(0.45f, 0.7f, 1f) : new Color(1f, 0.6f, 0.35f);
+    }
+
+    // The showcase shows the pistol or a baton, whichever you're buying for
+    private void SetShowcase()
+    {
+        if (!gunMeasured)
+            MeasureGun();
+        if (baton && showcaseBaton == null)
+            BuildShowcaseBaton();
+        if (showcaseGunRenderers != null)
+            foreach (MeshRenderer r in showcaseGunRenderers)
+                if (r != null) r.enabled = !baton || showcaseBaton == null;
+        if (showcaseBaton != null)
+            showcaseBaton.SetActive(baton);
+    }
+
+    private void MeasureGun()
+    {
+        gunMeasured = true;
+        bool any = false;
+        if (showcaseGunRenderers != null)
+            foreach (MeshRenderer r in showcaseGunRenderers)
+            {
+                if (r == null) continue;
+                if (!any) { gunBounds = r.bounds; any = true; }
+                else gunBounds.Encapsulate(r.bounds);
+            }
+    }
+
+    private void BuildShowcaseBaton()
+    {
+        GameObject prefab = Resources.Load<GameObject>("Multiplayer/NetworkPlayer");
+        NetworkPlayerCombat combat = prefab != null ? prefab.GetComponentInChildren<NetworkPlayerCombat>(true) : null;
+        if (combat == null || combat.BatonModel == null || showcaseGunRenderers == null || showcaseGunRenderers.Count == 0 || showcaseGunRenderers[0] == null)
+            return;
+
+        // Copy it while switched off, so none of its scripts run
+        var holder = new GameObject("BatonHolder");
+        holder.SetActive(false);
+        GameObject copy = Instantiate(combat.BatonModel, holder.transform);
+        foreach (MonoBehaviour b in copy.GetComponentsInChildren<MonoBehaviour>(true)) DestroyImmediate(b);
+        foreach (Collider c in copy.GetComponentsInChildren<Collider>(true)) DestroyImmediate(c);
+
+        // Turns with the showcase gun, centred where the gun is
+        Transform gun = showcaseGunRenderers[0].transform;
+        ShowcaseSpinner spinner = gun.GetComponentInParent<ShowcaseSpinner>();
+        var pivot = new GameObject("ShowcaseBaton");
+        pivot.transform.SetParent(spinner != null ? spinner.transform : gun.parent, true);
+        pivot.transform.position = gunBounds.center;
+        pivot.transform.rotation = spinner != null ? spinner.transform.rotation : gun.rotation;
+
+        copy.transform.SetParent(pivot.transform, false);
+        copy.transform.localPosition = Vector3.zero;
+        copy.transform.localRotation = Quaternion.identity;
+        copy.transform.localScale = Vector3.one;
+        copy.SetActive(true);
+        Destroy(holder);
+        foreach (Transform t in copy.GetComponentsInChildren<Transform>(true))
+            t.gameObject.layer = gun.gameObject.layer;
+
+        // Lie it down the gun's long way, as big as the gun, centred
+        Bounds bb = Measure(copy);
+        Vector3 size = bb.size;
+        Vector3 gunSize = gunBounds.size;
+        Vector3 batonLong = size.x >= size.y && size.x >= size.z ? Vector3.right : size.y >= size.z ? Vector3.up : Vector3.forward;
+        Vector3 gunLong = gunSize.x >= gunSize.z ? Vector3.right : Vector3.forward;
+        copy.transform.rotation = Quaternion.FromToRotation(copy.transform.TransformDirection(batonLong), gunLong) * copy.transform.rotation;
+        bb = Measure(copy);
+        float longest = Mathf.Max(bb.size.x, bb.size.y, bb.size.z);
+        float want = Mathf.Max(gunSize.x, gunSize.y, gunSize.z) * 1.15f;
+        if (longest > 0.0001f)
+            copy.transform.localScale *= want / longest;
+        bb = Measure(copy);
+        copy.transform.position += gunBounds.center - bb.center;
+
+        showcaseBaton = pivot;
+        Renderer first = copy.GetComponentInChildren<MeshRenderer>(true);
+        if (first != null && first.sharedMaterial != null)
+            batonDefault = new Material(first.sharedMaterial) { color = new Color(0.12f, 0.12f, 0.13f) };
+    }
+
+    private static Bounds Measure(GameObject go)
+    {
+        Bounds b = new Bounds(go.transform.position, Vector3.zero);
+        bool any = false;
+        foreach (Renderer r in go.GetComponentsInChildren<Renderer>(true))
+        {
+            if (!any) { b = r.bounds; any = true; }
+            else b.Encapsulate(r.bounds);
+        }
+        return b;
+    }
+
     private void ApplyCamoToGun(Material camoMaterial)
     {
+        if (baton && showcaseBaton != null)
+        {
+            // The first, free camo is the baton's own look
+            Material m = camoMaterial == purchaseableCamoMaterials[0] && batonDefault != null ? batonDefault : camoMaterial;
+            foreach (MeshRenderer r in showcaseBaton.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                var mats = new Material[r.sharedMaterials.Length];
+                for (int i = 0; i < mats.Length; i++) mats[i] = m;
+                r.sharedMaterials = mats;
+            }
+            return;
+        }
         if (showcaseGunRenderers != null)
         {
             foreach (var renderer in showcaseGunRenderers)
