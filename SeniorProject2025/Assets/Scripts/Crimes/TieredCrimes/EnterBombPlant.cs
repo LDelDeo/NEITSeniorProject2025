@@ -28,10 +28,24 @@ public class EnterBombPlant : MonoBehaviour
 
     private int shownSeconds = int.MinValue;
 
+    private const float DefuseRange = 40f;
+
     private void Update()
     {
-        if (!timerStarted || timerEnded)
+        if (timerEnded)
             return;
+
+        // Defused without the timer having started (e.g. you drove into the area and the trigger
+        // never saw you on foot): still this bomb's win, so the win screen shows instead of
+        // leaving you stuck with the controls off
+        if (!timerStarted)
+        {
+            if (wireCut != null && wireCut.doneCorrectly && LocalPlayer.Transform != null
+                && (LocalPlayer.Transform.position - transform.position).sqrMagnitude < DefuseRange * DefuseRange)
+                timerStarted = true;
+            else
+                return;
+        }
 
         countdownTime -= Time.deltaTime;
         int secondsLeft = Mathf.CeilToInt(countdownTime);

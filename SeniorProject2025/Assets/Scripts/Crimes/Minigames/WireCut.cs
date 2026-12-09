@@ -89,6 +89,21 @@ public class WireCut : MonoBehaviour
         }
 
         Invoke(nameof(CloseMinigame), 0.5f);
+        if (doneCorrectly)
+            Invoke(nameof(ReleaseIfUnclaimed), 2f);
+    }
+
+    // The bomb crime picks up doneCorrectly and shows the win screen (which hands the controls
+    // back). If no bomb claimed it, don't leave the player frozen with the cursor out.
+    private void ReleaseIfUnclaimed()
+    {
+        if (!doneCorrectly)
+            return;
+        doneCorrectly = false;
+        Cursor.lockState = CursorLockMode.Locked;
+        Cursor.visible = false;
+        fPController.enabled = true;
+        fPShooting.enabled = true;
     }
 
     private void CloseMinigame()

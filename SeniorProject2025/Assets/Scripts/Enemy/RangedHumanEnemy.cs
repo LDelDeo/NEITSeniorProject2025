@@ -6,8 +6,10 @@ public class RangedHumanEnemy : MonoBehaviour
 {
     [Header("Enemy Values")]
     private float health;
-    private float maxHealth = 3f;
-    private float attackDamage = 20.0f;
+    // Tier 2 enemy: tougher than before (like the tier 3 orcs), so baton and health upgrades matter.
+    // A base baton needs 7 hits; a fully upgraded baton (11x) needs 1.
+    private float maxHealth = 7f;
+    private float attackDamage = 30.0f; // 4 hits with no health upgrades
     private bool isHostile = false;
 
     [Header("Script & Player Grabs")]

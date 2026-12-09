@@ -98,9 +98,19 @@ public class FPController : MonoBehaviour
     }
 
 
+    // Stepping up a curb lifts the small ground check off the ground for a moment, which stopped the
+    // head bob and gun sway (looked like sliding). The controller's own contact counts too, and a
+    // short grace time covers the step itself.
+    private const float GroundedGrace = 0.25f;
+    private float lastGroundedTime = -10f;
+
     void GroundCheck()
     {
-        isGrounded = Physics.CheckSphere(groundCheck.position, groundDistance, groundMask);
+        bool touching = Physics.CheckSphere(groundCheck.position, groundDistance, groundMask)
+                        || (controller != null && controller.isGrounded);
+        if (touching)
+            lastGroundedTime = Time.time;
+        isGrounded = touching || (Time.time - lastGroundedTime < GroundedGrace && verticalVelocity <= 0f);
     }
 
 
