@@ -107,7 +107,7 @@ public class OfficerLookApplier : MonoBehaviour
         if (race != Races.Race.Human && raceBody == null)
             raceBody = gameObject.AddComponent<RaceBody>();
         if (raceBody != null)
-            raceBody.Set(race, Races.Skins(race)[skin], skin == 0);
+            raceBody.Set(race, Races.Skins(race)[skin], skin == 0, shirt, pants);
         if (race != Races.Race.Human)
             return;
 

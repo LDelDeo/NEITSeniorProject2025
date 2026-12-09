@@ -35,6 +35,7 @@ public class LoadingScreenManager : MonoBehaviour
     public static bool IsLoading => Instance != null && Instance.isLoading;
 
     private const int SortingOrder = 32000;
+    private const float BarWidth = 820f;
     private const float Timeout = 60f;     // give up waiting on a load after this long
     private const float StallFrames = 30f; // the load routine stopped updating (it hit an error)
 
@@ -141,20 +142,24 @@ public class LoadingScreenManager : MonoBehaviour
             RuntimeUI.Text("Title", overlay.transform, "CLOCKED IN", 72f, new Vector2(0.5f, 0.5f), new Vector2(0f, 40f), new Vector2(1200f, 100f));
         }
 
-        // Bottom strip: tip, progress bar, percent
+        // Bottom strip: tip, progress bar, percent. Kept to the left half, so the artwork's own
+        // "Loading..." text and animation (bottom right) stay clear.
         Image strip = RuntimeUI.Panel("Strip", overlay.transform, new Vector2(0.5f, 0f), new Vector2(0f, 70f), new Vector2(1920f, 140f), new Color(0f, 0f, 0f, 0.55f));
         strip.raycastTarget = false;
 
-        tipText = RuntimeUI.Text("Tip", overlay.transform, "", 26f, new Vector2(0.5f, 0f), new Vector2(0f, 95f), new Vector2(1500f, 40f));
+        tipText = RuntimeUI.Text("Tip", overlay.transform, "", 24f, new Vector2(0f, 0f), new Vector2(60f, 98f), new Vector2(BarWidth + 80f, 40f), TextAlignmentOptions.Left);
+        tipText.rectTransform.pivot = new Vector2(0f, 0.5f);
         tipText.color = new Color(1f, 1f, 1f, 0.85f);
 
-        Image barBack = RuntimeUI.Panel("BarBack", overlay.transform, new Vector2(0.5f, 0f), new Vector2(0f, 48f), new Vector2(1200f, 10f), new Color(1f, 1f, 1f, 0.15f));
+        Image barBack = RuntimeUI.Panel("BarBack", overlay.transform, new Vector2(0f, 0f), new Vector2(60f, 54f), new Vector2(BarWidth, 10f), new Color(1f, 1f, 1f, 0.15f));
+        barBack.rectTransform.pivot = new Vector2(0f, 0.5f);
         barBack.raycastTarget = false;
         barFill = RuntimeUI.Panel("BarFill", barBack.transform, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(0f, 10f), new Color(0.25f, 0.6f, 1f, 1f));
         barFill.rectTransform.pivot = new Vector2(0f, 0.5f);
         barFill.raycastTarget = false;
 
-        percentText = RuntimeUI.Text("Percent", overlay.transform, "0%", 22f, new Vector2(0.5f, 0f), new Vector2(660f, 48f), new Vector2(100f, 30f), TextAlignmentOptions.Left);
+        percentText = RuntimeUI.Text("Percent", overlay.transform, "0%", 22f, new Vector2(0f, 0f), new Vector2(60f + BarWidth + 16f, 54f), new Vector2(100f, 30f), TextAlignmentOptions.Left);
+        percentText.rectTransform.pivot = new Vector2(0f, 0.5f);
         percentText.color = new Color(1f, 1f, 1f, 0.7f);
 
         overlay.gameObject.SetActive(false);
@@ -321,7 +326,7 @@ public class LoadingScreenManager : MonoBehaviour
     {
         shownProgress = Mathf.Clamp01(p);
         if (barFill != null)
-            barFill.rectTransform.sizeDelta = new Vector2(1200f * shownProgress, 10f);
+            barFill.rectTransform.sizeDelta = new Vector2(BarWidth * shownProgress, 10f);
         if (percentText != null)
             percentText.text = Mathf.RoundToInt(shownProgress * 100f) + "%";
     }

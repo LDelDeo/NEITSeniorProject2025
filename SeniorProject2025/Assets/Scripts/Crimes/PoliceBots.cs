@@ -222,8 +222,9 @@ public class PoliceBotCar : MonoBehaviour
         WaypointNode start = Nearest(from), goal = Nearest(crime.transform.position);
         List<Vector3> route = start != null && goal != null ? Route(start, goal) : null;
 
-        GameObject car = BuildCar();
+        GameObject car = Rig(BuildCar(), out float groundOffset);
         PoliceBotCar bot = car.AddComponent<PoliceBotCar>();
+        bot.groundOffset = groundOffset;
         bot.Crime = crime;
         bot.Tier = tier;
         bot.speed = speed;
@@ -232,6 +233,14 @@ public class PoliceBotCar : MonoBehaviour
         {
             bot.path.AddRange(route);
             car.transform.position = route[0];
+            if (route.Count > 1)
+            {
+                Vector3 dir = route[1] - route[0];
+                dir.y = 0f;
+                if (dir.sqrMagnitude > 0.01f)
+                    car.transform.rotation = Quaternion.LookRotation(dir);
+            }
+            bot.SitOnRoad(true);
         }
         else
         {
@@ -242,6 +251,54 @@ public class PoliceBotCar : MonoBehaviour
             bot.working = true;
         }
         return bot;
+    }
+
+    private float groundOffset;
+    private float groundTimer;
+
+    // The cop car model faces backwards from its root, and its root sits above the wheels. Put it
+    // under a rig that faces the way it drives, with the wheels at the rig's origin.
+    private static GameObject Rig(GameObject model, out float groundOffset)
+    {
+        var rig = new GameObject("PoliceOfficerCar");
+        bool copCar = model.GetComponent<RemoteCar>() != null;
+        model.transform.SetParent(rig.transform, false);
+        model.transform.localPosition = Vector3.zero;
+        model.transform.localRotation = copCar ? Quaternion.Euler(0f, 180f, 0f) : Quaternion.identity;
+
+        // Lowest point of the body (the tyres) relative to the rig
+        float bottom = 0f;
+        bool any = false;
+        foreach (Renderer r in model.GetComponentsInChildren<Renderer>())
+        {
+            if (r is ParticleSystemRenderer || !r.enabled || !r.gameObject.activeInHierarchy) continue;
+            float y = r.bounds.min.y - rig.transform.position.y;
+            if (!any || y < bottom) { bottom = y; any = true; }
+        }
+        model.transform.localPosition = new Vector3(0f, any ? -bottom : 0f, 0f);
+        groundOffset = 0f;
+        return rig;
+    }
+
+    // Keep the wheels on the road (the waypoints aren't exactly at road height)
+    private void SitOnRoad(bool now = false)
+    {
+        if (!now && (groundTimer -= Time.deltaTime) > 0f)
+            return;
+        groundTimer = 0.1f;
+        Vector3 p = transform.position;
+        RaycastHit[] hits = Physics.RaycastAll(p + Vector3.up * 4f, Vector3.down, 12f, ~0, QueryTriggerInteraction.Ignore);
+        float best = float.MaxValue;
+        foreach (RaycastHit h in hits)
+        {
+            if (h.rigidbody != null && !h.rigidbody.isKinematic)
+                continue; // other cars, the player
+            if (h.transform.IsChildOf(transform))
+                continue;
+            if (h.distance < best) { best = h.distance; p.y = h.point.y + groundOffset; }
+        }
+        if (best < float.MaxValue)
+            transform.position = p;
     }
 
     private static GameObject BuildCar()
@@ -389,6 +446,7 @@ public class PoliceBotCar : MonoBehaviour
         float s = speed * (angle > 60f ? 0.4f : angle > 25f ? 0.7f : 1f);
         transform.rotation = Quaternion.RotateTowards(transform.rotation, look, 200f * Time.deltaTime);
         transform.position = Vector3.MoveTowards(transform.position, target, s * Time.deltaTime);
+        SitOnRoad();
     }
 
     private void Leave()

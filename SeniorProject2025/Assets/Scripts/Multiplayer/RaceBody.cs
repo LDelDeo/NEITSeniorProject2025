@@ -20,6 +20,8 @@ public class RaceBody : MonoBehaviour
     private Transform model;
     private Renderer[] modelRenderers = new Renderer[0];
     private readonly List<(Material mat, Color original)> skinSlots = new List<(Material, Color)>();
+    // The race model's own clothes, coloured with the shirt and pants picks
+    private readonly List<(Material mat, Color original, bool top)> clothSlots = new List<(Material, Color, bool)>();
     private HumanPoseHandler from, to;
     private HumanPose pose;
     private float scaleRatio = 1f;
@@ -30,7 +32,7 @@ public class RaceBody : MonoBehaviour
     private readonly List<(Transform hold, Vector3 local)> holds = new List<(Transform, Vector3)>();
 
     /// <summary>Switch race and skin colour (default colour = the race's standard look).</summary>
-    public void Set(Races.Race newRace, Color skin, bool skinIsStandard)
+    public void Set(Races.Race newRace, Color skin, bool skinIsStandard, int shirt = 0, int pants = 0)
     {
         if (newRace != race)
         {
@@ -51,7 +53,44 @@ public class RaceBody : MonoBehaviour
             if (slot.mat.HasProperty("_BaseColor")) slot.mat.SetColor("_BaseColor", c);
             if (slot.mat.HasProperty("_Color")) slot.mat.SetColor("_Color", c);
         }
+
+        foreach (var slot in clothSlots)
+        {
+            int pick = slot.top ? shirt : pants;
+            Color[] colours = slot.top ? OfficerLook.Shirts : OfficerLook.Pants;
+            Color c = pick <= 0 || pick >= colours.Length ? slot.original : colours[pick];
+            if (slot.mat.HasProperty("_BaseColor")) slot.mat.SetColor("_BaseColor", c);
+            if (slot.mat.HasProperty("_Color")) slot.mat.SetColor("_Color", c);
+        }
     }
+
+    // Which of the model's materials are its top and its trousers, from where each part sits on the
+    // body: upper body is the top, between the hips and the ankles is the trousers. The head (hair,
+    // eyes) and the feet (boots) are left alone.
+    private void FindClothes(Renderer r, Material[] mats)
+    {
+        var smr = r as SkinnedMeshRenderer;
+        Mesh mesh = smr != null ? smr.sharedMesh : null;
+        if (mesh == null)
+            return;
+        Bounds all = mesh.bounds;
+        int up = all.size.y >= all.size.x && all.size.y >= all.size.z ? 1 : all.size.z >= all.size.x ? 2 : 0;
+        float min = all.min[up], height = Mathf.Max(0.001f, all.size[up]);
+        for (int i = 0; i < mats.Length && i < mesh.subMeshCount; i++)
+        {
+            Material m = mats[i];
+            if (m == null || IsSkin(m))
+                continue;
+            float t = (mesh.GetSubMesh(i).bounds.center[up] - min) / height;
+            if (t >= 0.5f && t < 0.8f)
+                clothSlots.Add((m, Colour(m), true));
+            else if (t >= 0.14f && t < 0.5f)
+                clothSlots.Add((m, Colour(m), false));
+        }
+    }
+
+    private static Color Colour(Material m) =>
+        m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor") : m.HasProperty("_Color") ? m.color : Color.white;
 
     private bool Build()
     {
@@ -101,7 +140,8 @@ public class RaceBody : MonoBehaviour
             ownMaterials.AddRange(mats);
             foreach (Material m in mats)
                 if (m != null && IsSkin(m))
-                    skinSlots.Add((m, m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor") : m.HasProperty("_Color") ? m.color : Color.white));
+                    skinSlots.Add((m, Colour(m)));
+            FindClothes(r, mats);
         }
 
         // Hide the officer's body (not the gun, baton or shield) but keep it animating
@@ -176,6 +216,43 @@ public class RaceBody : MonoBehaviour
         return null;
     }
 
+    // Humanoid retargeting expects the model's rest pose to be a T-pose. These models rest with
+    // their arms down (and legs not quite straight), so every animation came out twisted on them,
+    // most visibly the idle. Straighten the limbs into a T-pose before the avatar is built.
+    private static void EnforceTPose(Transform root)
+    {
+        Transform hips = FindBone(root, "Hips");
+        if (hips == null)
+            return;
+        Vector3 up = root.up, right = root.right;
+
+        void Aim(string bone, string child, Vector3 dir)
+        {
+            Transform b = FindBone(root, bone), c = FindBone(root, child);
+            if (b == null || c == null)
+                return;
+            Vector3 now = c.position - b.position;
+            if (now.sqrMagnitude < 1e-8f)
+                return;
+            b.rotation = Quaternion.FromToRotation(now, dir) * b.rotation;
+        }
+
+        foreach (string side in new[] { "Left", "Right" })
+        {
+            // Which way this side's arm points out, worked out from the model itself
+            Transform shoulder = FindBone(root, side + "Arm");
+            if (shoulder == null)
+                continue;
+            float s = Mathf.Sign(Vector3.Dot(shoulder.position - hips.position, right));
+            if (s == 0f) s = side == "Right" ? 1f : -1f;
+            Vector3 outward = right * s;
+            Aim(side + "Arm", side + "ForeArm", outward);
+            Aim(side + "ForeArm", side + "Hand", outward);
+            Aim(side + "UpLeg", side + "Leg", -up);
+            Aim(side + "Leg", side + "Foot", -up);
+        }
+    }
+
     private static Avatar AvatarFor(GameObject source, GameObject copy)
     {
         if (avatars.TryGetValue(source, out Avatar cached))
@@ -192,6 +269,8 @@ public class RaceBody : MonoBehaviour
             hb.limit.useDefaultValues = true;
             human.Add(hb);
         }
+
+        EnforceTPose(copy.transform);
 
         var skeleton = new List<SkeletonBone>();
         foreach (Transform t in copy.GetComponentsInChildren<Transform>(true))

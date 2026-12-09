@@ -37,9 +37,13 @@ public static class Races
     public static float SpeedMultiplier(Race r) =>
         r == Race.Orc ? 0.9f : r == Race.Elf ? 1.1f : r == Race.Goblin ? 1.2f : 1f;
 
-    public static float ReloadSpeedMultiplier => Current == Race.Elf ? 1.15f : 1f;
-    public static float BatonDamageMultiplier => Current == Race.Orc ? 1.25f : 1f;
-    public static bool CasinoLuck => Current == Race.Goblin;
+    public static float ReloadMultiplier(Race r) => r == Race.Elf ? 1.15f : 1f;
+    public static float BatonMultiplier(Race r) => r == Race.Orc ? 1.25f : 1f;
+    public static bool HasCasinoLuck(Race r) => r == Race.Goblin;
+
+    public static float ReloadSpeedMultiplier => ReloadMultiplier(Current);
+    public static float BatonDamageMultiplier => BatonMultiplier(Current);
+    public static bool CasinoLuck => HasCasinoLuck(Current);
 
     // ---------------------------------------------------------------- Skin tones (per race)
 
@@ -67,6 +71,4 @@ public static class Races
         r == Race.Orc ? new Color(0.26f, 0.32f, 0.26f) : r == Race.Goblin ? GoblinStandard :
         r == Race.Elf ? new Color(0.93f, 0.85f, 0.78f) : new Color(0.80f, 0.58f, 0.43f);
 
-    /// <summary>Only humans wear the officer uniform, so shirt and pants only apply to them.</summary>
-    public static bool HasUniform(Race r) => r == Race.Human;
 }

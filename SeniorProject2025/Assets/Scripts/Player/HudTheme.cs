@@ -63,8 +63,51 @@ public class HudTheme : MonoBehaviour
 
     private const float Pad = 28f, ProfileW = 360f, ProfileH = 168f, VitalsW = 400f, VitalsH = 178f, WeaponW = 300f, WeaponH = 150f;
 
+    // FPS counter (Settings > Show FPS Counter): its own little chip next to PROFILE, so the cards
+    // don't cover it. Shown whenever the original would be, HUD or not.
+    private Canvas fpsCanvas;
+    private TextMeshProUGUI fpsText;
+    private FPSDisplay fps;
+    private float fpsSearch;
+
+    private void UpdateFps()
+    {
+        if (fps == null && (fpsSearch -= Time.unscaledDeltaTime) <= 0f)
+        {
+            fpsSearch = 1f;
+            fps = FindFirstObjectByType<FPSDisplay>();
+            if (fps != null && fps.fpsDisplayText != null)
+                Hide(fps.fpsDisplayText.transform);
+        }
+        bool show = fps != null && fps.fpsDisplayText != null && fps.isActiveAndEnabled && fps.fpsDisplayText.enabled;
+        if (show && fpsCanvas == null)
+        {
+            fpsCanvas = RuntimeUI.CreateOverlayCanvas("FpsCanvas", 15);
+            fpsCanvas.transform.SetParent(transform, false);
+            CanvasGroup g = fpsCanvas.gameObject.AddComponent<CanvasGroup>();
+            g.blocksRaycasts = false;
+            Image chip = RuntimeUI.Panel("Fps", fpsCanvas.transform, new Vector2(0f, 1f), new Vector2(Pad + ProfileW + 10f, -Pad), new Vector2(110f, 36f), RuntimeUI.PanelColor);
+            chip.rectTransform.pivot = new Vector2(0f, 1f);
+            fpsText = RuntimeUI.Text("Text", chip.transform, "", 18, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(110f, 36f));
+            fpsText.textWrappingMode = TextWrappingModes.NoWrap;
+        }
+        if (fpsCanvas == null)
+            return;
+        if (fpsCanvas.gameObject.activeSelf != show)
+            fpsCanvas.gameObject.SetActive(show);
+        if (show)
+        {
+            fpsText.text = fps.fpsDisplayText.text;
+            // Smooth is green, struggling is yellow, then red
+            int n = 0;
+            int.TryParse(fps.fpsDisplayText.text.Replace("FPS", "").Trim(), out n);
+            fpsText.color = n >= 55 ? HealthGreen : n >= 30 ? new Color(1f, 0.85f, 0.25f) : LethalRed;
+        }
+    }
+
     private void Update()
     {
+        UpdateFps();
         if (LocalPlayer.Health != health || health == null)
         {
             if (!Bind())

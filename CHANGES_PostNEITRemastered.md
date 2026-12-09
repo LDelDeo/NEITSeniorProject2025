@@ -263,6 +263,21 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
   when hit, shield charges and cooldown, Q stim with its recharge), WEAPON bottom right (ammo that
   pops per shot and flashes when low, LETHAL / NON-LETHAL badge, reload hint). The original HUD
   scripts still run underneath; their old texts and icons are just made invisible.
+- FPS counter back: it was on the same canvas as the old crime list, so it vanished with it. It's
+  now a small chip next to PROFILE (green, yellow under 55, red under 30), still controlled by
+  Settings > Show FPS Counter.
+- Loading screen tip, progress bar and percent moved to the bottom left, clear of the artwork's
+  "Loading..." text and animation at the bottom right.
+- Elf, orc and goblin animations fixed (idle, walking, everything): their models rest with arms
+  down, and humanoid retargeting needs a T-pose, so the limbs are straightened into one before
+  the model's avatar is built.
+- RACE STATS card in the customiser: a bar for health, speed, reload speed, baton damage and
+  casino luck, with gains in green and losses in red. It shows your race against a human; point
+  at another race to see what you'd gain and lose by switching. The customiser is wider for it.
+- Shirt and pants for every race: on elves, orcs and goblins the colours go on the model's own top
+  and trousers (picked by where each part sits on the body).
+- Hired officers' cop car faces the way it drives and sits on the road (snapped to the ground as
+  it goes).
 
 ---
 
@@ -270,7 +285,10 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
 
 Highest risk first.
 
-0. **New HUD**: the three cards don't overlap the minimap, ACTIVE CRIMES or the city event banner;
+0. **Races**: elf/orc/goblin idle and walk look right in the customiser and in co-op; shirt and
+   pants colours land on the right parts of each race (if a colour lands on the wrong part, say
+   which race). The RACE STATS card and hover comparison. Officer car orientation and height.
+   **New HUD**: the three cards don't overlap the minimap, ACTIVE CRIMES or the city event banner;
    health, shields, stim, ammo and credits all follow the game; the crime complete screen shows
    again; C opens CAREER without pausing.
    **Newest screens**: the loading screen (every scene change, plus the host starting online),

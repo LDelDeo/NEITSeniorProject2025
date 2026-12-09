@@ -259,6 +259,7 @@ public class MultiplayerMenu : MonoBehaviour
     private const float LookRowHeight = 64f, LookRowStep = 72f, LookListWidth = 560f;
 
     private OfficerPreview preview;
+    private RaceStatsCard raceStats;
     private RawImage previewImage;
     private int lookTab;
     private readonly List<Button> lookTabButtons = new List<Button>();
@@ -269,15 +270,15 @@ public class MultiplayerMenu : MonoBehaviour
     private void BuildLookPanel(Transform root)
     {
         Vector2 center = new Vector2(0.5f, 0.5f);
-        lookPanel = RuntimeUI.Panel("LookPanel", root, center, Vector2.zero, new Vector2(1240, 900), RuntimeUI.PanelColor).gameObject;
+        lookPanel = RuntimeUI.Panel("LookPanel", root, center, Vector2.zero, new Vector2(1720, 900), RuntimeUI.PanelColor).gameObject;
         Transform p = lookPanel.transform;
         TextMeshProUGUI title = RuntimeUI.Text("Title", p, "YOUR OFFICER", 72, center, new Vector2(0, 385), new Vector2(1100, 90));
         if (MultiplayerUIStyle.Current.titleFont != null)
             title.font = MultiplayerUIStyle.Current.titleFont;
         title.color = MultiplayerUIStyle.Current.accentColor;
-        RuntimeUI.Text("Subtitle", p, "How teammates see you in co-op. Your race also sets your stats. Everything here is free.", 28, center, new Vector2(0, 325), new Vector2(1100, 40));
+        RuntimeUI.Text("Subtitle", p, "How teammates see you in co-op. Your race also sets your stats. Everything here is free.", 28, center, new Vector2(0, 325), new Vector2(1500, 40));
 
-        // Tabs (RACE first; shirt and pants are the officer uniform, so humans only)
+        // Tabs (RACE first)
         string[] tabs = { "RACE", "SKIN", "SHIRT", "PANTS" };
         for (int i = 0; i < tabs.Length; i++)
         {
@@ -288,7 +289,7 @@ public class MultiplayerMenu : MonoBehaviour
 
         // One list per tab, in the same spot (lists 0-2: human skin, shirt, pants; 3: race;
         // 4 and 5: orc and goblin skins)
-        Vector2 listPos = new Vector2(-290f, -40f);
+        Vector2 listPos = new Vector2(-520f, -40f);
         Vector2 listSize = new Vector2(LookListWidth + 20f, 500f);
         lookLists.Add(BuildLookList(p, 0, OfficerLook.SkinNames, OfficerLook.Skins, listPos, listSize));
         lookLists.Add(BuildLookList(p, 1, OfficerLook.ShirtNames, OfficerLook.Shirts, listPos, listSize));
@@ -302,12 +303,24 @@ public class MultiplayerMenu : MonoBehaviour
             raceLabels[i] = "<b>" + Races.Names[i] + "</b>\n<size=50%>" + Races.Blurbs[i] + "</size>";
         }
         lookLists.Add(BuildLookList(p, 3, raceLabels, raceChips, listPos, listSize, standardChip: false));
+
+        // Race stats on the right; pointing at a race in the list compares it with yours
+        raceStats = RaceStatsCard.Build(p, new Vector2(610f, -40f), new Vector2(440f, 520f));
+        Transform raceContent = lookLists[3].transform.Find("Content");
+        for (int i = 0; raceContent != null && i < Races.Names.Length; i++)
+        {
+            Transform row = raceContent.Find("Row" + i);
+            if (row == null) continue;
+            RaceRowHover hover = row.gameObject.AddComponent<RaceRowHover>();
+            hover.card = raceStats;
+            hover.race = (Races.Race)i;
+        }
         lookLists.Add(BuildLookList(p, 0, Races.SkinNames(Races.Race.Orc), WithStandard(Races.Race.Orc), listPos, listSize, standardChip: false));
         lookLists.Add(BuildLookList(p, 0, Races.SkinNames(Races.Race.Goblin), WithStandard(Races.Race.Goblin), listPos, listSize, standardChip: false));
 
         // Preview
-        RuntimeUI.Panel("PreviewBack", p, center, new Vector2(300f, -40f), new Vector2(440f, 520f), new Color(0f, 0f, 0f, 0.35f));
-        RectTransform previewRect = RuntimeUI.Rect("Preview", p, center, new Vector2(300f, -40f), new Vector2(416f, 520f));
+        RuntimeUI.Panel("PreviewBack", p, center, new Vector2(100f, -40f), new Vector2(440f, 520f), new Color(0f, 0f, 0f, 0.35f));
+        RectTransform previewRect = RuntimeUI.Rect("Preview", p, center, new Vector2(100f, -40f), new Vector2(416f, 520f));
         previewImage = previewRect.gameObject.AddComponent<RawImage>();
         previewImage.raycastTarget = false;
         previewImage.color = new Color(0f, 0f, 0f, 0f);
@@ -382,9 +395,6 @@ public class MultiplayerMenu : MonoBehaviour
 
     private void ShowLookTab(int tab)
     {
-        bool uniform = Races.HasUniform(Races.Current);
-        if (!uniform && (tab == 1 || tab == 2))
-            tab = 0; // no uniform to colour
         lookTab = tab;
         int list = ListFor(tab);
         for (int i = 0; i < lookLists.Count; i++)
@@ -394,7 +404,7 @@ public class MultiplayerMenu : MonoBehaviour
             // The open tab is drawn bigger, like the picked swatch used to be
             int id = TabIds[i];
             lookTabButtons[i].transform.localScale = Vector3.one * (id == tab ? 1.08f : 0.95f);
-            lookTabButtons[i].interactable = id != tab && (uniform || (id != 1 && id != 2));
+            lookTabButtons[i].interactable = id != tab;
         }
         RefreshLookRows();
     }
@@ -408,7 +418,7 @@ public class MultiplayerMenu : MonoBehaviour
                 Races.Current = (Races.Race)index;
                 OfficerLook.Skin = 0; // each race has its own skin tones
             }
-            ShowLookTab(3); // shirt and pants switch on or off with the race
+            ShowLookTab(3); // the skin list changes with the race
         }
         else if (row == 0) OfficerLook.Skin = index;
         else if (row == 1) OfficerLook.Shirt = index;
