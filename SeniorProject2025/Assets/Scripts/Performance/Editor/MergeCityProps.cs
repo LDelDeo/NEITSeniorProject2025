@@ -133,7 +133,8 @@ public static class MergeCityProps
         GameObject prefabRoot = PrefabUtility.GetNearestPrefabInstanceRoot(go);
         if (prefabRoot == null)
             return false;
-        string path = PrefabUtility.GetPrefabAssetPathOfNearestPrefabInstanceRoot(go);
+        GameObject source = PrefabUtility.GetCorrespondingObjectFromOriginalSource(prefabRoot);
+        string path = source != null ? AssetDatabase.GetAssetPath(source) : null;
         if (string.IsNullOrEmpty(path))
             return false;
         string file = Path.GetFileNameWithoutExtension(path);
