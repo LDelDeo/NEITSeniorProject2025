@@ -540,6 +540,11 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
   - Steam review ask (ReviewPrompt.cs): once, on the crime card the first time you reach level 3, a
     LEAVE A REVIEW button that opens the review page in the Steam overlay. Never shown again.
   - Field of view was already in Settings > Display.
+- Officer names: on the Police Officers screen, click the name above the 3D preview to rename
+  your officer (up to 20 characters; empty puts the default back). The name shows on their card,
+  in the "joined your squad" toast and in the chat when they clear a crime. Online, teammates see
+  the names you gave your officers (NetworkPlayer.OfficerNames). Looks (skin, shirt, pants) work as
+  before.
 
 ---
 

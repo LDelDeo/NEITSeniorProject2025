@@ -18,6 +18,16 @@ public partial class NetworkPlayer
 
     public bool HasOfficer(int tier) => (Officers.Value & (1 << (tier - 1))) != 0;
     public bool OfficerOnDuty(int tier) => HasOfficer(tier) && (Officers.Value & (1 << (tier + 2))) != 0;
+    /// <summary>The names this player gave their officers, "a|b|c".</summary>
+    public readonly NetworkVariable<Unity.Collections.FixedString128Bytes> OfficerNames = new NetworkVariable<Unity.Collections.FixedString128Bytes>(
+        default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+
+    public string OfficerName(int tier)
+    {
+        string[] parts = OfficerNames.Value.ToString().Split('|');
+        return tier - 1 < parts.Length ? parts[tier - 1] : "";
+    }
+
     public int OfficerDistrict(int tier) => (Officers.Value >> (6 + 2 * (tier - 1))) & 0x3;
     public int OfficerLookOf(int tier) => PoliceBots.Expand((OfficerLooks.Value >> (10 * (tier - 1))) & 0x3FF);
 

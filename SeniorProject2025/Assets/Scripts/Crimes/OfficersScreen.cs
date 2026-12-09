@@ -41,6 +41,8 @@ public class OfficersScreen : MonoBehaviour
     private readonly Button[] action = new Button[PoliceBots.Tiers + 1];
     private readonly Image[] dutyLight = new Image[PoliceBots.Tiers + 1];
     private readonly TextMeshProUGUI[] districtName = new TextMeshProUGUI[PoliceBots.Tiers + 1];
+    private readonly TextMeshProUGUI[] cardName = new TextMeshProUGUI[PoliceBots.Tiers + 1];
+    private TMP_InputField nameField;
     private readonly Button[] districtLeft = new Button[PoliceBots.Tiers + 1], districtRight = new Button[PoliceBots.Tiers + 1];
 
     private enum Part { Skin, Shirt, Pants }
@@ -277,7 +279,7 @@ public class OfficersScreen : MonoBehaviour
         bl.color = new Color(0.05f, 0.05f, 0.05f);
         bl.fontStyle = FontStyles.Bold;
 
-        TextMeshProUGUI name = RuntimeUI.Text("Name", c.transform, PoliceBots.NameOf(tier), 32, new Vector2(0f, 1f), new Vector2(330f, -40f), new Vector2(330f, 40f), TextAlignmentOptions.Left);
+        TextMeshProUGUI name = cardName[tier] = RuntimeUI.Text("Name", c.transform, PoliceBots.SquadNameOf(tier), 32, new Vector2(0f, 1f), new Vector2(330f, -40f), new Vector2(330f, 40f), TextAlignmentOptions.Left);
         name.fontStyle = FontStyles.Bold;
         RuntimeUI.Text("Role", c.transform, "TIER " + CrimesHud.TierLabel(tier) + " OFFICER", 20, new Vector2(0f, 1f), new Vector2(330f, -74f), new Vector2(330f, 30f), TextAlignmentOptions.Left)
             .color = tc;
@@ -310,6 +312,16 @@ public class OfficersScreen : MonoBehaviour
         selStripe = RuntimeUI.Panel("Stripe", back.transform, new Vector2(0.5f, 1f), new Vector2(0f, -3f), new Vector2(440f, 6f), Color.white);
         selStripe.raycastTarget = false;
         selName = RuntimeUI.Text("Name", back.transform, "", 34, new Vector2(0.5f, 1f), new Vector2(0f, -40f), new Vector2(420f, 44f));
+        // Your own officers: click the name to rename them
+        nameField = RuntimeUI.InputField("NameField", back.transform, "Name your officer", new Vector2(0.5f, 1f), new Vector2(0f, -42f), new Vector2(400f, 52f), PoliceBots.MaxNameLength);
+        nameField.textComponent.alignment = TextAlignmentOptions.Center;
+        nameField.textComponent.fontStyle = FontStyles.Bold;
+        nameField.onEndEdit.AddListener(v =>
+        {
+            PoliceBots.SetName(selected, v);
+            PlayClip(MultiplayerUIStyle.Current.resultsTick);
+            Refresh();
+        });
         selName.fontStyle = FontStyles.Bold;
         selTier = RuntimeUI.Text("Tier", back.transform, "", 20, new Vector2(0.5f, 1f), new Vector2(0f, -74f), new Vector2(420f, 30f));
 
@@ -489,7 +501,13 @@ public class OfficersScreen : MonoBehaviour
         bool theirs = TeammateHas(s, out NetworkPlayer who);
         int look = theirs ? who.OfficerLookOf(s) : PoliceBots.LookOf(s);
         selStripe.color = tc;
-        selName.text = PoliceBots.NameOf(s);
+        selName.text = PoliceBots.SquadNameOf(s);
+        selName.gameObject.SetActive(theirs);
+        nameField.gameObject.SetActive(!theirs);
+        if (!nameField.isFocused)
+            nameField.SetTextWithoutNotify(PoliceBots.NameOf(s));
+        for (int tier = 1; tier <= PoliceBots.Tiers; tier++)
+            cardName[tier].text = PoliceBots.SquadNameOf(tier);
         selTier.text = "TIER " + CrimesHud.TierLabel(s) + " OFFICER";
         selTier.color = tc;
         if (preview != null)
@@ -509,7 +527,8 @@ public class OfficersScreen : MonoBehaviour
         }
         selNote.text = theirs
             ? PoliceBots.PlayerName(who) + " owns this officer, so only they can change their look."
-            : PoliceBots.IsHired(s) ? "Changes show next time they head out." : "Set their look now, it's kept when you hire them.";
+            : PoliceBots.IsHired(s) ? "Click their name to rename them. Changes show next time they head out."
+            : "Name them and set their look now, it's kept when you hire them.";
 
         for (int tier = 1; tier <= PoliceBots.Tiers; tier++)
         {

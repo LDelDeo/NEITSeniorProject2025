@@ -166,7 +166,39 @@ public static class PoliceBots
     private static readonly string[] Names = { "Ofc. Reyes", "Sgt. Walsh", "Lt. Okafor" };
     private static readonly int[] DefaultSkins = { 2, 5, 3 };
 
-    public static string NameOf(int tier) => Names[tier - 1];
+    public const int MaxNameLength = 20;
+
+    /// <summary>Your officer's name (the one you gave them, or the default).</summary>
+    public static string NameOf(int tier)
+    {
+        string custom = GameSave.GetString("PoliceBotName" + tier, "");
+        return string.IsNullOrWhiteSpace(custom) ? Names[tier - 1] : custom;
+    }
+
+    public static string DefaultName(int tier) => Names[tier - 1];
+
+    public static void SetName(int tier, string name)
+    {
+        name = (name ?? "").Replace("|", "").Trim();
+        if (name.Length > MaxNameLength) name = name.Substring(0, MaxNameLength);
+        GameSave.SetString("PoliceBotName" + tier, name);
+        GameSave.Save();
+        SyncLocal();
+    }
+
+    /// <summary>The name to show for this tier's officer in the squad: yours, or the teammate's who owns it.</summary>
+    public static string SquadNameOf(int tier)
+    {
+        if (IsHired(tier) || !MultiplayerSession.IsOnline)
+            return NameOf(tier);
+        NetworkPlayer owner = TeammateOwner(tier);
+        if (owner == null) return NameOf(tier);
+        string n = owner.OfficerName(tier);
+        return string.IsNullOrWhiteSpace(n) ? Names[tier - 1] : n;
+    }
+
+    /// <summary>All three names joined for the network.</summary>
+    public static string LocalNames => NameOf(1) + "|" + NameOf(2) + "|" + NameOf(3);
 
     /// <summary>The officer's look, packed like OfficerLook.Packed (always human).</summary>
     public static int LookOf(int tier) => GameSave.GetInt("PoliceBotLook" + tier, DefaultSkins[tier - 1]);
@@ -236,6 +268,10 @@ public static class PoliceBots
         int state = LocalState, looks = LocalLooks;
         if (me.Officers.Value != state) me.Officers.Value = state;
         if (me.OfficerLooks.Value != looks) me.OfficerLooks.Value = looks;
+        string names = LocalNames;
+        if (System.Text.Encoding.UTF8.GetByteCount(names) > 120)
+            names = DefaultName(1) + "|" + DefaultName(2) + "|" + DefaultName(3); // too long for the network
+        if (me.OfficerNames.Value.ToString() != names) me.OfficerNames.Value = names;
     }
 
     /// <summary>A teammate who already has this tier's officer (online), or null.</summary>
@@ -294,6 +330,7 @@ public static class PoliceBots
             GameSave.DeleteKey("PoliceBotDuty" + t);
             GameSave.DeleteKey("PoliceBotLook" + t);
             GameSave.DeleteKey("PoliceBotDistrict" + t);
+            GameSave.DeleteKey("PoliceBotName" + t);
         }
         GameSave.DeleteKey("PoliceBots");
         GameSave.DeleteKey("PoliceBotsDuty");
@@ -727,7 +764,7 @@ public class PoliceBotCar : MonoBehaviour
     /// <summary>A hired officer standing on the ground at <paramref name="spot"/> (also used for teammates' copies).</summary>
     public static GameObject SpawnOfficer(Vector3 spot, float yaw, int look, int tier)
     {
-        var officer = new GameObject("Officer " + PoliceBots.NameOf(tier));
+        var officer = new GameObject("Officer " + PoliceBots.SquadNameOf(tier));
         if (OfficerPreview.BuildBody(officer.transform, 0) == null)
         {
             Destroy(officer);
@@ -838,7 +875,7 @@ public class PoliceBotCar : MonoBehaviour
                 string owner = whose.Length > 0 ? whose + "'s" : "Your";
                 PoliceBots.ReceivePay(Tier, credits, xp, split, what, owner);
                 string article = what.Length > 0 && "AEIOUaeiou".IndexOf(what[0]) >= 0 ? "an " : "a ";
-                ChatBox.AnnounceToAll("Officer " + PoliceBots.NameOf(Tier) + " cleared " + article + what
+                ChatBox.AnnounceToAll("Officer " + PoliceBots.SquadNameOf(Tier) + " cleared " + article + what
                     + "  +$" + credits + (split > 1 ? " each" : ""));
                 if (split > 1 && NetworkPlayer.Local != null && NetworkPlayer.Local.IsSpawned)
                 {
