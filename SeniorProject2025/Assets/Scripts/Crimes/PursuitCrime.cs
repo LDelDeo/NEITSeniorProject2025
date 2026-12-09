@@ -106,7 +106,7 @@ public class PursuitCrime : MonoBehaviour
     {
         int count = Physics.OverlapSphereNonAlloc(at, 7f, overlap, ~0, QueryTriggerInteraction.Ignore);
         for (int i = 0; i < count; i++)
-            if (overlap[i].attachedRigidbody != null && overlap[i].attachedRigidbody.mass > 50f)
+            if (overlap[i].attachedRigidbody is Rigidbody r && (r.GetComponent<NPCCarRoute>() != null || r.GetComponent<CarController>() != null || r.GetComponent<PursuitCrime>() != null))
                 return true;
         return false;
     }
