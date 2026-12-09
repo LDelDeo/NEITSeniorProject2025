@@ -149,19 +149,12 @@ public class PursuitCrime : MonoBehaviour
         return car;
     }
 
-    // The same flashing ! marker the other crimes have, riding on the car
+    // A flashing "PURSUIT" label on the map riding on the car (text until it gets its own icon)
     private void AddMapMarker(CrimeSpawner spawner)
     {
         GameObject source = spawner != null ? spawner.vandalismPrefab : null;
         ColorLoop loop = source != null ? source.GetComponentInChildren<ColorLoop>(true) : null;
-        if (loop == null)
-            return;
-        // Same size in the world as on the other crimes (the car model has its own scale)
-        GameObject marker = Instantiate(loop.gameObject);
-        marker.transform.localScale = loop.transform.lossyScale;
-        marker.transform.position = transform.position + Vector3.up * loop.transform.localPosition.y * source.transform.lossyScale.y;
-        marker.transform.SetParent(transform, true);
-        marker.SetActive(true);
+        MapLabel.Create(transform, "PURSUIT", loop);
 
         BuildArrow();
     }

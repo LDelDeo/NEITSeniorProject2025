@@ -38,16 +38,7 @@ public static class SceneHelper
 
         GameSave.Save();
 
-        // Load new scene with fallback
-        if (LoadingScreenManager.Instance != null)
-        {
-            LoadingScreenManager.Instance.LoadSceneWithLoadingScreen(sceneName);
-        }
-        else
-        {
-            Debug.LogWarning("LoadingScreenManager.Instance is null. Falling back to SceneManager.LoadScene.");
-            SceneManager.LoadScene(sceneName);
-        }
+        LoadingScreenManager.Load(sceneName);
         return true;
     }
 }

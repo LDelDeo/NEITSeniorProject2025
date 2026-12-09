@@ -25,9 +25,6 @@ public class ChangeScene : MonoBehaviour
         isLoading = true;
         string target = string.IsNullOrEmpty(sceneName) ? "MainScene" : sceneName;
 
-        if (LoadingScreenManager.Instance != null)
-            LoadingScreenManager.Instance.LoadSceneWithLoadingScreen(target);
-        else
-            SceneManager.LoadScene(target);
+        LoadingScreenManager.Load(target);
     }
 }

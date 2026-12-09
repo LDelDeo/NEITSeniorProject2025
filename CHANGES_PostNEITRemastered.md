@@ -209,10 +209,13 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
   your car with the sirens on (within 14 m) or ram it to fill the BUSTED meter at the top of the
   screen; lose it (250 m away for 15 s, or 4 minutes) and it escapes. Pays 1.5x tier 2. Online the
   host drives it; everyone who chased it in their car gets paid.
-- Police officers: hire up to 3 in the upgrade store ($1,500 / $3,000 / $5,000). On Tier 1 duty
-  (toggle) an officer drives out from the station to each illegal parking and graffiti crime,
-  clears it after 8 seconds and pays you half. They leave it if you're within 25 m. Online only
-  the host's officers work.
+- Police officers: one officer per tier, hired on their own POLICE OFFICERS screen (MANAGE SQUAD in
+  the upgrade store). Tier I officer $1,500 (illegal parking, graffiti, 8 s on scene), Tier II
+  $4,000 from level 3 (street fight, drug deal, vandalism, 15 s), Tier III $9,000 from level 6
+  (armed robbery, bomb plant, 25 s). Each has its own duty switch. On duty they drive out to the
+  nearest crime of their tier, clear it and pay you half. They leave it if you're within 25 m.
+  Online only the host's officers work. Old saves keep what they paid for (each old officer
+  becomes the next tier's).
 - Tier 4 Casino Heist (level 10, rare): three waves of orcs around the casino (4, 6, then 8), the
   next storming in when the last falls. Pays 2.5x tier 3 XP and 2x credits.
 - Testing keys (editor and development builds): F6 city event, F7 casino heist, F8 pursuit.
@@ -235,6 +238,20 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
   gets a coloured tier badge (I green, II yellow, III orange, IV red), its name and a live distance.
   New crimes slide in with a flash, finished ones slide out, nearby ones (under 60 m) pulse, and
   crimes an officer is handling say "officer". It hides in menus, the map and the pause screen.
+- Tier colours everywhere: I green, II yellow, III orange, IV red.
+- New crimes (Pursuit, Casino Heist) show as flashing text on the map ("PURSUIT", "HEIST") instead
+  of a borrowed icon, until they get their own icons.
+- CAREER screen (button under your rank in the pause menu): level and XP bar, every rank with its
+  perk (current one highlighted, locked ones show the level), every crime with the level it
+  unlocks at and its tier, your active perks (ranks and race) and what the next levels bring.
+- Level-up popup: a LEVEL N card drops in at the top listing what you just unlocked (new crimes,
+  promotions and their perk). Replaces the promotion toast.
+- Loading screen rebuilt so it can't get stuck: it exists even if you start in a scene other than
+  the main menu, sits above every other UI, shows a real progress bar, percentage and a random tip,
+  refuses scenes that aren't in the build instead of hanging on black, unpauses time and audio
+  when leaving a paused game, waits for the new scene's first frames before fading out, and a
+  watchdog finishes or clears the load if anything goes wrong (60 s limit). The host starting an
+  online game now shows it on every player's screen too.
 
 ---
 
@@ -242,7 +259,11 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
 
 Highest risk first.
 
-0. **Latest HUD fixes**: the ACTIVE CRIMES card sits nicely at top left without covering the
+0. **Newest screens**: the loading screen (every scene change, plus the host starting online),
+   the CAREER screen from the pause menu (Escape closes it, not the pause menu), the level-up
+   popup, the POLICE OFFICERS screen in the store, and the PURSUIT/HEIST map text size. Tier II and
+   III officers clearing fights, robberies and bombs (enemies vanish with the crime).
+   **Latest HUD fixes**: the ACTIVE CRIMES card sits nicely at top left without covering the
    minimap or money; the pursuit arrow looks right; the officer car's lights flash and its siren
    is not too loud.
 

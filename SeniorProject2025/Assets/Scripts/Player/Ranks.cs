@@ -4,7 +4,7 @@ using UnityEngine;
 /// Police ranks from your level, each with a passive perk that stays once you reach it:
 ///   Officer (1), Detective (5): faster reloads, Sergeant (10): half-price medical bills,
 ///   Chief (15): better casino odds (roulette and slots).
-/// Promotions pop up as a message when you level into a new rank.
+/// Promotions show in the level-up popup (Progression.OnLevelUp); every rank is on the CAREER screen.
 /// </summary>
 public static class Ranks
 {
@@ -46,14 +46,6 @@ public static class Ranks
 
     public static int MedicalBillCost(int baseCost) =>
         MedicalDiscount ? Mathf.RoundToInt(baseCost * (1f - SergeantMedicalDiscount)) : baseCost;
-
-    /// <summary>Called after a level up: announces a promotion if you reached a new rank.</summary>
-    public static void CheckPromotion(int oldLevel, int newLevel)
-    {
-        Rank before = For(oldLevel), after = For(newLevel);
-        if (after > before)
-            MultiplayerToast.Show("PROMOTED TO " + Name(after).ToUpper() + "!  Perk: " + PerkText(after));
-    }
 
     /// <summary>Your rank and every perk you have, for the pause menu.</summary>
     public static string Summary()

@@ -59,7 +59,7 @@ public class PauseMenu : MonoBehaviour
         // (Escape while typing in the chat just closes the chat, and on the settings screen it
         // goes back to the options)
         if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame && !ChatBox.BlocksKeys
-            && !SettingsScreen.BlocksEscape)
+            && !SettingsScreen.BlocksEscape && !ProgressScreen.BlocksEscape)
         {
             if (isPaused) Resume();
             else Pause();
@@ -166,7 +166,7 @@ public class PauseMenu : MonoBehaviour
             MultiplayerSession.Instance.LeaveToMenu();
             return;
         }
-        LoadingScreenManager.Instance.LoadSceneWithLoadingScreen("MainMenu");
+        LoadingScreenManager.Load("MainMenu");
     }
 
     public void OnFullscreenToggled(bool isFullscreen)

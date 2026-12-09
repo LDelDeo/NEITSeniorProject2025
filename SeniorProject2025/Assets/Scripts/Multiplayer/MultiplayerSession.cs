@@ -353,10 +353,7 @@ public class MultiplayerSession : MonoBehaviour
     private static void LoadMenu()
     {
         Time.timeScale = 1f;
-        if (LoadingScreenManager.Instance != null)
-            LoadingScreenManager.Instance.LoadSceneWithLoadingScreen(MenuScene);
-        else
-            SceneManager.LoadScene(MenuScene);
+        LoadingScreenManager.Load(MenuScene);
     }
 
     private void SetStatus(string text)

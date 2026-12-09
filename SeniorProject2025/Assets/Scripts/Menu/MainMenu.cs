@@ -57,13 +57,13 @@ public class Menu : MonoBehaviour
         if (playTutorial.isOn)
         {
             //SceneManager.LoadScene("TutorialScene");
-            LoadingScreenManager.Instance.LoadSceneWithLoadingScreen("TutorialScene");
+            LoadingScreenManager.Load("TutorialScene");
             GameSave.DeleteAll();
         }
         else
         {
             //SceneManager.LoadScene("MainScene");
-            LoadingScreenManager.Instance.LoadSceneWithLoadingScreen("MainScene");
+            LoadingScreenManager.Load("MainScene");
             GameSave.DeleteAll();
         }
     }
@@ -71,7 +71,7 @@ public class Menu : MonoBehaviour
     public void ContinueGame()
     {
         //SceneManager.LoadScene("MainScene");
-        LoadingScreenManager.Instance.LoadSceneWithLoadingScreen("MainScene");
+        LoadingScreenManager.Load("MainScene");
     }
 
     public void Options()

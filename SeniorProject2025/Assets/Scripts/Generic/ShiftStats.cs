@@ -72,7 +72,7 @@ public class ShiftReportCard : MonoBehaviour
         canvas = RuntimeUI.CreateOverlayCanvas("ShiftReportCanvas", 940);
         canvas.transform.SetParent(transform, false);
         group = canvas.gameObject.AddComponent<CanvasGroup>();
-        group.blocksRaycasts = false;
+        group.blocksRaycasts = true; // for the CAREER button
 
         Image bg = RuntimeUI.Panel("Card", canvas.transform, new Vector2(0f, 0.5f), new Vector2(250f, 90f),
             new Vector2(380f, 430f), RuntimeUI.PanelColor);
@@ -85,6 +85,12 @@ public class ShiftReportCard : MonoBehaviour
             new Vector2(380f, 170f), RuntimeUI.PanelColor);
         rankBg.rectTransform.pivot = new Vector2(0.5f, 1f);
         rank = RuntimeUI.Text("Rank", rankBg.transform, "", 28, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(340f, 150f));
+
+        // Every rank, perk and level unlock
+        Button career = RuntimeUI.Button("Career", rankBg.transform, "CAREER: RANKS & UNLOCKS", new Vector2(0.5f, 0f), new Vector2(0f, -38f),
+            new Vector2(380f, 56f), ProgressScreen.Open);
+        career.GetComponentInChildren<TextMeshProUGUI>().fontSize = 24;
+        ButtonJuice.Add(career);
         rank.richText = true;
         body.richText = true;
     }
@@ -93,7 +99,7 @@ public class ShiftReportCard : MonoBehaviour
     {
         PauseMenu pause = PauseMenu.Current;
         bool show = pause != null && pause.IsPaused && pause.pauseButtonsGroup != null && pause.pauseButtonsGroup.activeInHierarchy
-                    && !SettingsScreen.BlocksEscape && !OnlineOverlay.IsOpen;
+                    && !SettingsScreen.BlocksEscape && !OnlineOverlay.IsOpen && !ProgressScreen.IsOpen;
         if (show && canvas == null)
             Build();
         if (canvas == null)

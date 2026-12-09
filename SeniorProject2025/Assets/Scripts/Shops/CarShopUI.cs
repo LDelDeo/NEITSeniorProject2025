@@ -357,6 +357,6 @@ public class CarShopUI : MonoBehaviour
 
     public void ExitGarage()
     {
-        LoadingScreenManager.Instance.LoadSceneWithLoadingScreen("MainScene");
+        LoadingScreenManager.Load("MainScene");
     }
 }

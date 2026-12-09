@@ -98,13 +98,8 @@ public class CasinoHeist : MonoBehaviour
         ColorLoop loop = spawner.armedRobberyPrefab.GetComponentInChildren<ColorLoop>(true);
         if (loop == null && spawner.vandalismPrefab != null)
             loop = spawner.vandalismPrefab.GetComponentInChildren<ColorLoop>(true);
-        if (loop == null)
-            return;
-        GameObject marker = Instantiate(loop.gameObject);
-        marker.transform.localScale = loop.transform.lossyScale * 1.3f; // a bit bigger: it's a big one
-        marker.transform.position = transform.position + Vector3.up * loop.transform.position.y;
-        marker.transform.SetParent(transform, true);
-        marker.SetActive(true);
+        // Text until it gets its own icon, a bit bigger: it's a big one
+        MapLabel.Create(transform, "HEIST", loop, 1.3f);
     }
 
     private void Awake() => active.Add(this);

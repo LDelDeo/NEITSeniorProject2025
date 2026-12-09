@@ -6,47 +6,97 @@ using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 /// <summary>
-/// Police officers you hire in the upgrade store (up to 3). While they're on Tier 1 duty, an
-/// officer drives out from the station to each Tier 1 crime (illegal parking, graffiti), deals with
-/// it, and you get half the usual pay. They leave a crime alone if you're already there.
+/// Police officers you hire at the station: one for each of Tier I, II and III. While an officer is
+/// on duty they drive out in a squad car (lights and siren) to crimes of their tier, deal with them,
+/// and you get half the usual pay. They leave a crime alone if you're already there.
 ///
 /// Online only the host's officers work (they clear the crime for the whole team), so teammates'
 /// hires take effect when they play single player or host.
 /// </summary>
 public static class PoliceBots
 {
-    public const int MaxOfficers = 3;
-    private const string HiredKey = "PoliceBots";
-    private const string DutyKey = "PoliceBotsDuty";
+    public const int Tiers = 3;
     public const float PayShare = 0.5f;
 
-    public static int Hired => Mathf.Clamp(GameSave.GetInt(HiredKey, 0), 0, MaxOfficers);
-    public static bool OnDuty => GameSave.GetInt(DutyKey, 1) == 1;
-
-    public static int HireCost(int alreadyHired) => alreadyHired == 0 ? 1500 : alreadyHired == 1 ? 3000 : 5000;
-
-    public static bool TryHire(PlayerData data)
+    public static readonly string[][] TierTags =
     {
-        int n = Hired;
-        if (n >= MaxOfficers || data == null || data.credits < HireCost(n))
+        new[] { "crimeOne", "crimeTwo" },
+        new[] { "crimeThree", "crimeFour", "crimeSeven" },
+        new[] { "crimeFive", "crimeSix" },
+    };
+    public static readonly string[] TierCrimes =
+    {
+        "Illegal Parking, Graffiti",
+        "Street Fight, Drug Deal, Vandalism",
+        "Armed Robbery, Bomb Plant",
+    };
+    private static readonly int[] Costs = { 1500, 4000, 9000 };
+    private static readonly int[] Levels = { 1, 3, 6 };              // when the tier's first crime unlocks
+    private static readonly float[] WorkTimes = { 8f, 15f, 25f };    // seconds on scene
+
+    public static int HireCost(int tier) => Costs[tier - 1];
+    public static int RequiredLevel(int tier) => Levels[tier - 1];
+    public static float WorkSeconds(int tier) => WorkTimes[tier - 1];
+
+    public static bool IsHired(int tier) => GameSave.GetInt("PoliceBotHired" + tier, 0) == 1;
+    public static bool OnDuty(int tier) => IsHired(tier) && GameSave.GetInt("PoliceBotDuty" + tier, 1) == 1;
+
+    public static int HiredCount
+    {
+        get
+        {
+            int n = 0;
+            for (int t = 1; t <= Tiers; t++)
+                if (IsHired(t)) n++;
+            return n;
+        }
+    }
+
+    public static bool TryHire(int tier, PlayerData data)
+    {
+        if (IsHired(tier) || data == null || data.level < RequiredLevel(tier) || data.credits < HireCost(tier))
             return false;
-        data.credits -= HireCost(n);
-        GameSave.SetInt(HiredKey, n + 1);
+        data.credits -= HireCost(tier);
+        GameSave.SetInt("PoliceBotHired" + tier, 1);
+        GameSave.SetInt("PoliceBotDuty" + tier, 1);
         GameSave.SetInt("Credits", data.credits);
         GameSave.Save();
         return true;
     }
 
-    public static void SetDuty(bool on)
+    public static void SetDuty(int tier, bool on)
     {
-        GameSave.SetInt(DutyKey, on ? 1 : 0);
+        GameSave.SetInt("PoliceBotDuty" + tier, on ? 1 : 0);
         GameSave.Save();
     }
 
     public static void ForgetSave()
     {
-        GameSave.DeleteKey(HiredKey);
-        GameSave.DeleteKey(DutyKey);
+        for (int t = 1; t <= Tiers; t++)
+        {
+            GameSave.DeleteKey("PoliceBotHired" + t);
+            GameSave.DeleteKey("PoliceBotDuty" + t);
+        }
+        GameSave.DeleteKey("PoliceBots");
+        GameSave.DeleteKey("PoliceBotsDuty");
+    }
+
+    // Saves from before tiers: "PoliceBots" was how many Tier 1 officers you had. Each one becomes
+    // an officer for the next tier up, so nobody loses what they paid for.
+    private static void MigrateOldSave()
+    {
+        int old = GameSave.GetInt("PoliceBots", 0);
+        if (old <= 0)
+            return;
+        bool duty = GameSave.GetInt("PoliceBotsDuty", 1) == 1;
+        for (int t = 1; t <= Mathf.Min(old, Tiers); t++)
+        {
+            GameSave.SetInt("PoliceBotHired" + t, 1);
+            GameSave.SetInt("PoliceBotDuty" + t, duty ? 1 : 0);
+        }
+        GameSave.DeleteKey("PoliceBots");
+        GameSave.DeleteKey("PoliceBotsDuty");
+        GameSave.Save();
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -58,6 +108,8 @@ public static class PoliceBots
 
     private static void OnScene(Scene scene)
     {
+        MigrateOldSave();
+
         if (scene.name == MultiplayerSession.GameScene && Object.FindFirstObjectByType<PoliceDispatch>() == null)
             new GameObject("PoliceDispatch").AddComponent<PoliceDispatch>();
 
@@ -68,15 +120,13 @@ public static class PoliceBots
     }
 }
 
-/// <summary>In the city (host or single player): sends free officers to Tier 1 crimes.</summary>
+/// <summary>In the city (host or single player): sends each tier's officer to a crime of their tier.</summary>
 public class PoliceDispatch : MonoBehaviour
 {
-    private static readonly string[] Tier1Tags = { "crimeOne", "crimeTwo" };
     private const float Speed = 14f;
-    private const float WorkSeconds = 8f;
     private const float PlayerHandlingDistance = 25f;
 
-    private readonly List<PoliceBotCar> busy = new List<PoliceBotCar>();
+    private readonly PoliceBotCar[] busy = new PoliceBotCar[PoliceBots.Tiers + 1];
     private float checkTimer;
 
     private void Update()
@@ -84,32 +134,32 @@ public class PoliceDispatch : MonoBehaviour
         if ((checkTimer -= Time.deltaTime) > 0f)
             return;
         checkTimer = 2f;
-        busy.RemoveAll(b => b == null);
 
-        if (CrimeNet.IsClient || !PoliceBots.OnDuty || busy.Count >= PoliceBots.Hired || CrimeSpawner.Instance == null)
+        if (CrimeNet.IsClient || CrimeSpawner.Instance == null)
             return;
 
-        foreach (string tag in Tier1Tags)
+        for (int tier = 1; tier <= PoliceBots.Tiers; tier++)
         {
-            foreach (GameObject crime in GameObject.FindGameObjectsWithTag(tag))
-            {
-                if (busy.Count >= PoliceBots.Hired)
-                    return;
-                if (crime == null || Assigned(crime) || PlayerNear(crime.transform.position))
-                    continue;
-                PoliceBotCar bot = PoliceBotCar.Dispatch(StationPosition(), crime, Speed, WorkSeconds);
-                if (bot != null)
-                    busy.Add(bot);
-            }
-        }
-    }
+            if (busy[tier] != null || !PoliceBots.OnDuty(tier))
+                continue;
 
-    private bool Assigned(GameObject crime)
-    {
-        foreach (PoliceBotCar b in busy)
-            if (b != null && b.Crime == crime)
-                return true;
-        return false;
+            // The nearest free crime of this tier
+            GameObject best = null;
+            float bestSq = float.MaxValue;
+            Vector3 from = StationPosition();
+            foreach (string tag in PoliceBots.TierTags[tier - 1])
+            {
+                foreach (GameObject crime in GameObject.FindGameObjectsWithTag(tag))
+                {
+                    if (crime == null || PoliceBotCar.IsAssigned(crime) || PlayerNear(crime.transform.position))
+                        continue;
+                    float d = (crime.transform.position - from).sqrMagnitude;
+                    if (d < bestSq) { bestSq = d; best = crime; }
+                }
+            }
+            if (best != null)
+                busy[tier] = PoliceBotCar.Dispatch(from, best, tier, Speed, PoliceBots.WorkSeconds(tier));
+        }
     }
 
     public static bool PlayerNear(Vector3 at)
@@ -144,6 +194,7 @@ public class PoliceDispatch : MonoBehaviour
 public class PoliceBotCar : MonoBehaviour
 {
     public GameObject Crime { get; private set; }
+    public int Tier { get; private set; } = 1;
 
     private static readonly List<PoliceBotCar> all = new List<PoliceBotCar>();
     private void Awake() => all.Add(this);
@@ -166,7 +217,7 @@ public class PoliceBotCar : MonoBehaviour
 
     private static Material paint;
 
-    public static PoliceBotCar Dispatch(Vector3 from, GameObject crime, float speed, float workSeconds)
+    public static PoliceBotCar Dispatch(Vector3 from, GameObject crime, int tier, float speed, float workSeconds)
     {
         WaypointNode start = Nearest(from), goal = Nearest(crime.transform.position);
         List<Vector3> route = start != null && goal != null ? Route(start, goal) : null;
@@ -174,6 +225,7 @@ public class PoliceBotCar : MonoBehaviour
         GameObject car = BuildCar();
         PoliceBotCar bot = car.AddComponent<PoliceBotCar>();
         bot.Crime = crime;
+        bot.Tier = tier;
         bot.speed = speed;
         bot.workSeconds = workSeconds;
         if (route != null && route.Count > 0)
@@ -359,20 +411,22 @@ public class PoliceBotCar : MonoBehaviour
         Crime = null;
         if (crime != null)
         {
-            string what = crime.CompareTag("crimeOne") ? "Illegal Parking" : "Graffiti";
+            string what = CrimesHud.NameForTag(crime.tag);
             RemoveCrime(crime);
 
             CrimeCompletion completion = FindFirstObjectByType<CrimeCompletion>();
             PlayerData data = LocalPlayer.Data;
             if (completion != null && data != null)
             {
-                int xp = Mathf.RoundToInt(completion.tierOneXP * PoliceBots.PayShare);
-                int credits = Mathf.RoundToInt(completion.tierOneCredits * PoliceBots.PayShare);
+                int fullXP = Tier == 3 ? completion.tierThreeXP : Tier == 2 ? completion.tierTwoXP : completion.tierOneXP;
+                int fullCredits = Tier == 3 ? completion.tierThreeCredits : Tier == 2 ? completion.tierTwoCredits : completion.tierOneCredits;
+                int xp = Mathf.RoundToInt(fullXP * PoliceBots.PayShare);
+                int credits = Mathf.RoundToInt(fullCredits * PoliceBots.PayShare);
                 data.AddCredits(credits);
                 data.AddXP(xp);
                 ShiftStats.Credits += credits;
                 ShiftStats.XP += xp;
-                MultiplayerToast.Show("Your officer handled " + what + ": +" + credits + " credits, +" + xp + " XP");
+                MultiplayerToast.Show("Your Tier " + CrimesHud.TierLabel(Tier) + " officer handled " + what + ": +" + credits + " credits, +" + xp + " XP");
             }
         }
         if (!gameObject.activeSelf)
@@ -445,75 +499,190 @@ public class PoliceBotCar : MonoBehaviour
     }
 }
 
-/// <summary>The "Police Officers" card in the upgrade store: hire officers and put them on duty.</summary>
+
+/// <summary>
+/// In the upgrade store: a "POLICE OFFICERS" card that opens the officers screen, where you hire one
+/// officer for each of Tier I, II and III and put them on or off duty.
+/// </summary>
 public class PoliceBotsPanel : MonoBehaviour
 {
     private UpgradeManager manager;
     private Canvas canvas;
-    private TextMeshProUGUI status;
-    private Button hire, duty;
+    private GameObject card, screen;
+    private CanvasGroup screenGroup;
+    private RectTransform screenContent;
+    private float shownFor;
+    private TextMeshProUGUI cardStatus, credits;
+
+    private readonly TextMeshProUGUI[] status = new TextMeshProUGUI[PoliceBots.Tiers + 1];
+    private readonly Button[] action = new Button[PoliceBots.Tiers + 1];
+    private readonly Image[] dutyLight = new Image[PoliceBots.Tiers + 1];
+
+    private static readonly Color OnColor = new Color(0.35f, 0.9f, 0.45f);
+    private static readonly Color OffColor = new Color(1f, 1f, 1f, 0.35f);
 
     private void Start()
     {
         manager = GetComponent<UpgradeManager>();
-        canvas = RuntimeUI.CreateOverlayCanvas("PoliceOfficersCanvas", 50);
+        canvas = RuntimeUI.CreateOverlayCanvas("PoliceOfficersCanvas", 200);
         canvas.transform.SetParent(transform, false);
         RuntimeUI.EnsureEventSystem();
 
+        // The card in the store
         Image bg = RuntimeUI.Panel("Card", canvas.transform, new Vector2(1f, 0.5f), new Vector2(-240f, 0f),
-            new Vector2(400f, 330f), RuntimeUI.PanelColor);
+            new Vector2(400f, 230f), RuntimeUI.PanelColor);
+        card = bg.gameObject;
         RuntimeUI.Text("Title", bg.transform, "POLICE OFFICERS", 32, new Vector2(0.5f, 1f), new Vector2(0f, -34f), new Vector2(380f, 44f));
-        RuntimeUI.Text("Info", bg.transform, "Officers drive out and handle Tier 1 crimes for you (half pay). They leave it to you if you're already there.",
-            19, new Vector2(0.5f, 1f), new Vector2(0f, -96f), new Vector2(360f, 80f));
-        status = RuntimeUI.Text("Status", bg.transform, "", 24, new Vector2(0.5f, 1f), new Vector2(0f, -160f), new Vector2(360f, 36f));
-        hire = RuntimeUI.Button("Hire", bg.transform, "", new Vector2(0.5f, 0f), new Vector2(0f, 104f), new Vector2(300f, 54f), Hire);
-        duty = RuntimeUI.Button("Duty", bg.transform, "", new Vector2(0.5f, 0f), new Vector2(0f, 40f), new Vector2(300f, 54f), ToggleDuty);
-        foreach (Button b in new[] { hire, duty })
-            b.GetComponentInChildren<TextMeshProUGUI>().fontSize = 26;
-        ButtonJuice.Add(hire);
-        ButtonJuice.Add(duty);
+        cardStatus = RuntimeUI.Text("Status", bg.transform, "", 22, new Vector2(0.5f, 1f), new Vector2(0f, -84f), new Vector2(360f, 40f));
+        cardStatus.richText = true;
+        Button open = RuntimeUI.Button("Open", bg.transform, "MANAGE SQUAD", new Vector2(0.5f, 0f), new Vector2(0f, 52f), new Vector2(300f, 58f), OpenScreen);
+        open.GetComponentInChildren<TextMeshProUGUI>().fontSize = 26;
+        ButtonJuice.Add(open);
+
+        BuildScreen();
+        screen.SetActive(false);
         Refresh();
     }
 
-    private void Hire()
+    private void BuildScreen()
     {
-        if (manager == null || !PoliceBots.TryHire(manager.playerData))
-            return;
-        if (manager.upgradeSoundEffects != null && manager.upgradeSound != null)
-            manager.upgradeSoundEffects.PlayOneShot(manager.upgradeSound);
-        manager.SendMessage("UpdateUI", SendMessageOptions.DontRequireReceiver); // the credits shown
+        Image dim = RuntimeUI.Panel("OfficersScreen", canvas.transform, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, new Color(0.02f, 0.03f, 0.06f, 0.95f));
+        RuntimeUI.Stretch(dim.rectTransform);
+        screen = dim.gameObject;
+        screenGroup = screen.AddComponent<CanvasGroup>();
+        screenContent = RuntimeUI.Rect("Content", screen.transform, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+        RuntimeUI.Stretch(screenContent);
+
+        RuntimeUI.Text("Title", screenContent, "POLICE OFFICERS", 60, new Vector2(0.5f, 1f), new Vector2(0f, -70f), new Vector2(1000f, 70f));
+        RuntimeUI.Text("Info", screenContent,
+            "One officer per tier. On duty, they drive out in a squad car and clear crimes of their tier for half pay.\nIf you're already at the crime, they leave it to you. Online, the host's officers work for the whole team.",
+            22, new Vector2(0.5f, 1f), new Vector2(0f, -140f), new Vector2(1400f, 70f)).color = new Color(1f, 1f, 1f, 0.75f);
+        credits = RuntimeUI.Text("Credits", screenContent, "", 28, new Vector2(0.5f, 1f), new Vector2(0f, -200f), new Vector2(600f, 40f));
+        credits.color = new Color(1f, 0.84f, 0.3f);
+
+        for (int tier = 1; tier <= PoliceBots.Tiers; tier++)
+            BuildTierCard(tier, (tier - 2) * 540f);
+
+        Button back = RuntimeUI.Button("Back", screenContent, "BACK", new Vector2(0.5f, 0f), new Vector2(0f, 70f), new Vector2(300f, 60f), CloseScreen);
+        back.GetComponentInChildren<TextMeshProUGUI>().fontSize = 28;
+        ButtonJuice.Add(back);
+    }
+
+    private void BuildTierCard(int tier, float x)
+    {
+        Color tc = CrimesHud.TierColor(tier);
+        Image c = RuntimeUI.Panel("Tier" + tier, screenContent, new Vector2(0.5f, 0.5f), new Vector2(x, -50f), new Vector2(480f, 560f), RuntimeUI.PanelColor);
+        RuntimeUI.Panel("Stripe", c.transform, new Vector2(0.5f, 1f), new Vector2(0f, -5f), new Vector2(480f, 10f), tc).raycastTarget = false;
+
+        Image badge = RuntimeUI.Panel("Badge", c.transform, new Vector2(0.5f, 1f), new Vector2(0f, -78f), new Vector2(110f, 80f), tc);
+        badge.raycastTarget = false;
+        TextMeshProUGUI bl = RuntimeUI.Text("BadgeText", badge.transform, CrimesHud.TierLabel(tier), 46, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(110f, 80f));
+        bl.color = new Color(0.05f, 0.05f, 0.05f);
+        bl.fontStyle = FontStyles.Bold;
+
+        TextMeshProUGUI title = RuntimeUI.Text("Title", c.transform, "TIER " + CrimesHud.TierLabel(tier) + " OFFICER", 34,
+            new Vector2(0.5f, 1f), new Vector2(0f, -160f), new Vector2(440f, 46f));
+        title.color = tc;
+        RuntimeUI.Text("Handles", c.transform, "Handles: " + PoliceBots.TierCrimes[tier - 1], 22,
+            new Vector2(0.5f, 1f), new Vector2(0f, -222f), new Vector2(420f, 60f)).color = new Color(1f, 1f, 1f, 0.85f);
+        RuntimeUI.Text("Terms", c.transform, PoliceBots.WorkSeconds(tier).ToString("0") + "s on scene  |  half pay", 20,
+            new Vector2(0.5f, 1f), new Vector2(0f, -276f), new Vector2(420f, 30f)).color = new Color(1f, 1f, 1f, 0.6f);
+
+        dutyLight[tier] = RuntimeUI.Panel("DutyLight", c.transform, new Vector2(0.5f, 1f), new Vector2(-150f, -350f), new Vector2(18f, 18f), OffColor);
+        status[tier] = RuntimeUI.Text("Status", c.transform, "", 26, new Vector2(0.5f, 1f), new Vector2(10f, -350f), new Vector2(320f, 40f));
+
+        int t = tier;
+        action[tier] = RuntimeUI.Button("Action", c.transform, "", new Vector2(0.5f, 0f), new Vector2(0f, 70f), new Vector2(360f, 64f), () => Press(t));
+        action[tier].GetComponentInChildren<TextMeshProUGUI>().fontSize = 26;
+        ButtonJuice.Add(action[tier]);
+    }
+
+    private void OpenScreen()
+    {
+        screen.SetActive(true);
+        card.SetActive(false);
+        shownFor = 0f;
         Refresh();
     }
 
-    private void ToggleDuty()
+    private void CloseScreen()
     {
-        PoliceBots.SetDuty(!PoliceBots.OnDuty);
+        screen.SetActive(false);
+        card.SetActive(true);
+        Refresh();
+    }
+
+    private void Press(int tier)
+    {
+        if (!PoliceBots.IsHired(tier))
+        {
+            if (manager == null || !PoliceBots.TryHire(tier, manager.playerData))
+                return;
+            if (manager.upgradeSoundEffects != null && manager.upgradeSound != null)
+                manager.upgradeSoundEffects.PlayOneShot(manager.upgradeSound);
+            manager.SendMessage("UpdateUI", SendMessageOptions.DontRequireReceiver); // the credits shown
+        }
+        else
+            PoliceBots.SetDuty(tier, !PoliceBots.OnDuty(tier));
         Refresh();
     }
 
     private void Refresh()
     {
-        int n = PoliceBots.Hired;
-        status.text = "Hired: " + n + " / " + PoliceBots.MaxOfficers;
-        TextMeshProUGUI hireLabel = hire.GetComponentInChildren<TextMeshProUGUI>();
-        if (n >= PoliceBots.MaxOfficers)
+        PlayerData data = manager != null ? manager.playerData : null;
+        int level = data != null ? data.level : 1;
+
+        int hired = PoliceBots.HiredCount, onDuty = 0;
+        for (int tier = 1; tier <= PoliceBots.Tiers; tier++)
+            if (PoliceBots.OnDuty(tier)) onDuty++;
+        cardStatus.text = hired == 0 ? "No officers yet" : hired + " / " + PoliceBots.Tiers + " hired, " + onDuty + " on duty";
+
+        if (!screen.activeSelf)
+            return;
+        credits.text = data != null ? "Credits: $" + data.credits.ToString("N0") : "";
+
+        for (int tier = 1; tier <= PoliceBots.Tiers; tier++)
         {
-            hireLabel.text = "FULL SQUAD";
-            hire.interactable = false;
+            TextMeshProUGUI label = action[tier].GetComponentInChildren<TextMeshProUGUI>();
+            if (!PoliceBots.IsHired(tier))
+            {
+                bool levelOk = level >= PoliceBots.RequiredLevel(tier);
+                status[tier].text = levelOk ? "NOT HIRED" : "UNLOCKS AT LEVEL " + PoliceBots.RequiredLevel(tier);
+                status[tier].color = OffColor;
+                dutyLight[tier].color = OffColor;
+                label.text = "HIRE  $" + PoliceBots.HireCost(tier).ToString("N0");
+                action[tier].interactable = levelOk && data != null && data.credits >= PoliceBots.HireCost(tier);
+            }
+            else
+            {
+                bool on = PoliceBots.OnDuty(tier);
+                status[tier].text = on ? "ON DUTY" : "OFF DUTY";
+                status[tier].color = on ? OnColor : OffColor;
+                // The duty light blinks like a light bar while they're working
+                bool blink = Mathf.Repeat(Time.unscaledTime * 2f, 1f) < 0.5f;
+                dutyLight[tier].color = on ? (blink ? new Color(0.95f, 0.2f, 0.2f) : new Color(0.25f, 0.45f, 1f)) : OffColor;
+                label.text = on ? "SEND OFF DUTY" : "PUT ON DUTY";
+                action[tier].interactable = true;
+            }
         }
-        else
-        {
-            hireLabel.text = "HIRE  $" + PoliceBots.HireCost(n).ToString("N0");
-            hire.interactable = manager != null && manager.playerData != null && manager.playerData.credits >= PoliceBots.HireCost(n);
-        }
-        duty.GetComponentInChildren<TextMeshProUGUI>().text = "TIER 1 DUTY: " + (PoliceBots.OnDuty ? "ON" : "OFF");
-        duty.gameObject.SetActive(n > 0);
     }
 
     private void Update()
     {
-        // Credits change elsewhere on this screen (other upgrades)
-        if (Time.frameCount % 15 == 0)
+        if (screen != null && screen.activeSelf)
+        {
+            // Fades and rises in
+            shownFor += Time.unscaledDeltaTime;
+            float k = 1f - Mathf.Pow(1f - Mathf.Clamp01(shownFor / 0.3f), 3f);
+            screenGroup.alpha = k;
+            screenContent.anchoredPosition = new Vector2(0f, Mathf.Lerp(-40f, 0f, k));
+
+            if (UnityEngine.InputSystem.Keyboard.current != null && UnityEngine.InputSystem.Keyboard.current.escapeKey.wasPressedThisFrame)
+                CloseScreen();
+        }
+
+        // Credits change elsewhere on this screen (other upgrades), and the duty lights blink
+        if (Time.frameCount % 10 == 0)
             Refresh();
     }
 }

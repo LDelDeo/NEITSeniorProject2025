@@ -132,7 +132,7 @@ public class PlayerData : MonoBehaviour
             level++;
             CheckCurrentLvl();
         }
-        Ranks.CheckPromotion(levelBefore, level);
+        Progression.OnLevelUp(levelBefore, level);
 
         GameSave.SetInt("Level", level);
         GameSave.SetInt("XP", xp);
@@ -221,8 +221,8 @@ public class PlayerData : MonoBehaviour
         GameSave.SetInt("ResetUpgrades", 1);
         GameSave.Save();
         UpdateUI();
-        
-        SceneManager.LoadScene("MainScene");
+
+        LoadingScreenManager.Load("MainScene");
     }
 
     public void SavePlayerPosition()

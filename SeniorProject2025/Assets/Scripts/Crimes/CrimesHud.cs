@@ -31,10 +31,23 @@ public class CrimesHud : MonoBehaviour
     private static readonly Color[] TierColors =
     {
         new Color(0.30f, 0.85f, 0.40f), // I
-        new Color(1.00f, 0.80f, 0.20f), // II
-        new Color(1.00f, 0.45f, 0.15f), // III
-        new Color(0.95f, 0.20f, 0.25f), // IV
+        new Color(1.00f, 0.88f, 0.20f), // II  yellow
+        new Color(1.00f, 0.55f, 0.05f), // III orange
+        new Color(0.95f, 0.15f, 0.15f), // IV  red
     };
+
+    /// <summary>The colour for a crime tier (1-4): green, yellow, orange, red.</summary>
+    public static Color TierColor(int tier) => TierColors[Mathf.Clamp(tier - 1, 0, 3)];
+    public static string TierLabel(int tier) => TierLabels[Mathf.Clamp(tier - 1, 0, 3)];
+
+    /// <summary>The crime's name from its tag ("crimeFive" is Armed Robbery).</summary>
+    public static string NameForTag(string tag)
+    {
+        foreach (Kind k in Tagged)
+            if (k.tag == tag)
+                return k.name;
+        return "a crime";
+    }
     private static readonly string[] TierLabels = { "I", "II", "III", "IV" };
 
     private const float Width = 360f, RowHeight = 46f, RowGap = 6f, HeaderHeight = 44f;
