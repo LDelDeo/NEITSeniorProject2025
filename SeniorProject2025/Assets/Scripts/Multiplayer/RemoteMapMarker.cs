@@ -126,17 +126,26 @@ public class RemoteMapMarker : MonoBehaviour
             nextCameraSearch = Time.unscaledTime + 1f;
             mapCamera = FindMapCamera(gameObject.layer);
         }
-        float yaw = mapCamera != null ? mapCamera.transform.eulerAngles.y : 0f;
-        Vector3 mapUp = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
+        // Faces the map camera exactly (so it reads upright on screen), centred over the arrow's
+        // middle (the sprite's own centre, not the player's position)
+        Quaternion facing = mapCamera != null ? mapCamera.transform.rotation : Quaternion.Euler(90f, 0f, 0f);
+        Vector3 screenUp = facing * Vector3.up;
+        screenUp.y = 0f;
+        screenUp = screenUp.sqrMagnitude > 0.0001f ? screenUp.normalized : Vector3.forward;
 
         // Sized from the arrow, so it scales with the map like the arrow does
-        float arrow = sprite != null ? Mathf.Max(sprite.bounds.size.x, sprite.bounds.size.z) : transform.localScale.x;
+        Bounds sb = sprite != null ? sprite.bounds : new Bounds(playerPosition, Vector3.one * transform.localScale.x);
+        // (its own size, not the box around it, which grows as the arrow turns)
+        float arrow = sprite != null && sprite.sprite != null
+            ? Mathf.Max(sprite.sprite.bounds.size.x, sprite.sprite.bounds.size.y) * Mathf.Abs(sprite.transform.lossyScale.x)
+            : Mathf.Max(sb.size.x, sb.size.z);
         arrow = Mathf.Max(arrow, 1f);
         label.fontSize = arrow * 1.1f; // small: a name tag, not a headline
         label.rectTransform.sizeDelta = new Vector2(arrow * 12f, arrow);
 
-        Vector3 above = new Vector3(playerPosition.x, MarkerHeight + 0.2f, playerPosition.z) + mapUp * (arrow * 0.32f); // just above the arrow
-        label.transform.SetPositionAndRotation(above, Quaternion.Euler(90f, yaw, 0f));
+        Vector3 centre = new Vector3(sb.center.x, MarkerHeight + 0.2f, sb.center.z);
+        Vector3 above = centre + screenUp * (arrow * 0.5f + arrow * 0.08f); // just over the arrow's top edge
+        label.transform.SetPositionAndRotation(above, facing);
     }
 
     private static Camera FindMapCamera(int layer)

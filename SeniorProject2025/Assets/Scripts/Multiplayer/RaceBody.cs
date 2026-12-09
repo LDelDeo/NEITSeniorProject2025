@@ -143,6 +143,100 @@ public class RaceBody : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Clothes by triangle, when the mesh can be read: every clothing part's triangles are sorted by
+    /// where they sit on the body (upper body = shirt, hips to ankles = pants, head and feet left
+    /// alone) into their own new parts with their own material. The elf model's outfit is one
+    /// material from shoulders to boots, so a whole-part guess could only colour all of it or none.
+    /// </summary>
+    private bool SplitClothes(Renderer r, Material[] mats)
+    {
+        SkinnedMeshRenderer smr = r as SkinnedMeshRenderer;
+        MeshFilter mf = smr == null ? r.GetComponent<MeshFilter>() : null;
+        Mesh mesh = smr != null ? smr.sharedMesh : mf != null ? mf.sharedMesh : null;
+        if (mesh == null || !mesh.isReadable)
+            return false;
+
+        Vector3[] verts = mesh.vertices;
+        var t = new float[verts.Length];
+        for (int v = 0; v < verts.Length; v++)
+            t[v] = (Vector3.Dot(r.transform.TransformPoint(verts[v]) - model.position, model.up) - bodyMin) / bodyHeight;
+
+        Mesh copy = null;
+        var materials = new List<Material>(mats);
+        var tops = new List<int>();
+        var bottoms = new List<int>();
+        var rest = new List<int>();
+        int parts = Mathf.Min(mats.Length, mesh.subMeshCount);
+        for (int i = 0; i < parts; i++)
+        {
+            Material m = mats[i];
+            if (m == null || IsSkin(m))
+                continue;
+            int[] tris = mesh.GetTriangles(i);
+            if (tris.Length == 0)
+                continue;
+            float lo = float.MaxValue, hi = float.MinValue;
+            foreach (int v in tris) { lo = Mathf.Min(lo, t[v]); hi = Mathf.Max(hi, t[v]); }
+            if (hi - lo < 0.06f || lo >= 0.82f)
+            {
+                log.Append("\n  ").Append(r.name).Append(" / ").Append(m.name).Append(": left alone (small part or head)");
+                continue;
+            }
+
+            tops.Clear(); bottoms.Clear(); rest.Clear();
+            for (int k = 0; k + 2 < tris.Length; k += 3)
+            {
+                float c = (t[tris[k]] + t[tris[k + 1]] + t[tris[k + 2]]) / 3f;
+                List<int> into = c >= 0.82f ? rest : c >= 0.5f ? tops : c >= 0.14f ? bottoms : rest;
+                into.Add(tris[k]); into.Add(tris[k + 1]); into.Add(tris[k + 2]);
+            }
+            if (tops.Count == 0 && bottoms.Count == 0)
+                continue;
+            if (copy == null)
+            {
+                copy = Instantiate(mesh);
+                copy.name = mesh.name + " (clothes)";
+            }
+
+            // What stays (head, feet) keeps the part's own look; shirt and pants get their own copies
+            copy.SetTriangles(rest, i);
+            if (tops.Count > 0)
+            {
+                var top = new Material(m) { name = m.name + " (shirt)" };
+                ownMaterials.Add(top);
+                copy.subMeshCount++;
+                copy.SetTriangles(tops, copy.subMeshCount - 1);
+                materials.Add(top);
+                clothSlots.Add((top, Colour(top), true));
+            }
+            if (bottoms.Count > 0)
+            {
+                var bottom = new Material(m) { name = m.name + " (pants)" };
+                ownMaterials.Add(bottom);
+                copy.subMeshCount++;
+                copy.SetTriangles(bottoms, copy.subMeshCount - 1);
+                materials.Add(bottom);
+                clothSlots.Add((bottom, Colour(bottom), false));
+            }
+            log.Append("\n  ").Append(r.name).Append(" / ").Append(m.name).Append(": ")
+               .Append(tops.Count / 3).Append(" shirt, ").Append(bottoms.Count / 3).Append(" pants, ").Append(rest.Count / 3).Append(" left alone (triangles)");
+        }
+
+        if (copy != null)
+        {
+            // Materials past the original parts (more materials than parts) would draw on top again
+            while (materials.Count > copy.subMeshCount) materials.RemoveAt(parts);
+            ownMeshes.Add(copy);
+            if (smr != null) smr.sharedMesh = copy;
+            else mf.sharedMesh = copy;
+            r.sharedMaterials = materials.ToArray();
+        }
+        return true;
+    }
+
+    private readonly List<Mesh> ownMeshes = new List<Mesh>();
+
     private static Color Colour(Material m) =>
         m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor") : m.HasProperty("_Color") ? m.color : Color.white;
 
@@ -196,7 +290,8 @@ public class RaceBody : MonoBehaviour
             foreach (Material m in mats)
                 if (m != null && IsSkin(m))
                     skinSlots.Add((m, Colour(m)));
-            FindClothes(r, mats);
+            if (!SplitClothes(r, mats))
+                FindClothes(r, mats); // mesh not readable: whole parts only
         }
         // So a wrong guess can be fixed: which part of the model got the shirt and pants colours
         Debug.Log("RaceBody " + race + " clothes:" + (log.Length > 0 ? log.ToString() : " none found") + "\n  skin: " + skinSlots.Count + " material(s)");
@@ -486,6 +581,10 @@ public class RaceBody : MonoBehaviour
             if (m != null)
                 Destroy(m);
         ownMaterials.Clear();
+        foreach (Mesh m in ownMeshes)
+            if (m != null)
+                Destroy(m);
+        ownMeshes.Clear();
         skinSlots.Clear();
         clothSlots.Clear();
         log.Clear();

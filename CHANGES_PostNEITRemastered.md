@@ -353,6 +353,11 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
 - Your race now shows on teammates' screens: the race was saved in the single-player save only, so
   co-op read "Human". It's shared like skin, shirt and pants now (pick it again once if needed).
 - The character customiser opens on the RACE tab.
+- Elf and goblin shirt and pants colours: the elf model's outfit is one material from shoulders
+  to boots, so it could only be coloured all or nothing. Clothing is now sorted triangle by
+  triangle (upper body = shirt, hips to ankles = pants, head and boots untouched) into its own
+  parts. Needs Read/Write on the elf and orc model files (turned on in their import settings).
+- Big-map names sit exactly centred over the arrow and read upright, facing the map camera.
 - Elves and goblins swapped perks: elves get the better casino odds, goblins the 15% faster
   reloads (health and speed unchanged).
 - A teammate who gets revived no longer floats: getting up resets their body like a respawn does.
