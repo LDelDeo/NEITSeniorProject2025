@@ -99,6 +99,14 @@ public static class CityEvents
             spawner.spawnCrime(3);
     }
 
+    /// <summary>Testing: the next event starts on the next frame (ends the current one first).</summary>
+    public static void StartNextNow()
+    {
+        if (Active)
+            Set(Kind.None, 0f, broadcast: true);
+        nextEventIn = 0.01f;
+    }
+
     /// <summary>Starts (or ends, with None) an event here. Online clients get it from the host.</summary>
     public static void Set(Kind k, float seconds, bool broadcast)
     {

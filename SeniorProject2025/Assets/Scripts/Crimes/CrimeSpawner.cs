@@ -92,6 +92,11 @@ public class CrimeSpawner : MonoBehaviour
             return;
 
         CityEvents.Tick(this, Time.deltaTime);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        // Testing: F6 starts the next city event now
+        if (UnityEngine.InputSystem.Keyboard.current != null && UnityEngine.InputSystem.Keyboard.current.f6Key.wasPressedThisFrame)
+            CityEvents.StartNextNow();
+#endif
 
         if (Tick(ref tierOneTimer, tierOneInterval)) spawnCrime(1);
         if (Tick(ref tierTwoTimer, tierTwoInterval)) spawnCrime(2);
