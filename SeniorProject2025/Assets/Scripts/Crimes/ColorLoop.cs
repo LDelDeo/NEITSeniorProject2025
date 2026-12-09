@@ -28,4 +28,12 @@ public class ColorLoop : MonoBehaviour
         if (t >= 1f) goingToBlue = false;
         else if (t <= 0f) goingToBlue = true;
     }
+
+    // Crime icons on the map face the same way as the car icon (CarMapMarker), whichever way the
+    // crime itself is turned (the bomb plant is rotated, so its icon came out sideways)
+    void LateUpdate()
+    {
+        if (spriteRenderer != null)
+            transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+    }
 }

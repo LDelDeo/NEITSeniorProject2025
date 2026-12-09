@@ -16,6 +16,8 @@ public class CarPaintShop : MonoBehaviour
     private const float ItemWidth = 371f;
     private const float ItemHeight = 56f;
     private const float ItemStep = 62f;
+    private const float NameFontSize = 18f;
+    private const float ButtonFontSize = 16f;
 
     private CarShopUI shop;
     private GameObject carList;
@@ -191,6 +193,13 @@ public class CarPaintShop : MonoBehaviour
             selectButton = item.transform.Find("SelectButton").GetComponent<Button>(),
         };
         entry.selectText = entry.selectButton.GetComponentInChildren<TMP_Text>();
+
+        // Smaller text than the car list: paint names are longer ("Racing Green Wrap")
+        foreach (TMP_Text t in item.GetComponentsInChildren<TMP_Text>(true))
+        {
+            t.enableAutoSizing = false;
+            t.fontSize = Mathf.Min(t.fontSize, t == nameText ? NameFontSize : ButtonFontSize);
+        }
         entry.purchaseButton.onClick.AddListener(() => Buy(entry));
         entry.selectButton.onClick.AddListener(() => Select(entry));
         items.Add(entry);

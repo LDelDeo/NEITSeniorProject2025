@@ -139,7 +139,21 @@ public class MultiplayerMenu : MonoBehaviour
         }
         float x = continueShown ? continueRect.anchoredPosition.x
             : newGameRect != null ? newGameRect.anchoredPosition.x : coopButton.anchoredPosition.x;
-        coopButton.anchoredPosition = new Vector2(x, y);
+        coopButton.anchoredPosition = new Vector2(DelayedX(x), y);
+    }
+
+    // CO-OP follows the button above it a moment late, so it slides in after it instead of with it
+    private const float SlideDelay = 0.15f;
+    private readonly List<Vector2> slideHistory = new List<Vector2>(); // (time, x)
+
+    private float DelayedX(float x)
+    {
+        float now = Time.unscaledTime;
+        slideHistory.Add(new Vector2(now, x));
+        // Keep just enough history to look SlideDelay back
+        while (slideHistory.Count > 2 && slideHistory[1].x <= now - SlideDelay)
+            slideHistory.RemoveAt(0);
+        return slideHistory[0].y; // where the button above was SlideDelay seconds ago
     }
 
     void OnDestroy()

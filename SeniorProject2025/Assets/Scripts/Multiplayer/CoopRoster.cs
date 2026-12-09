@@ -15,8 +15,11 @@ using UnityEngine.UI;
 public class CoopRoster : MonoBehaviour
 {
     private const float RefreshInterval = 0.5f;
-    private const float RowHeight = 44f;
-    private const float PanelWidth = 680f;
+    // A narrow column on the right: each player is a small card (name, then stats, then buttons)
+    private const float LineHeight = 32f;
+    private const float ButtonHeight = 38f;
+    private const float CardGap = 10f;
+    private const float PanelWidth = 380f;
     private const float RightMargin = 30f; // on the right edge, clear of the pause menu in the middle
 
     private static CoopRoster instance;
@@ -54,8 +57,8 @@ public class CoopRoster : MonoBehaviour
         panel.pivot = new Vector2(1f, 1f);
         panel.anchoredPosition = new Vector2(-RightMargin, 0f);
 
-        codeText = RuntimeUI.Text("Code", panel, "", 30, new Vector2(0.5f, 1f), new Vector2(0f, -30f),
-            new Vector2(PanelWidth - 40f, 40f));
+        codeText = RuntimeUI.Text("Code", panel, "", 26, new Vector2(0.5f, 1f), new Vector2(0f, -30f),
+            new Vector2(PanelWidth - 30f, 40f));
         rowsRoot = RuntimeUI.Rect("Rows", panel, new Vector2(0.5f, 1f), new Vector2(0f, -60f), new Vector2(PanelWidth - 40f, 10f));
         rowsRoot.pivot = new Vector2(0.5f, 1f);
 
@@ -111,44 +114,55 @@ public class CoopRoster : MonoBehaviour
         players.Sort((a, b) => a.OwnerClientId.CompareTo(b.OwnerClientId));
 
         float y = 0f;
+        float width = PanelWidth - 30f;
         foreach (NetworkPlayer p in players)
         {
-            RectTransform row = RuntimeUI.Rect("Row", rowsRoot, new Vector2(0.5f, 1f), new Vector2(0f, -y - RowHeight * 0.5f),
-                new Vector2(PanelWidth - 40f, RowHeight));
+            bool showFlip = showButtons && !p.IsOwner;
+            bool kick = showKick && !p.IsOwner;
+            float cardHeight = LineHeight * 2f + (showFlip || kick ? ButtonHeight + 6f : 0f) + 8f;
+
+            Image card = RuntimeUI.Panel("Card", rowsRoot, new Vector2(0.5f, 1f), new Vector2(0f, -y - cardHeight * 0.5f),
+                new Vector2(width, cardHeight), new Color(1f, 1f, 1f, 0.06f));
+            RectTransform row = card.rectTransform;
             rows.Add(row.gameObject);
+            Vector2 topLeft = new Vector2(0f, 1f);
 
             string status = p.IsDead.Value ? "  <color=#ff6666>down</color>"
-                : p.InShop.Value ? "  <color=#aaaaaa>(in a shop)</color>" : "";
+                : p.InShop.Value ? "  <color=#aaaaaa>(shop)</color>" : "";
             string host = p.OwnerClientId == NetworkManager.ServerClientId ? " <size=70%>(host)</size>" : "";
             string you = p.IsOwner ? " <size=70%>(you)</size>" : "";
-            TextMeshProUGUI left = RuntimeUI.Text("Name", row, "Lv " + p.Level.Value + "  " + p.DisplayName + host + you + status,
-                26, new Vector2(0f, 0.5f), new Vector2(170f, 0f), new Vector2(340f, RowHeight), TextAlignmentOptions.Left);
-            left.color = p.SlotColor;
+            TextMeshProUGUI name = RuntimeUI.Text("Name", row, p.DisplayName + host + you + status,
+                24, topLeft, new Vector2(width * 0.5f, -4f - LineHeight * 0.5f), new Vector2(width - 20f, LineHeight), TextAlignmentOptions.Left);
+            name.color = p.SlotColor;
+            name.textWrappingMode = TextWrappingModes.NoWrap;
+            name.overflowMode = TextOverflowModes.Ellipsis;
 
-            // Buttons on the right while paused: FLIP (coin-flip bet), and KICK for the host
-            bool showFlip = showButtons && !p.IsOwner;
-            float buttonsWidth = (showFlip ? 90f : 0f) + (showKick && !p.IsOwner ? 90f : 0f);
-            RuntimeUI.Text("Stats", row, p.Health.Value + " HP   $" + p.Credits.Value.ToString("N0"),
-                24, new Vector2(1f, 0.5f), new Vector2(-110f - buttonsWidth, 0f), new Vector2(220f, RowHeight), TextAlignmentOptions.Right);
+            TextMeshProUGUI stats = RuntimeUI.Text("Stats", row, "Lv " + p.Level.Value + "   " + p.Health.Value + " HP   $" + p.Credits.Value.ToString("N0"),
+                20, topLeft, new Vector2(width * 0.5f, -4f - LineHeight * 1.5f), new Vector2(width - 20f, LineHeight), TextAlignmentOptions.Left);
+            stats.color = new Color(1f, 1f, 1f, 0.8f);
 
-            float bx = -45f;
-            if (showKick && !p.IsOwner)
-            {
-                ulong id = p.OwnerClientId;
-                string name = p.DisplayName;
-                RuntimeUI.Button("Kick", row, "Kick", new Vector2(1f, 0.5f), new Vector2(bx, 0f), new Vector2(80f, RowHeight - 8f),
-                    () => MultiplayerSession.Instance.Kick(id, name));
-                bx -= 90f;
-            }
+            // Buttons under the stats while paused: Flip (coin-flip bet), and Kick for the host
+            float by = -4f - LineHeight * 2f - ButtonHeight * 0.5f - 2f;
+            float bx = 10f + 60f;
             if (showFlip)
             {
                 NetworkPlayer target = p;
-                RuntimeUI.Button("Flip", row, "Flip", new Vector2(1f, 0.5f), new Vector2(bx, 0f), new Vector2(80f, RowHeight - 8f),
+                Button flip = RuntimeUI.Button("Flip", row, "Flip", topLeft, new Vector2(bx, by), new Vector2(120f, ButtonHeight),
                     () => CoinFlip.OpenPicker(target));
+                flip.GetComponentInChildren<TextMeshProUGUI>().fontSize = 24;
+                bx += 130f;
             }
-            y += RowHeight;
+            if (kick)
+            {
+                ulong id = p.OwnerClientId;
+                string pname = p.DisplayName;
+                Button k = RuntimeUI.Button("Kick", row, "Kick", topLeft, new Vector2(bx, by), new Vector2(120f, ButtonHeight),
+                    () => MultiplayerSession.Instance.Kick(id, pname));
+                k.GetComponentInChildren<TextMeshProUGUI>().fontSize = 24;
+            }
+            y += cardHeight + CardGap;
         }
 
-        panel.sizeDelta = new Vector2(PanelWidth, 80f + y);
+        panel.sizeDelta = new Vector2(PanelWidth, 70f + y);
     }
 }

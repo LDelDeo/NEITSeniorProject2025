@@ -132,7 +132,7 @@ public class RemoteMapMarker : MonoBehaviour
         // Sized from the arrow, so it scales with the map like the arrow does
         float arrow = sprite != null ? Mathf.Max(sprite.bounds.size.x, sprite.bounds.size.z) : transform.localScale.x;
         arrow = Mathf.Max(arrow, 1f);
-        label.fontSize = arrow * 5f; // about half the arrow's size tall
+        label.fontSize = arrow * 2.5f; // about a quarter of the arrow's size tall
         label.rectTransform.sizeDelta = new Vector2(arrow * 12f, arrow);
 
         Vector3 above = new Vector3(playerPosition.x, MarkerHeight + 0.2f, playerPosition.z) + mapUp * (arrow * 0.6f);
@@ -144,7 +144,11 @@ public class RemoteMapMarker : MonoBehaviour
         Camera best = null;
         foreach (Camera cam in Camera.allCameras)
         {
-            if (!cam.orthographic || (cam.cullingMask & (1 << layer)) == 0)
+            if ((cam.cullingMask & (1 << layer)) == 0)
+                continue;
+            if (cam.name == "MapCamera")
+                return cam; // the big map's own camera
+            if (!cam.orthographic)
                 continue;
             if (best == null || cam.orthographicSize > best.orthographicSize)
                 best = cam; // the big map zooms out further than the minimap

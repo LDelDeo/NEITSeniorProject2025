@@ -52,11 +52,11 @@ public class ChatBox : MonoBehaviour
         RuntimeUI.EnsureEventSystem();
 
         Vector2 bottomLeft = new Vector2(0f, 0f);
-        linesRoot = RuntimeUI.Rect("Lines", canvas.transform, bottomLeft, new Vector2(340f, 330f), new Vector2(640f, 300f));
+        linesRoot = RuntimeUI.Rect("Lines", canvas.transform, bottomLeft, new Vector2(340f, 270f), new Vector2(640f, 300f));
         linesRoot.pivot = new Vector2(0.5f, 0f);
 
         field = RuntimeUI.InputField("ChatInput", canvas.transform, "Say something... (Enter to send)", bottomLeft,
-            new Vector2(340f, 290f), new Vector2(640f, 54f), MaxChars);
+            new Vector2(340f, 230f), new Vector2(640f, 54f), MaxChars);
         field.gameObject.SetActive(false);
     }
 

@@ -13,7 +13,7 @@ public class RemoteCar : MonoBehaviour
 {
     private const float FollowSharpness = 10f;
     private const float SnapDistance = 25f;
-    private const float TagHeight = 2.3f;
+    private const float TagHeight = 3.1f;
 
     private GameObject[] bodies;
     private GameObject defaultBody;
@@ -28,6 +28,7 @@ public class RemoteCar : MonoBehaviour
     private TextMeshPro nameTag;
     private string shownName;
     private Camera cachedCamera;
+    private Transform mapIcon; // the car's icon on the map, kept upright like your own (CarMapMarker)
 
     // ---------------------------------------------------------------- Building
 
@@ -71,6 +72,9 @@ public class RemoteCar : MonoBehaviour
         EnterCarScript enter = copy.GetComponentInChildren<EnterCarScript>(true);
         if (enter != null)
             lights = enter.carLights;
+        CarMapMarker marker = copy.GetComponentInChildren<CarMapMarker>(true);
+        if (marker != null)
+            mapIcon = marker.markerTransform;
 
         // Our own car may be painted: put the factory paint back on the copy's bodies
         if (bodies != null)
@@ -166,6 +170,8 @@ public class RemoteCar : MonoBehaviour
     // The tag stays upright above the car and faces your camera
     void LateUpdate()
     {
+        if (mapIcon != null)
+            mapIcon.rotation = Quaternion.Euler(90f, 0f, 0f); // same as CarMapMarker on your own car
         if (nameTag == null)
             return;
         if (cachedCamera == null || !cachedCamera.isActiveAndEnabled)

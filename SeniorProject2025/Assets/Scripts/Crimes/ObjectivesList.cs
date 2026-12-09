@@ -1,3 +1,4 @@
+using TMPro;
 using UnityEngine;
 
 public class ObjectivesList : MonoBehaviour
@@ -33,6 +34,76 @@ public class ObjectivesList : MonoBehaviour
         AttachObjective(objectiveV, "crimeSeven");
         AttachObjective(objectiveAR, "crimeFive");
         AttachObjective(objectiveBP, "crimeSix");
+        Layout();
+    }
+
+    // ---------------------------------------------------------------- Layout
+    // Every entry sits at the same spot in the scene, so two crimes at once overlapped. Stack the
+    // active ones instead, one "Tier" heading per tier, a bit smaller, without the "*" bullets.
+
+    private const float EntryScale = 0.75f;
+    private const float LineHeight = 20f;   // between the Tier and Crime lines in an entry
+    private const float GroupGap = 8f;
+    private static readonly string[] TierNames = { "Tier I", "Tier II", "Tier III" };
+
+    private bool cleaned;
+
+    private void Layout()
+    {
+        GameObject[] order = { objectiveIP, objectiveG, objectiveA, objectiveDD, objectiveV, objectiveAR, objectiveBP };
+        int[] tiers = { 0, 0, 1, 1, 1, 2, 2 };
+
+        if (!cleaned)
+        {
+            cleaned = true;
+            for (int i = 0; i < order.Length; i++)
+                Clean(order[i], tiers[i]);
+        }
+
+        float y = 0f;
+        int lastTier = -1;
+        for (int i = 0; i < order.Length; i++)
+        {
+            GameObject entry = order[i];
+            if (entry == null || !entry.activeSelf)
+                continue;
+            bool header = tiers[i] != lastTier;
+            lastTier = tiers[i];
+
+            Transform tierLine = entry.transform.Find("Tier");
+            if (tierLine != null && tierLine.gameObject.activeSelf != header)
+                tierLine.gameObject.SetActive(header);
+
+            var rect = (RectTransform)entry.transform;
+            rect.localScale = new Vector3(EntryScale, EntryScale, 1f);
+            if (header)
+            {
+                if (y < 0f) y -= GroupGap * EntryScale;
+                rect.anchoredPosition = new Vector2(0f, y);
+                y -= LineHeight * 2f * EntryScale;
+            }
+            else
+            {
+                // No heading: move up a line so the crime sits right under the one before
+                rect.anchoredPosition = new Vector2(0f, y + LineHeight * EntryScale);
+                y -= LineHeight * EntryScale;
+            }
+        }
+    }
+
+    // Same heading style for every tier ("Tier 1" / "Tier II" were mixed) and no "*" bullet
+    private static void Clean(GameObject entry, int tier)
+    {
+        if (entry == null)
+            return;
+        Transform tierLine = entry.transform.Find("Tier");
+        TMP_Text tierText = tierLine != null ? tierLine.GetComponent<TMP_Text>() : null;
+        if (tierText != null)
+            tierText.text = TierNames[tier];
+        Transform crimeLine = entry.transform.Find("Crime");
+        TMP_Text crimeText = crimeLine != null ? crimeLine.GetComponent<TMP_Text>() : null;
+        if (crimeText != null)
+            crimeText.text = crimeText.text.TrimStart('*', '-', ' ');
     }
 
     // Shows the objective text while a crime with this tag exists

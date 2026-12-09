@@ -117,7 +117,7 @@ public class CrimeCompletion : MonoBehaviour
         {
             // Online: your cut drops at the scene, and anyone can grab it (see CashBags)
             CashBags.Drop(Credits, CashBags.TakeDropPoint(crime));
-            creditsGained.text = "Your " + Credits + " Credits dropped at the scene - grab it first!";
+            creditsGained.text = "Grab Your " + Credits + " Credits!"; // same length as the usual line, so it fits
         }
         else
             playerData.AddCredits(Credits);

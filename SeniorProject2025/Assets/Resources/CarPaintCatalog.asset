@@ -13,13 +13,13 @@ MonoBehaviour:
   m_Name: CarPaintCatalog
   m_EditorClassIdentifier: 
   wraps:
-  - {fileID: 2100000, guid: 610b43eef75e59c43a2efddbe596e657, type: 2}
-  - {fileID: 2100000, guid: a0d02c1aaa837eb458bd2bc098bd2c29, type: 2}
-  - {fileID: 2100000, guid: b9683aa51cf9ba04283df019e0787298, type: 2}
-  - {fileID: 2100000, guid: 5dc50dc27261f0a4d85b3fcd520087da, type: 2}
-  - {fileID: 2100000, guid: b46e7029294a40f4f871a5809614e7e1, type: 2}
-  - {fileID: 2100000, guid: d04678aa76a130f49afcfe156d85cd83, type: 2}
-  - {fileID: 2100000, guid: b2859af5ce83eb247bc8769f0736ad74, type: 2}
+  - {fileID: 2100000, guid: 16e97cea94d7f9d40a6d2f0de0ae21d5, type: 2}
   - {fileID: 2100000, guid: 5f3bf75a9ee2a6e4cbcc7b829c51eb3f, type: 2}
   - {fileID: 2100000, guid: 195dbdbbc1c81834fa9e50c34dee757f, type: 2}
-  - {fileID: 2100000, guid: 16e97cea94d7f9d40a6d2f0de0ae21d5, type: 2}
+  - {fileID: 2100000, guid: d04678aa76a130f49afcfe156d85cd83, type: 2}
+  - {fileID: 2100000, guid: b2859af5ce83eb247bc8769f0736ad74, type: 2}
+  - {fileID: 2100000, guid: b9683aa51cf9ba04283df019e0787298, type: 2}
+  - {fileID: 2100000, guid: 610b43eef75e59c43a2efddbe596e657, type: 2}
+  - {fileID: 2100000, guid: b46e7029294a40f4f871a5809614e7e1, type: 2}
+  - {fileID: 2100000, guid: 5dc50dc27261f0a4d85b3fcd520087da, type: 2}
+  - {fileID: 2100000, guid: a0d02c1aaa837eb458bd2bc098bd2c29, type: 2}
