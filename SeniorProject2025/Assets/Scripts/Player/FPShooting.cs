@@ -244,6 +244,7 @@ public class FPShooting : MonoBehaviour
         }
 
         playerStats.bullets--;
+        ShiftStats.ShotsFired++;
         muzzleFlash.Play();
         StartCoroutine(ShakeCamera());
         gunAnim.SetTrigger("ShootTrigger");
@@ -394,7 +395,9 @@ public class FPShooting : MonoBehaviour
     {
         if (col.CompareTag("Npc"))
         {
+            hittingCivilian = true;
             Deathmarker();
+            hittingCivilian = false;
             col.GetComponent<NPCRagdoll>().Die();
         }
         else if (col.CompareTag("Vick"))
@@ -558,6 +561,16 @@ public class FPShooting : MonoBehaviour
     /// <summary>True while a headshot is being applied (enemies call Hitmarker during it).</summary>
     public bool LastHitWasHeadshot => markerHeadshot;
 
+    private bool hittingCivilian;
+
+    private void CountHit()
+    {
+        if (currentWeapon == WeaponType.Gun)
+            ShiftStats.ShotsHit++;
+        if (markerHeadshot)
+            ShiftStats.Headshots++;
+    }
+
     private static bool IsHeadshot(RaycastHit hit)
     {
         if (hit.collider == null)
@@ -582,6 +595,7 @@ public class FPShooting : MonoBehaviour
         if (hitmarkerRoutine != null)
             StopCoroutine(hitmarkerRoutine);
         hitmarkerImage.color = markerHeadshot ? HeadMarkerColor : BodyMarkerColor;
+        CountHit();
 
         hitmarkerRoutine = StartCoroutine(ShowMarker(hitmarkerImage, hitmarkerDuration, () => hitmarkerRoutine = null));
     }
@@ -599,6 +613,14 @@ public class FPShooting : MonoBehaviour
             hitmarkerImage.enabled = false;
         }
         DeathMarkerImage.color = KillMarkerColor;
+        CountHit();
+        if (hittingCivilian)
+            ShiftStats.Civilians++;
+        else
+        {
+            ShiftStats.Kills++;
+            ShiftStats.LastKillTime = Time.unscaledTime;
+        }
 
         deathmarkerRoutine = StartCoroutine(ShowMarker(DeathMarkerImage, DeathmarkerDuration, () => deathmarkerRoutine = null));
     }

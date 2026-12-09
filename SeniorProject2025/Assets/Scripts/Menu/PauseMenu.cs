@@ -22,6 +22,7 @@ public class PauseMenu : MonoBehaviour
 
     private static PauseMenu current;
     /// <summary>Is the game paused right now (for things that don't hold a reference to the menu).</summary>
+    public static PauseMenu Current => current;
     public static bool IsPausedNow => current != null && current.isPaused;
 
     void OnEnable() => current = this;

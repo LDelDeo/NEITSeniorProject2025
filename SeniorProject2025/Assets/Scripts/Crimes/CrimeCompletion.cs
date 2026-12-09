@@ -71,6 +71,63 @@ public class CrimeCompletion : MonoBehaviour
             return;
         }
 
+        ShiftStats.Crimes++;
+        if (!Incorrect && tier <= 2)
+            ShiftStats.Arrests++;
+        ShiftStats.Credits += Credits;
+        ShiftStats.XP += XP;
+
+        // You just took down the last enemy: a moment of slow motion before the results
+        if (!MultiplayerSession.IsOnline && !Incorrect && tier >= 2
+            && Time.unscaledTime - ShiftStats.LastKillTime < 0.75f && !PauseMenu.IsPausedNow)
+        {
+            FreezeControls();
+            StartCoroutine(SlowMotionThen(() => ShowStop(XP, Credits, Incorrect, tier, crime)));
+            return;
+        }
+        ShowStop(XP, Credits, Incorrect, tier, crime);
+    }
+
+    private const float SlowScale = 0.25f;
+    private const float SlowSeconds = 1.1f;  // real seconds
+    private const float RecoverSeconds = 0.35f;
+
+    private IEnumerator SlowMotionThen(System.Action then)
+    {
+        float baseFixed = Time.fixedDeltaTime;
+        void SetScale(float scale)
+        {
+            if (PauseMenu.IsPausedNow)
+                return; // the pause menu owns time while it's open
+            Time.timeScale = scale;
+            Time.fixedDeltaTime = baseFixed * scale;
+        }
+
+        SetScale(SlowScale);
+        yield return new WaitForSecondsRealtime(SlowSeconds);
+        for (float t = 0f; t < RecoverSeconds; t += Time.unscaledDeltaTime)
+        {
+            SetScale(Mathf.Lerp(SlowScale, 1f, t / RecoverSeconds));
+            yield return null;
+        }
+        Time.fixedDeltaTime = baseFixed;
+        if (!PauseMenu.IsPausedNow)
+            Time.timeScale = 1f;
+        then();
+    }
+
+    private void FreezeControls()
+    {
+        if (enterCarScript.isInCar)
+            enterCarScript.ExitCar();
+        fPShooting.CancelReload();
+        fPShooting.enabled = false;
+        fPController.enabled = false;
+        playerHUD.SetActive(false);
+    }
+
+    private void ShowStop(int XP, int Credits, bool Incorrect, int tier, GameObject crime)
+    {
         if (enterCarScript.isInCar)
         {
             enterCarScript.ExitCar();
