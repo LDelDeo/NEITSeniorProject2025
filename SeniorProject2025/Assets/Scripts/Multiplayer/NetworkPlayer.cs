@@ -247,7 +247,10 @@ public partial class NetworkPlayer : NetworkBehaviour
         if (IsSpawned && !sizeApplied)
             ApplySize();
         if (IsSpawned && sizeApplied && !IsOwner)
+        {
             KeepFeetOnGround();
+            CounterTwistChest();
+        }
     }
 
     /// <summary>
@@ -601,8 +604,70 @@ public partial class NetworkPlayer : NetworkBehaviour
         if (MoveSpeed.Value == 0f && smoothedSpeed < 0.05f)
             smoothedSpeed = 0f; // settle on the pure idle instead of a sliver of walk
 
+        // The blend tree's walk and run clips sit at 4.5 and 9; you walk at 5 and sprint at 10.
+        // Scaled to match, walking plays the pure walk and sprinting the pure run (no in-between shuffle).
         if (bodyAnimator != null && bodyAnimator.isActiveAndEnabled && bodyAnimator.runtimeAnimatorController != null)
-            bodyAnimator.SetFloat(SpeedHash, smoothedSpeed);
+            bodyAnimator.SetFloat(SpeedHash, smoothedSpeed * AnimSpeedScale);
+
+        if (!IsOwner)
+            UpdateLegTwist(dt);
+    }
+
+    // ---------------------------------------------------------------- Strafing
+    // There's only a forward walk/run, so a teammate strafing used to walk forward while sliding
+    // sideways. Their legs now turn toward where they're going (up to 50 degrees) while the chest
+    // turns back toward where they're aiming.
+
+    private const float AnimSpeedScale = 0.9f;
+    private const float MaxLegTwist = 50f;
+    private const float TwistSharpness = 8f;
+    private const float ChestCounterTwist = 0.75f;
+
+    private Vector3 lastTwistPosition;
+    private Vector3 moveDirection;
+    private float legTwist;
+    private Quaternion bodyBaseRotation;
+    private bool bodyRotationSet;
+    private Transform spineBone;
+
+    private void UpdateLegTwist(float dt)
+    {
+        if (body == null || dt <= 0f)
+            return;
+        if (!bodyRotationSet)
+        {
+            bodyBaseRotation = body.localRotation;
+            bodyRotationSet = true;
+            lastTwistPosition = transform.position;
+            if (bodyAnimator != null && bodyAnimator.isHuman)
+                spineBone = bodyAnimator.GetBoneTransform(HumanBodyBones.Spine);
+        }
+
+        Vector3 delta = transform.position - lastTwistPosition;
+        lastTwistPosition = transform.position;
+        delta.y = 0f;
+        if (delta.sqrMagnitude > 0.0001f)
+            moveDirection = Vector3.Lerp(moveDirection, delta.normalized, 1f - Mathf.Exp(-10f * dt));
+
+        float target = 0f;
+        if (MoveSpeed.Value > 0f && moveDirection.sqrMagnitude > 0.01f && !InCar.Value && !IsDead.Value)
+        {
+            Vector3 forward = transform.forward;
+            forward.y = 0f;
+            float angle = Vector3.SignedAngle(forward, moveDirection, Vector3.up);
+            if (Mathf.Abs(angle) <= 110f)
+                target = Mathf.Clamp(angle, -MaxLegTwist, MaxLegTwist); // sideways: turn into it
+            // (backwards: keep facing forward)
+        }
+        legTwist = Mathf.LerpAngle(legTwist, target, 1f - Mathf.Exp(-TwistSharpness * dt));
+        body.localRotation = bodyBaseRotation * Quaternion.Euler(0f, legTwist, 0f);
+    }
+
+    // After the Animator: turn the chest back toward where they're aiming
+    private void CounterTwistChest()
+    {
+        if (spineBone != null && Mathf.Abs(legTwist) > 0.5f)
+            spineBone.rotation = Quaternion.AngleAxis(-legTwist * ChestCounterTwist, Vector3.up) * spineBone.rotation;
     }
 
     private void UpdateMapMarker()

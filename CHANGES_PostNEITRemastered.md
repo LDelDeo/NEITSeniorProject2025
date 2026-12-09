@@ -168,6 +168,25 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
 - CO-OP moved onto the Play screen under New Game and Continue, sliding in with them.
 - Easier-to-read font for the co-op UI.
 
+**Playtest round (Dec 2026)**
+- Map: teammate names smaller, teammate car icon and planted bomb icon upright; car name tags higher.
+- HUD: chat lower, stim icon smaller, crimes list smaller and grouped by tier; stim flash no longer
+  freezes on screen after opening the map; "Grab your credits" text fits inside its box.
+- Pause menu: co-op room panel is a vertical column so it no longer overlaps the pause buttons.
+- Co-op button slides in a little after the one above it.
+- Upgrade screen layout: background and title up, rows down, credits and exit unchanged.
+- Car paint shop: smaller text, plain colours above textured ones (same order as gun camos).
+- Mouse wheel and scroll bar on the camo and car shop lists, and on any scroll view.
+- Seamless engine loop; cash pickup sound; cash bags sit on the real ground.
+- Tyre tracks under the rear tyres; GPU occlusion culling off (cars vanishing in front of you).
+- Player model parts no longer static (top of the gun left at spawn).
+- Bomb win screen can't get stuck; tier 2 enemies tougher; head bob keeps going over curbs.
+- Co-op spawns: host at the station, each other player in their own town on a clear road.
+- Baton camos: Pistol/Baton toggle in the camo shop, each camo bought separately per weapon,
+  teammates see your baton camo.
+- Teammate animation: walk and run clips match real speed, legs turn toward strafing while the
+  chest keeps facing the aim.
+
 ---
 
 ## 2. Still to test or check (needs Unity)
@@ -196,6 +215,9 @@ Highest risk first.
 11b. **Settings screen**: every row in each tab (window mode and resolution need a built game, not
     the editor), presets switch the graphics rows, Escape in the pause menu closes only the settings.
     Field of view on foot and in the car; brightness needs post-processing on.
+11c. **Playtest round**: all of the above; especially cars no longer vanishing, the new co-op
+    spawn spots, baton camo on teammates, strafing teammates' legs and chest, blackjack and
+    upgrade sounds (no code cause found).
 12. **Known gaps**: late joiners spawn at the station rather than near the team; you can't ride in
     or drive a teammate's car; running over a teammate doesn't hurt them.
 
