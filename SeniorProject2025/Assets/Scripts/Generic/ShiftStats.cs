@@ -63,7 +63,7 @@ public static class ShiftStats
 public class ShiftReportCard : MonoBehaviour
 {
     private Canvas canvas;
-    private TextMeshProUGUI body;
+    private TextMeshProUGUI body, rank;
     private CanvasGroup group;
     private float shownFor;
 
@@ -74,11 +74,18 @@ public class ShiftReportCard : MonoBehaviour
         group = canvas.gameObject.AddComponent<CanvasGroup>();
         group.blocksRaycasts = false;
 
-        Image bg = RuntimeUI.Panel("Card", canvas.transform, new Vector2(0f, 0.5f), new Vector2(60f + 190f, 0f),
+        Image bg = RuntimeUI.Panel("Card", canvas.transform, new Vector2(0f, 0.5f), new Vector2(250f, 90f),
             new Vector2(380f, 430f), RuntimeUI.PanelColor);
         RuntimeUI.Text("Title", bg.transform, "THIS SHIFT", 34, new Vector2(0.5f, 1f), new Vector2(0f, -36f), new Vector2(340f, 50f));
         body = RuntimeUI.Text("Stats", bg.transform, "", 24, new Vector2(0.5f, 1f), new Vector2(0f, -232f), new Vector2(330f, 330f),
             TextAlignmentOptions.TopLeft);
+
+        // Rank and perks, in a second card underneath
+        Image rankBg = RuntimeUI.Panel("RankCard", bg.transform, new Vector2(0.5f, 0f), new Vector2(0f, -12f),
+            new Vector2(380f, 170f), RuntimeUI.PanelColor);
+        rankBg.rectTransform.pivot = new Vector2(0.5f, 1f);
+        rank = RuntimeUI.Text("Rank", rankBg.transform, "", 28, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(340f, 150f));
+        rank.richText = true;
         body.richText = true;
     }
 
@@ -104,7 +111,8 @@ public class ShiftReportCard : MonoBehaviour
         float k = 1f - Mathf.Pow(1f - Mathf.Clamp01(shownFor / 0.35f), 3f);
         group.alpha = k;
         RectTransform card = (RectTransform)canvas.transform.Find("Card");
-        card.anchoredPosition = new Vector2(Mathf.Lerp(-200f, 250f, k), 0f);
+        card.anchoredPosition = new Vector2(Mathf.Lerp(-200f, 250f, k), 90f);
         body.text = ShiftStats.Summary();
+        rank.text = Ranks.Summary();
     }
 }

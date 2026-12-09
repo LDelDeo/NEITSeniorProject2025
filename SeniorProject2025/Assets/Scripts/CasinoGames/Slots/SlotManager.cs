@@ -175,6 +175,15 @@ public class SlotMachineManager : MonoBehaviour
         }
 
         int finalIndex = Random.Range(0, symbolSprites.Length);
+        // Chief perk: when every earlier reel matched, the last one sometimes lands on the match too
+        if (Ranks.CasinoLuck && reelIndex == ReelCount - 1 && reelIndex > 0 && Random.value < Ranks.ChiefSlotsBonusChance)
+        {
+            bool earlierMatch = true;
+            for (int i = 1; i < reelIndex; i++)
+                earlierMatch &= resultArray[i] == resultArray[0];
+            if (earlierMatch)
+                finalIndex = resultArray[0];
+        }
         reelImages[reelIndex].sprite = symbolSprites[finalIndex];
         resultArray[reelIndex] = finalIndex;
     }

@@ -383,6 +383,9 @@ public class PlayerHealth : MonoBehaviour
             yield return null;
         }
         playerStats.isRespawning = false;
+        MedicalBill bill = FindFirstObjectByType<MedicalBill>(FindObjectsInactive.Include);
+        if (bill != null)
+            bill.RefreshFee();
         medicalBill.SetActive(true);
 
         Cursor.visible = true;

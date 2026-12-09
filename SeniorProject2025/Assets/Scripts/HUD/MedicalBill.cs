@@ -9,9 +9,25 @@ public class MedicalBill : MonoBehaviour
     public Animator anim;
     public FPShooting fPShooting;
     public FPController fPController;
+    private const int BaseFee = 150;
+
+    // Sergeant perk: half price. The bill's "$150" text is updated to match.
+    void OnEnable() => RefreshFee();
+
+    public void RefreshFee()
+    {
+        int fee = Ranks.MedicalBillCost(BaseFee);
+        if (fee == BaseFee)
+            return;
+        GameObject root = medicalBill != null ? medicalBill : gameObject;
+        foreach (TMPro.TMP_Text t in root.GetComponentsInChildren<TMPro.TMP_Text>(true))
+            if (t.text.Contains("$" + BaseFee) || t.text.Contains("- " + BaseFee))
+                t.text = t.text.Replace(BaseFee.ToString(), fee.ToString());
+    }
+
     public void PayFee()
     {
-        playerData.SpendCredits(150);
+        playerData.SpendCredits(Ranks.MedicalBillCost(BaseFee));
 
         Cursor.visible = false;
         Cursor.lockState = CursorLockMode.Locked;

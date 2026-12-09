@@ -451,11 +451,22 @@ public class FPShooting : MonoBehaviour
             gunAnim.ResetTrigger("ReloadTrigger");
             gunAudio.Stop();
         }
+        EndReloadSpeed();
+    }
+
+    // Detective perk: the reload animation and sound play faster
+    private void EndReloadSpeed()
+    {
+        if (gunAnim != null)
+            gunAnim.speed = 1f;
+        if (gunAudio != null)
+            gunAudio.pitch = 1f;
     }
 
     // Called by the reload animation event (see FPReload)
     public void RefillAmmo()
     {
+        EndReloadSpeed();
         int maxBullets = GetMaxBullets();
 
         if (playerStats.bullets < maxBullets)
@@ -504,6 +515,9 @@ public class FPShooting : MonoBehaviour
         gunAnim.SetTrigger("ReloadTrigger");
         isReloading = true;
 
+        float speed = Ranks.FastReload ? Ranks.DetectiveReloadSpeed : 1f;
+        gunAnim.speed = speed;
+        gunAudio.pitch = speed;
         gunAudio.clip = reloadSound;
         gunAudio.Play();
     }
@@ -746,6 +760,7 @@ public class FPShooting : MonoBehaviour
     public void ResetWeaponState()
     {
         isReloading = false;
+        EndReloadSpeed();
 
         gunAnim.ResetTrigger("ReloadTrigger");
         gunAnim.ResetTrigger("ShootTrigger");

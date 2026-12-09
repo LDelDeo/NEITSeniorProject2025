@@ -76,6 +76,8 @@ public class Roulette : MonoBehaviour
         }
 
         wheelColor = Random.Range(0, 2); // 0 = black, 1 = red
+        if (Ranks.CasinoLuck) // Chief perk: the wheel lands on your colour a bit more often
+            wheelColor = Random.value < Ranks.ChiefRouletteWinChance ? (isBlack ? 0 : 1) : (isBlack ? 1 : 0);
         betBlack = isBlack;
         canPlaceABet = false;
 
