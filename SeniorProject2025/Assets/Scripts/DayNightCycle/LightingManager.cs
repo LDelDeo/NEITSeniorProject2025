@@ -23,6 +23,20 @@ public class LightingManager : MonoBehaviour
     private const float StreetLightDistanceCheckInterval = 0.5f;
     private float distanceTimer;
 
+    [Header("Look")]
+    [Tooltip("Fog follows the sky colour, warmer sun on a lower arc, softer shadows on cloudy days. Off = the old flat lighting")]
+    [SerializeField] private bool skyLook = true;
+    [Tooltip("How high the sun gets at noon (90 = straight overhead, which flattens everything)")]
+    [SerializeField, Range(30f, 90f)] private float noonSunHeight = 58f;
+
+    private static readonly Color DaySky = new Color(0.66f, 0.78f, 0.90f);
+    private static readonly Color DuskSky = new Color(0.94f, 0.66f, 0.50f);
+    private static readonly Color NightSky = new Color(0.11f, 0.14f, 0.23f);
+    private static readonly Color OvercastSky = new Color(0.60f, 0.63f, 0.66f);
+    private static readonly Color HighSun = new Color(1f, 0.94f, 0.82f);
+    private static readonly Color LowSun = new Color(1f, 0.68f, 0.44f);
+    private float overcast;
+
     private const float PointLightNightIntensity = 2f;
     private const float SpotLightNightIntensity = 100f;
 
@@ -87,14 +101,60 @@ public class LightingManager : MonoBehaviour
 
     private void UpdateLighting(float timePercent)
     {
-        RenderSettings.ambientLight = Preset.AmbientColor.Evaluate(timePercent);
-        //RenderSettings.fogColor = Preset.FogColor.Evaluate(timePercent);
+        if (!skyLook)
+        {
+            RenderSettings.ambientLight = Preset.AmbientColor.Evaluate(timePercent);
+            if (DirectionalLight != null)
+            {
+                DirectionalLight.color = Preset.DirectionalColor.Evaluate(timePercent);
+                DirectionalLight.transform.localRotation =
+                    Quaternion.Euler(new Vector3((timePercent * 360f) - 90f, 170f, 0));
+            }
+            return;
+        }
+
+        // Cloudy/rainy weather eases in over a few seconds
+        float overcastTarget = Application.isPlaying ? Weather.OvercastTarget : 0f;
+        overcast = Application.isPlaying
+            ? Mathf.MoveTowards(overcast, overcastTarget, Time.deltaTime / 8f)
+            : overcastTarget;
+
+        // Same cycle as before (0.25 sunrise, 0.5 noon, 0.75 sunset), but the sun travels a tilted
+        // arc so it never sits straight overhead: longer shadows, more shape on the buildings
+        float a = ((timePercent * 360f) - 90f) * Mathf.Deg2Rad;
+        float m = noonSunHeight * Mathf.Deg2Rad;
+        Vector3 sunPos = new Vector3(Mathf.Sin(a) * Mathf.Cos(m), Mathf.Sin(a) * Mathf.Sin(m), -Mathf.Cos(a));
+        sunPos = Quaternion.Euler(0f, 170f, 0f) * sunPos;
+        float elevation = sunPos.y; // -1..1
+
+        float day = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.12f, 0.30f, elevation));
+        float dusk = Mathf.Clamp01(1f - Mathf.Abs(elevation - 0.04f) / 0.28f);
+
+        // Fog takes the sky's colour so the far edge melts into it instead of a flat grey
+        Color sky = Color.Lerp(NightSky, DaySky, day);
+        sky = Color.Lerp(sky, DuskSky, dusk * 0.55f);
+        sky = Color.Lerp(sky, OvercastSky * Mathf.Lerp(0.3f, 1f, day), overcast * 0.75f);
+        RenderSettings.fogColor = sky;
+
+        // Ambient: the preset's colour, a touch brighter and sky-tinted during the day
+        Color ambient = Preset.AmbientColor.Evaluate(timePercent);
+        Color tinted = Color.Lerp(ambient, sky, 0.3f) * 1.08f;
+        ambient = Color.Lerp(ambient, tinted, day);
+        float grey = ambient.grayscale;
+        ambient = Color.Lerp(ambient, new Color(grey, grey, grey), overcast * 0.4f);
+        ambient.a = 1f;
+        RenderSettings.ambientLight = ambient;
 
         if (DirectionalLight != null)
         {
-            DirectionalLight.color = Preset.DirectionalColor.Evaluate(timePercent);
-            DirectionalLight.transform.localRotation =
-                Quaternion.Euler(new Vector3((timePercent * 360f) - 90f, 170f, 0));
+            // Warm sun, orange near the horizon, dimmer and softer-shadowed when it's cloudy
+            float strength = Preset.DirectionalColor.Evaluate(timePercent).maxColorComponent * 1.15f;
+            Color warm = Color.Lerp(LowSun, HighSun, Mathf.InverseLerp(0.05f, 0.5f, elevation));
+            Color sun = warm * strength * Mathf.Lerp(1f, 0.55f, overcast);
+            sun.a = 1f;
+            DirectionalLight.color = sun;
+            DirectionalLight.shadowStrength = Mathf.Lerp(0.82f, 0.45f, overcast);
+            DirectionalLight.transform.rotation = Quaternion.LookRotation(-sunPos, Vector3.up);
         }
     }
 

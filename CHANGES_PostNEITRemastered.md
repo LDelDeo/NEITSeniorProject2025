@@ -462,6 +462,13 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
   MainScene (CityLook): neutral tonemapping, a bit more contrast and colour, slightly warm white
   balance, warm highlights and cool shadows, gentle bloom, a light vignette. Brightness and the
   Post-Processing setting still apply on top. CityLook.Enabled = false turns it off.
+- Sky and sun (LightingManager, "Sky Look" on by default, untick to go back): the fog now takes the
+  sky's colour through the day (blue by day, orange at dusk, deep blue at night) so the far edge
+  melts into the sky instead of flat grey. Daytime ambient is a touch brighter and sky-tinted. The
+  sun is warmer, orange near the horizon, and follows a tilted arc that peaks at 58 degrees instead
+  of straight overhead, so buildings get longer shadows and more shape (Noon Sun Height slider).
+  Cloudy and rainy weather ease in greyer fog, a dimmer sun and softer shadows. Screen-space AO a
+  bit stronger and wider (0.6 intensity, 0.5 radius) for soft contact shadows.
 
 ---
 

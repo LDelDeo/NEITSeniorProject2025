@@ -12,6 +12,9 @@ public class Weather : MonoBehaviour
     public Vector3 offset = new Vector3(0, 10f, 0);
     public LightingManager lightingManager;
 
+    /// <summary>0 = clear, 1 = fully overcast. The lighting fades towards it (greyer fog, dimmer sun, softer shadows).</summary>
+    public static float OvercastTarget { get; private set; }
+
     [Header("Weather Cycle")]
     private float weatherChange = 150f; // 2.5 Minutes
     private float currentTimer = 0f;
@@ -123,6 +126,7 @@ public class Weather : MonoBehaviour
         SetActiveWeather(RainIndex);
         weatherAmbiance.Play();
         weatherConditions = "Raining";
+        OvercastTarget = 1f;
     }
 
     private void Clear()
@@ -130,6 +134,7 @@ public class Weather : MonoBehaviour
         SetActiveWeather(ClearIndex);
         weatherAmbiance.Stop();
         weatherConditions = "Clear";
+        OvercastTarget = 0f;
     }
 
     private void Cloudy()
@@ -137,5 +142,6 @@ public class Weather : MonoBehaviour
         SetActiveWeather(CloudyIndex);
         weatherAmbiance.Stop();
         weatherConditions = "Cloudy";
+        OvercastTarget = 0.55f;
     }
 }
