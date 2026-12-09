@@ -62,15 +62,13 @@ public class ChatBox : MonoBehaviour
 
     void Update()
     {
-        if (!MultiplayerSession.IsOnline)
-        {
-            if (typing)
-                Close();
-            return;
-        }
+        // Offline there's no typing, but police department announcements still show and fade
+        bool online = MultiplayerSession.IsOnline;
+        if (!online && typing)
+            Close();
 
         Keyboard kb = Keyboard.current;
-        if (kb != null)
+        if (online && kb != null)
         {
             if (!typing)
             {
@@ -167,6 +165,29 @@ public class ChatBox : MonoBehaviour
         string name = from != null ? from.DisplayName : "?";
         string color = from != null ? ColorUtility.ToHtmlStringRGB(from.SlotColor) : "FFFFFF";
         instance.AddLine("<color=#" + color + "><b>" + Clean(name) + "</b></color>: " + message);
+    }
+
+    private static readonly string DeptColor = "4FA3FF";
+
+    /// <summary>A line from the police department (crime feed): shown only here, not sent.</summary>
+    public static void Announce(string message)
+    {
+        Ensure();
+        message = message.Replace("<", "‹").Replace(">", "›");
+        instance.AddLine("<color=#" + DeptColor + "><b>POLICE DEPT</b></color>: <color=#D8DEE8>" + message + "</color>");
+    }
+
+    /// <summary>Tells the whole squad online (everyone sees it once), or just you offline.</summary>
+    public static void AnnounceToAll(string message)
+    {
+        if (MultiplayerSession.IsOnline && NetworkPlayer.Local != null && NetworkPlayer.Local.IsSpawned)
+        {
+            if (Encoding.UTF8.GetByteCount(message) > 125)
+                message = message.Substring(0, Mathf.Min(message.Length, 100));
+            NetworkPlayer.Local.AnnounceRpc(new Unity.Collections.FixedString128Bytes(message));
+        }
+        else
+            Announce(message);
     }
 
     private void AddLine(string text)

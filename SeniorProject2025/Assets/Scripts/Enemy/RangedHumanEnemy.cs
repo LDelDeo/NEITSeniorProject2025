@@ -106,7 +106,7 @@ public class RangedHumanEnemy : MonoBehaviour
     // Online the host's enemies can hit any player; a teammate is hurt on their own machine
     public void DealDamageTo(GameObject target)
     {
-        EnemyTargets.Damage(target, attackDamage, playerHealth);
+        EnemyTargets.Damage(target, attackDamage, playerHealth, transform.position);
     }
 
     // Instant death from gun

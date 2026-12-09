@@ -266,6 +266,9 @@ public class NetworkPlayerCombat : NetworkBehaviour
 
         lastAttacker = rpcParams.Receive.SenderClientId;
         lastAttackTime = Time.time;
+        foreach (NetworkPlayer np in NetworkPlayer.All)
+            if (np != null && np.OwnerClientId == lastAttacker)
+                Juice.DamageFrom(np.transform.position);
         health.TakeDamage(damage);
     }
 
@@ -364,11 +367,12 @@ public class NetworkPlayerCombat : NetworkBehaviour
 
     /// <summary>An enemy (run by the host) hit this player. Runs on this player's own machine.</summary>
     [Rpc(SendTo.Owner)]
-    public void TakeEnemyDamageRpc(float damage)
+    public void TakeEnemyDamageRpc(float damage, Vector3 from)
     {
         PlayerHealth health = LocalPlayer.Health;
         if (health == null)
             return;
+        Juice.DamageFrom(from);
         health.TakeDamage(Mathf.Clamp(damage, 0f, 200f));
     }
 

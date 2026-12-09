@@ -249,6 +249,7 @@ public class FPShooting : MonoBehaviour
         StartCoroutine(ShakeCamera());
         gunAnim.SetTrigger("ShootTrigger");
         gunAudio.PlayOneShot(gunShot);
+        Juice.GunTail(gunAudio); // deeper tail under the shot
 
         bool hitSomething = Physics.Raycast(CenterRay, out RaycastHit hit, playerStats.playerRangedRange, WeaponRaycastMask);
 
@@ -563,13 +564,10 @@ public class FPShooting : MonoBehaviour
     }
 
     // ---------------------------------------------------------------- Headshots
-    // Body hit: white marker. Headshot: yellow marker and extra damage. Kill: red marker.
+    // Body hit: white X. Headshot: red X and extra damage. Kill: big red X and an ARREST / DOWN tag (see Juice).
 
     private const float HeadshotGunMultiplier = 2f;
     private const float HeadshotBatonMultiplier = 1.5f;
-    private static readonly Color BodyMarkerColor = Color.white;
-    private static readonly Color HeadMarkerColor = new Color(1f, 0.85f, 0.1f);
-    private static readonly Color KillMarkerColor = new Color(1f, 0.15f, 0.1f);
     private bool markerHeadshot;
 
     /// <summary>True while a headshot is being applied (enemies call Hitmarker during it).</summary>
@@ -634,10 +632,12 @@ public class FPShooting : MonoBehaviour
             return; // the teammate who hit it gets the hitmarker, not the host
         if (hitmarkerRoutine != null)
             StopCoroutine(hitmarkerRoutine);
-        hitmarkerImage.color = markerHeadshot ? HeadMarkerColor : BodyMarkerColor;
         CountHit();
 
-        hitmarkerRoutine = StartCoroutine(ShowMarker(hitmarkerImage, hitmarkerDuration, () => hitmarkerRoutine = null));
+        // A small X at the crosshair (red on a headshot); baton hits and headshots freeze a few frames
+        Juice.Hit(markerHeadshot, false, null);
+        if (markerHeadshot || currentWeapon == WeaponType.Melee)
+            Juice.HitStop();
     }
 
     public void Deathmarker()
@@ -652,7 +652,6 @@ public class FPShooting : MonoBehaviour
             hitmarkerRoutine = null;
             hitmarkerImage.enabled = false;
         }
-        DeathMarkerImage.color = KillMarkerColor;
         CountHit();
         if (hittingCivilian)
             ShiftStats.Civilians++;
@@ -662,7 +661,12 @@ public class FPShooting : MonoBehaviour
             ShiftStats.LastKillTime = Time.unscaledTime;
         }
 
-        deathmarkerRoutine = StartCoroutine(ShowMarker(DeathMarkerImage, DeathmarkerDuration, () => deathmarkerRoutine = null));
+        // Big red X; a baton takedown is an ARREST, a gun one is DOWN
+        bool baton = currentWeapon == WeaponType.Melee;
+        Juice.Hit(markerHeadshot, true, hittingCivilian ? null : baton ? "ARREST" : "DOWN");
+        if (baton && !hittingCivilian)
+            Juice.Arrest(false);
+        Juice.HitStop(0.06f);
     }
 
     private void SwitchWeapon(WeaponType type)

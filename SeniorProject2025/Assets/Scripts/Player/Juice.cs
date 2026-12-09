@@ -1,0 +1,491 @@
+using System.Collections;
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+/// <summary>
+/// Game feel, all in one place, all local to this player (nothing here is sent online):
+///   - Hit markers: a small X at the crosshair (white, red on a headshot, bigger on a takedown) and a
+///     short ARREST / DOWN tag under it
+///   - Damage direction: a red arc at the edge of the screen pointing at whoever hit you
+///   - Hit-stop: a few frames' freeze on baton hits and headshots (single player only, so time
+///     never runs differently for teammates)
+///   - Reward orbs: coins and XP fly from the suspect to the PROFILE card
+///   - Sounds made in code: a deep tail under each gunshot, a cuff click, and a chime whose pitch
+///     rises with each arrest in a row
+///   - When the player was last in a fight (the HUD dims when things are calm)
+/// The car's own juice (speed lines, FOV, sparks, siren glow) is <see cref="CarJuice"/>.
+/// </summary>
+public class Juice : MonoBehaviour
+{
+    private static Juice instance;
+
+    /// <summary>Unscaled time of the last shot, hit, or damage taken.</summary>
+    public static float LastCombatTime { get; private set; } = -99f;
+    /// <summary>Unscaled time of the last arrest (handcuffs or a baton takedown).</summary>
+    public static float LastArrestTime { get; private set; } = -99f;
+
+    private static Vector3? pendingSource;
+    private static int pendingFrame = -1;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    private static void Init() => Ensure();
+
+    private static Juice Ensure()
+    {
+        if (instance == null)
+        {
+            var go = new GameObject("Juice");
+            DontDestroyOnLoad(go);
+            instance = go.AddComponent<Juice>();
+        }
+        return instance;
+    }
+
+    // ---------------------------------------------------------------- Calls from the game
+
+    public static void Combat() => LastCombatTime = Time.unscaledTime;
+
+    /// <summary>A hit landed. kill: it went down; tag: ARREST, DOWN, or null.</summary>
+    public static void Hit(bool headshot, bool kill, string tag)
+    {
+        Combat();
+        Ensure().ShowX(headshot || kill ? Red : Color.white, kill ? 1.35f : headshot ? 1.15f : 1f);
+        if (!string.IsNullOrEmpty(tag))
+            instance.ShowTag(tag, tag == "ARREST" ? ArrestBlue : Red);
+    }
+
+    public static void Tag(string tag) => Ensure().ShowTag(tag, tag == "ARREST" ? ArrestBlue : Red);
+
+    /// <summary>Freeze for a couple of frames. Single player only.</summary>
+    public static void HitStop(float seconds = 0.045f)
+    {
+        if (MultiplayerSession.IsOnline || PauseMenu.IsPausedNow || Time.timeScale != 1f)
+            return;
+        Ensure().StartCoroutine(instance.Stop(seconds));
+    }
+
+    /// <summary>Where the next damage this frame comes from (enemies call this before hurting you).</summary>
+    public static void DamageFrom(Vector3 source)
+    {
+        pendingSource = source;
+        pendingFrame = Time.frameCount;
+    }
+
+    /// <summary>The local player just lost health.</summary>
+    public static void Damaged()
+    {
+        Combat();
+        if (pendingSource.HasValue && pendingFrame == Time.frameCount)
+            Ensure().ShowArc(pendingSource.Value);
+        pendingSource = null;
+    }
+
+    /// <summary>An arrest: cuff click (handcuffs) and a chime that climbs with each arrest in a row.</summary>
+    public static void Arrest(bool cuffs)
+    {
+        Juice j = Ensure();
+        float now = Time.unscaledTime;
+        j.chain = now - LastArrestTime < ChainSeconds ? j.chain + 1 : 0;
+        LastArrestTime = now;
+        Combat();
+        if (cuffs)
+            j.Play(j.cuffClip, 0.9f, 1f);
+        j.Play(j.chimeClip, 0.45f, Mathf.Min(1f + 0.12f * j.chain, 1.7f));
+    }
+
+    /// <summary>The deep tail under a gunshot, through the gun's own mixer channel.</summary>
+    public static void GunTail(AudioSource gun)
+    {
+        Juice j = Ensure();
+        if (gun != null)
+            j.source.outputAudioMixerGroup = gun.outputAudioMixerGroup;
+        j.Play(j.tailClip, 0.55f, Random.Range(0.92f, 1.06f));
+        Combat();
+    }
+
+    /// <summary>Coins and XP fly from a point in the world (or the middle of the screen) to the PROFILE card.</summary>
+    public static void Reward(Vector3? from, int credits, int xp)
+    {
+        if (credits <= 0 && xp <= 0)
+            return;
+        Ensure().StartCoroutine(instance.Orbs(from, credits, xp));
+    }
+
+    /// <summary>A short low thud (car crashes).</summary>
+    public static void Thud(float volume) => Ensure().Play(instance.thudClip, Mathf.Clamp01(volume), Random.Range(0.85f, 1.05f));
+
+    // ---------------------------------------------------------------- Setup
+
+    private const float ChainSeconds = 8f;
+    private static readonly Color Red = new Color(1f, 0.2f, 0.15f);
+    private static readonly Color ArrestBlue = new Color(0.35f, 0.65f, 1f);
+    private static readonly Color Gold = new Color(1f, 0.84f, 0.3f);
+    private static readonly Color XpBlue = new Color(0.4f, 0.75f, 1f);
+
+    private Canvas canvas;
+    private RectTransform xRoot;
+    private Image[] xBars = new Image[4];
+    private float xAge = 99f, xScale = 1f;
+    private TextMeshProUGUI tag;
+    private float tagAge = 99f;
+    private readonly List<(Image img, float age, float angle)> arcs = new List<(Image, float, float)>();
+    private AudioSource source;
+    private AudioClip tailClip, cuffClip, chimeClip, thudClip;
+    private int chain;
+
+    private static Sprite circle, arc;
+
+    private void Awake()
+    {
+        canvas = RuntimeUI.CreateOverlayCanvas("JuiceCanvas", 870);
+        canvas.transform.SetParent(transform, false);
+        Destroy(canvas.GetComponent<GraphicRaycaster>());
+
+        // The X: four short bars around the crosshair
+        xRoot = RuntimeUI.Rect("HitX", canvas.transform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(60f, 60f));
+        for (int i = 0; i < 4; i++)
+        {
+            float a = 45f + 90f * i;
+            Vector2 dir = new Vector2(Mathf.Cos(a * Mathf.Deg2Rad), Mathf.Sin(a * Mathf.Deg2Rad));
+            Image bar = RuntimeUI.Panel("Bar", xRoot, new Vector2(0.5f, 0.5f), dir * 15f, new Vector2(14f, 3.5f), Color.white);
+            bar.rectTransform.localRotation = Quaternion.Euler(0f, 0f, a);
+            bar.raycastTarget = false;
+            xBars[i] = bar;
+        }
+        xRoot.gameObject.SetActive(false);
+
+        tag = RuntimeUI.Text("Tag", canvas.transform, "", 26, new Vector2(0.5f, 0.5f), new Vector2(0f, -56f), new Vector2(300f, 40f));
+        tag.fontStyle = FontStyles.Bold;
+        tag.characterSpacing = 8f;
+        tag.outlineWidth = 0.25f;
+        tag.outlineColor = new Color32(0, 0, 0, 200);
+        tag.gameObject.SetActive(false);
+
+        source = gameObject.AddComponent<AudioSource>();
+        source.playOnAwake = false;
+        source.spatialBlend = 0f;
+        source.ignoreListenerPause = false;
+        MakeSounds();
+    }
+
+    private void Play(AudioClip clip, float volume, float pitch)
+    {
+        if (clip == null || volume <= 0f)
+            return;
+        // PlayOneShot can't change pitch per sound, so a short-lived source does it
+        if (Mathf.Approximately(pitch, 1f))
+        {
+            source.PlayOneShot(clip, volume);
+            return;
+        }
+        AudioSource s = gameObject.AddComponent<AudioSource>();
+        s.playOnAwake = false;
+        s.spatialBlend = 0f;
+        s.outputAudioMixerGroup = source.outputAudioMixerGroup;
+        s.pitch = pitch;
+        s.volume = volume;
+        s.clip = clip;
+        s.Play();
+        Destroy(s, clip.length / Mathf.Max(0.1f, pitch) + 0.1f);
+    }
+
+    // ---------------------------------------------------------------- Markers
+
+    private void ShowX(Color c, float scale)
+    {
+        foreach (Image b in xBars)
+            b.color = c;
+        xScale = scale;
+        xAge = 0f;
+        xRoot.gameObject.SetActive(true);
+    }
+
+    private void ShowTag(string text, Color c)
+    {
+        tag.text = text;
+        tag.color = c;
+        tagAge = 0f;
+        tag.gameObject.SetActive(true);
+    }
+
+    private void ShowArc(Vector3 from)
+    {
+        Image img = null;
+        for (int i = 0; i < arcs.Count; i++)
+            if (arcs[i].age >= ArcSeconds) { img = arcs[i].img; arcs.RemoveAt(i); break; }
+        if (img == null && arcs.Count >= 4)
+        {
+            img = arcs[0].img;
+            arcs.RemoveAt(0);
+        }
+        if (img == null)
+        {
+            img = RuntimeUI.Panel("DamageArc", canvas.transform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(760f, 760f), Red);
+            img.sprite = ArcSprite;
+            img.raycastTarget = false;
+        }
+        img.gameObject.SetActive(true);
+        arcs.Add((img, 0f, AngleTo(from)));
+    }
+
+    private const float ArcSeconds = 1.2f;
+
+    // Screen angle to a point in the world: 0 = straight ahead (top of the screen), clockwise
+    private static float AngleTo(Vector3 from)
+    {
+        Camera cam = Camera.main;
+        if (cam == null)
+            return 0f;
+        Vector3 to = from - cam.transform.position;
+        Vector3 fwd = cam.transform.forward;
+        to.y = 0f;
+        fwd.y = 0f;
+        if (to.sqrMagnitude < 0.01f || fwd.sqrMagnitude < 0.01f)
+            return 0f;
+        return Vector3.SignedAngle(fwd, to, Vector3.up);
+    }
+
+    private void Update()
+    {
+        float dt = Time.unscaledDeltaTime;
+
+        if (xRoot.gameObject.activeSelf)
+        {
+            xAge += dt;
+            const float life = 0.22f;
+            float k = xAge / life;
+            xRoot.localScale = Vector3.one * xScale * Mathf.Lerp(1.5f, 1f, Mathf.Clamp01(k * 4f));
+            float a = k < 0.55f ? 1f : 1f - (k - 0.55f) / 0.45f;
+            foreach (Image b in xBars)
+            {
+                Color c = b.color;
+                c.a = Mathf.Clamp01(a);
+                b.color = c;
+            }
+            if (xAge >= life)
+                xRoot.gameObject.SetActive(false);
+        }
+
+        if (tag.gameObject.activeSelf)
+        {
+            tagAge += dt;
+            const float life = 0.9f;
+            float k = tagAge / life;
+            tag.rectTransform.localScale = Vector3.one * (tagAge < 0.1f ? Mathf.Lerp(1.4f, 1f, tagAge / 0.1f) : 1f);
+            tag.rectTransform.anchoredPosition = new Vector2(0f, -56f + 10f * k);
+            tag.alpha = k < 0.6f ? 1f : Mathf.Clamp01(1f - (k - 0.6f) / 0.4f);
+            if (tagAge >= life)
+                tag.gameObject.SetActive(false);
+        }
+
+        for (int i = 0; i < arcs.Count; i++)
+        {
+            var a = arcs[i];
+            a.age += dt;
+            arcs[i] = a;
+            if (a.age >= ArcSeconds)
+            {
+                a.img.gameObject.SetActive(false);
+                continue;
+            }
+            // Pop in, hold, fade; it keeps pointing at the attacker's spot as you turn
+            a.img.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -a.angle);
+            float alpha = a.age < 0.08f ? a.age / 0.08f : 1f - Mathf.Clamp01((a.age - 0.4f) / (ArcSeconds - 0.4f));
+            a.img.color = new Color(Red.r, Red.g, Red.b, 0.85f * alpha);
+            a.img.rectTransform.localScale = Vector3.one * Mathf.Lerp(1.08f, 1f, Mathf.Clamp01(a.age / 0.15f));
+        }
+
+        // Nothing should be left over on a menu or loading screen
+        bool hidden = PauseMenu.IsPausedNow || LocalPlayer.Transform == null;
+        if (canvas.enabled == hidden)
+            canvas.enabled = !hidden;
+    }
+
+    private IEnumerator Stop(float seconds)
+    {
+        Time.timeScale = 0.02f;
+        yield return new WaitForSecondsRealtime(seconds);
+        if (!PauseMenu.IsPausedNow && Mathf.Approximately(Time.timeScale, 0.02f))
+            Time.timeScale = 1f;
+    }
+
+    // ---------------------------------------------------------------- Reward orbs
+
+    private IEnumerator Orbs(Vector3? from, int credits, int xp)
+    {
+        yield return null; // after the HUD has come back
+        Vector2 start = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
+        Camera cam = Camera.main;
+        if (from.HasValue && cam != null)
+        {
+            Vector3 sp = cam.WorldToScreenPoint(from.Value + Vector3.up);
+            if (sp.z > 0f && sp.x > 0f && sp.x < Screen.width && sp.y > 0f && sp.y < Screen.height)
+                start = sp;
+        }
+        Vector2 end = HudTheme.ProfileScreenPoint(out Vector2 p) ? p : new Vector2(Screen.width * 0.12f, Screen.height * 0.88f);
+
+        int coins = credits > 0 ? Mathf.Clamp(3 + credits / 40, 3, 14) : 0;
+        int orbs = xp > 0 ? Mathf.Clamp(3 + xp / 120, 3, 10) : 0;
+        int total = coins + orbs;
+        var list = new List<(RectTransform rt, Image img, Vector2 burst, float delay, bool coin)>();
+        RectTransform root = (RectTransform)canvas.transform;
+        for (int i = 0; i < total; i++)
+        {
+            bool coin = i < coins;
+            Image img = RuntimeUI.Panel(coin ? "Coin" : "XP", canvas.transform, Vector2.zero, Vector2.zero, coin ? new Vector2(22f, 22f) : new Vector2(18f, 18f), coin ? Gold : XpBlue);
+            img.sprite = CircleSprite;
+            img.raycastTarget = false;
+            Vector2 burst = Random.insideUnitCircle * Random.Range(60f, 160f);
+            list.Add((img.rectTransform, img, burst, i * 0.035f, coin));
+        }
+
+        float scale = canvas.scaleFactor > 0f ? canvas.scaleFactor : 1f;
+        Vector2 s = start / scale, e = end / scale;
+        const float flight = 0.75f;
+        bool pulsed = false;
+        for (float t = 0f; t < flight + total * 0.035f + 0.05f; t += Time.unscaledDeltaTime)
+        {
+            foreach (var o in list)
+            {
+                float k = Mathf.Clamp01((t - o.delay) / flight);
+                // Burst out from the suspect, then curve in to the card
+                Vector2 mid = s + o.burst;
+                float ease = k * k * (3f - 2f * k);
+                Vector2 a = Vector2.Lerp(s, mid, ease);
+                Vector2 b = Vector2.Lerp(mid, e, ease);
+                o.rt.anchoredPosition = Vector2.Lerp(a, b, ease);
+                o.rt.localScale = Vector3.one * (k < 0.2f ? Mathf.Lerp(0.3f, 1.2f, k / 0.2f) : Mathf.Lerp(1.2f, 0.6f, (k - 0.2f) / 0.8f));
+                o.img.enabled = k > 0f && k < 1f;
+                if (k >= 1f && !pulsed)
+                {
+                    pulsed = true;
+                    HudTheme.PulseProfile();
+                }
+            }
+            yield return null;
+        }
+        foreach (var o in list)
+            if (o.rt != null) Destroy(o.rt.gameObject);
+    }
+
+    // ---------------------------------------------------------------- Sprites
+
+    private static Sprite CircleSprite
+    {
+        get
+        {
+            if (circle == null)
+            {
+                const int n = 64;
+                var tex = new Texture2D(n, n, TextureFormat.RGBA32, false);
+                for (int y = 0; y < n; y++)
+                    for (int x = 0; x < n; x++)
+                    {
+                        float d = new Vector2(x - n / 2f + 0.5f, y - n / 2f + 0.5f).magnitude / (n / 2f);
+                        float a = Mathf.Clamp01((1f - d) * 10f);
+                        float shade = Mathf.Lerp(1f, 0.75f, d);
+                        tex.SetPixel(x, y, new Color(shade, shade, shade, a));
+                    }
+                tex.Apply();
+                circle = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), n);
+            }
+            return circle;
+        }
+    }
+
+    // A soft arc at the top of a ring (rotated to point at the attacker)
+    private static Sprite ArcSprite
+    {
+        get
+        {
+            if (arc == null)
+            {
+                const int n = 256;
+                var tex = new Texture2D(n, n, TextureFormat.RGBA32, false);
+                for (int y = 0; y < n; y++)
+                    for (int x = 0; x < n; x++)
+                    {
+                        Vector2 v = new Vector2(x - n / 2f + 0.5f, y - n / 2f + 0.5f) / (n / 2f);
+                        float r = v.magnitude;
+                        float ang = Mathf.Abs(Mathf.Atan2(v.x, v.y) * Mathf.Rad2Deg); // 0 at the top
+                        float ring = Mathf.Clamp01(1f - Mathf.Abs(r - 0.88f) / 0.08f);
+                        float span = Mathf.Clamp01(1f - ang / 32f);
+                        tex.SetPixel(x, y, new Color(1f, 1f, 1f, ring * span * span));
+                    }
+                tex.Apply();
+                arc = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), n);
+            }
+            return arc;
+        }
+    }
+
+    // ---------------------------------------------------------------- Sounds (made in code)
+
+    private void MakeSounds()
+    {
+        const int rate = 44100;
+        var rng = new System.Random(7);
+        float Noise() => (float)rng.NextDouble() * 2f - 1f;
+
+        // Gunshot tail: a low boom that drops in pitch, with a rumble of filtered noise
+        tailClip = Make("GunTail", 0.7f, rate, (t, i) =>
+        {
+            float env = Mathf.Exp(-t * 7f);
+            float boom = Mathf.Sin(2f * Mathf.PI * (55f * t - 18f * t * t)) * env;
+            return boom * 0.8f;
+        }, lowNoise: 0.35f, noiseDecay: 5f, rng: rng);
+
+        // Cuff click: two quick metal clicks
+        cuffClip = Make("CuffClick", 0.18f, rate, (t, i) =>
+        {
+            float c1 = t < 0.012f ? Noise() * (1f - t / 0.012f) : 0f;
+            float t2 = t - 0.075f;
+            float c2 = t2 > 0f && t2 < 0.016f ? Noise() * (1f - t2 / 0.016f) : 0f;
+            float ring = Mathf.Sin(2f * Mathf.PI * 3200f * t) * Mathf.Exp(-t * 40f) * 0.3f
+                       + (t2 > 0f ? Mathf.Sin(2f * Mathf.PI * 2700f * t2) * Mathf.Exp(-t2 * 35f) * 0.3f : 0f);
+            return (c1 + c2) * 0.7f + ring;
+        });
+
+        // Arrest chime: two bright notes (played higher for each arrest in a row)
+        chimeClip = Make("ArrestChime", 0.45f, rate, (t, i) =>
+        {
+            float n1 = Mathf.Sin(2f * Mathf.PI * 880f * t) * Mathf.Exp(-t * 9f);
+            float t2 = t - 0.08f;
+            float n2 = t2 > 0f ? Mathf.Sin(2f * Mathf.PI * 1318.5f * t2) * Mathf.Exp(-t2 * 8f) : 0f;
+            return (n1 + n2) * 0.45f;
+        });
+
+        // Crash thud: a short low knock
+        thudClip = Make("Thud", 0.4f, rate, (t, i) =>
+        {
+            float env = Mathf.Exp(-t * 14f);
+            return Mathf.Sin(2f * Mathf.PI * (70f * t - 40f * t * t)) * env;
+        }, lowNoise: 0.5f, noiseDecay: 22f, rng: rng);
+    }
+
+    private static AudioClip Make(string name, float seconds, int rate, System.Func<float, int, float> f,
+        float lowNoise = 0f, float noiseDecay = 1f, System.Random rng = null)
+    {
+        int count = Mathf.CeilToInt(seconds * rate);
+        var data = new float[count];
+        float lp = 0f;
+        for (int i = 0; i < count; i++)
+        {
+            float t = i / (float)rate;
+            float v = f(t, i);
+            if (lowNoise > 0f && rng != null)
+            {
+                lp += ((float)rng.NextDouble() * 2f - 1f - lp) * 0.02f; // low-passed noise
+                v += lp * 6f * lowNoise * Mathf.Exp(-t * noiseDecay);
+            }
+            // Soft start so there's no click
+            v *= Mathf.Clamp01(i / 40f);
+            data[i] = Mathf.Clamp(v, -1f, 1f);
+        }
+        AudioClip clip = AudioClip.Create(name, count, 1, rate, false);
+        clip.SetData(data, 0);
+        return clip;
+    }
+}

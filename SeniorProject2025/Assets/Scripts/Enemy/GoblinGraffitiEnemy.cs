@@ -95,6 +95,8 @@ public class GoblinGraffitiEnemy : MonoBehaviour
 
         hasBeenCaught = true;
         canBeCuffed = false;
+        Juice.Tag("ARREST");
+        Juice.Arrest(true); // cuff click
         isSpooked = false;
         if (pressE != null)
             pressE.text = "";

@@ -729,6 +729,9 @@ public class PoliceBotCar : MonoBehaviour
                 int credits = Mathf.RoundToInt(fullCredits * PoliceBots.PayShare / split);
                 string owner = whose.Length > 0 ? whose + "'s" : "Your";
                 PoliceBots.ReceivePay(Tier, credits, xp, split, what, owner);
+                string article = what.Length > 0 && "AEIOUaeiou".IndexOf(what[0]) >= 0 ? "an " : "a ";
+                ChatBox.AnnounceToAll("Officer " + PoliceBots.NameOf(Tier) + " cleared " + article + what
+                    + "  +$" + credits + (split > 1 ? " each" : ""));
                 if (split > 1 && NetworkPlayer.Local != null && NetworkPlayer.Local.IsSpawned)
                 {
                     string host = PoliceBots.PlayerName(NetworkPlayer.Local);

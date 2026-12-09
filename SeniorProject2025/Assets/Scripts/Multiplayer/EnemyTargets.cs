@@ -74,16 +74,20 @@ public static class EnemyTargets
     }
 
     /// <summary>Hurts the target: a teammate on their own machine, otherwise you.</summary>
-    public static void Damage(GameObject target, float damage, PlayerHealth local)
+    /// <param name="from">Where the attacker is, for the red damage arc on the victim's screen.</param>
+    public static void Damage(GameObject target, float damage, PlayerHealth local, Vector3 from)
     {
         NetworkPlayer p = target != null ? target.GetComponent<NetworkPlayer>() : null;
         if (p != null && !p.IsOwner)
         {
             if (p.Combat != null)
-                p.Combat.TakeEnemyDamageRpc(damage);
+                p.Combat.TakeEnemyDamageRpc(damage, from);
             return;
         }
         if (local != null)
+        {
+            Juice.DamageFrom(from);
             local.TakeDamage(damage);
+        }
     }
 }

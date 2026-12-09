@@ -219,6 +219,7 @@ public class PlayerHealth : MonoBehaviour
             playerStats.blockAmt = 0;
             SetShieldIconsVisible(false);
             playerStats.health = Mathf.Max(0f, playerStats.health - damageToTake);
+            Juice.Damaged(); // red arc toward whoever hit you
         }
         UpdateHealthUI();
 

@@ -91,4 +91,11 @@ public partial class NetworkPlayer
     {
         ChatBox.OnMessage(this, message.ToString());
     }
+
+    // Crime feed: a police department line for everyone (themselves included)
+    [Rpc(SendTo.Everyone)]
+    public void AnnounceRpc(FixedString128Bytes message)
+    {
+        ChatBox.Announce(message.ToString());
+    }
 }

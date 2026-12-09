@@ -241,6 +241,7 @@ public class HudTheme : MonoBehaviour
         SetActive(mapCard, mapOpen);
 
         float dt = Time.unscaledDeltaTime;
+        UpdateCalm(dt, onFoot);
         UpdateGains();
         AnimatePops(dt);
         if (!mapOpen)
@@ -252,6 +253,58 @@ public class HudTheme : MonoBehaviour
         }
         if (driving)
             UpdateCar(dt);
+    }
+
+    // ---------------------------------------------------------------- Calm dimming
+
+    private const float CalmAfter = 5f, CalmAlpha = 0.4f;
+    private CanvasGroup profileGroup, vitalsGroup, weaponGroup;
+    private float calmAlpha = 1f;
+
+    // On foot and nothing happening for a few seconds: the cards fade back; a shot, a hit or
+    // damage brings them straight back
+    private void UpdateCalm(float dt, bool onFoot)
+    {
+        if (profileGroup == null)
+        {
+            profileGroup = Group(profile);
+            vitalsGroup = Group(vitals);
+            weaponGroup = Group(weapon);
+        }
+        bool calm = onFoot && Time.unscaledTime - Juice.LastCombatTime > CalmAfter && profilePulse <= 0f;
+        float target = calm ? CalmAlpha : 1f;
+        calmAlpha = Mathf.MoveTowards(calmAlpha, target, dt * (calm ? 0.5f : 6f));
+        profileGroup.alpha = vitalsGroup.alpha = weaponGroup.alpha = calmAlpha;
+    }
+
+    private static CanvasGroup Group(RectTransform card)
+    {
+        CanvasGroup g = card.GetComponent<CanvasGroup>();
+        if (g == null) g = card.gameObject.AddComponent<CanvasGroup>();
+        g.blocksRaycasts = false;
+        return g;
+    }
+
+    // ---------------------------------------------------------------- Reward orbs land here
+
+    private float profilePulse;
+
+    /// <summary>Where the PROFILE card is on screen (pixels), if it's showing.</summary>
+    public static bool ProfileScreenPoint(out Vector2 point)
+    {
+        point = Vector2.zero;
+        if (instance == null || instance.profile == null || !instance.profile.gameObject.activeInHierarchy)
+            return false;
+        RectTransform r = instance.profile;
+        point = RectTransformUtility.WorldToScreenPoint(null, r.TransformPoint(r.rect.center));
+        return true;
+    }
+
+    /// <summary>The PROFILE card bumps (and wakes up) as the coins and XP land.</summary>
+    public static void PulseProfile()
+    {
+        if (instance != null)
+            instance.profilePulse = 1f;
     }
 
     private static void SetActive(Component c, bool on)
@@ -617,6 +670,8 @@ public class HudTheme : MonoBehaviour
             rankName.text = Ranks.Name(Ranks.For(data.level)).ToUpper();
         }
         levelPop = Mathf.MoveTowards(levelPop, 0f, dt * 1.5f);
+        profilePulse = Mathf.MoveTowards(profilePulse, 0f, dt * 2.5f);
+        profile.localScale = Vector3.one * (1f + 0.05f * Mathf.Sin(profilePulse * Mathf.PI));
         levelBadge.rectTransform.localScale = Vector3.one * (1f + 0.25f * Mathf.Sin(levelPop * Mathf.PI));
 
         // Credits count up (or down) instead of jumping

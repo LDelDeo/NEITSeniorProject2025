@@ -405,6 +405,26 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
   until you resume). The pause menu lived on the on-foot HUD, which is switched off in the car, so
   a small helper now listens for Escape. The DRIVING card shows ESC Pause instead of "Get out of
   the car to pause".
+- Hit markers: a small X at the crosshair (white body hit, red headshot, bigger red on a takedown)
+  with a short ARREST (baton takedown, handcuffs) or DOWN (gun) tag under it.
+- Damage direction: a red arc at the screen edge points at whoever hit you (enemies, and a
+  teammate's friendly fire), and keeps pointing there as you turn.
+- Crime feed in the text chat, from POLICE DEPT: "Luke cleared an Armed Robbery +$700 +600 XP",
+  botched crimes, and your officers' clears ("Officer Reyes cleared a Graffiti +$12 each"). Online
+  everyone sees each line once; offline the lines show too (no typing offline).
+- The PROFILE, VITALS and WEAPON cards fade to 40% after 5 calm seconds on foot and snap back on a
+  shot, hit or damage.
+- Hit-stop: a couple of frames' freeze on baton hits, headshots and takedowns (single player only).
+  The existing shot shake stays.
+- Slow motion for half a second on the arrest that ends a crime (handcuffs or baton), as well as
+  the existing slow-mo on the last kill (single player only).
+- Coins and XP orbs burst from the suspect and fly into the PROFILE card when you close the results
+  card; the card bumps as they land (no coins online when the cash drops as a bag).
+- Car: speed lines at the screen edges above about 28 mph; sparks, a thud and a camera knock on
+  crashes; the screen edges flash red and blue while the siren is on. The car already widens its
+  view with speed (CarCameraEffects), so that's left as it is.
+- Sounds made in code: a deep tail under each gunshot, a cuff click on handcuffs, and an arrest
+  chime that climbs in pitch for each arrest within 8 seconds of the last.
 
 ---
 

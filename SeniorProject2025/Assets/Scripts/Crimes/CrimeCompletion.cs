@@ -70,6 +70,10 @@ public class CrimeCompletion : MonoBehaviour
         recentStop = new Stop { xp = XP, credits = Credits, incorrect = Incorrect, tier = tier, frame = Time.frameCount };
         hasRecentStop = true;
 
+        // Crime feed in the chat, from the police department (only the one who stopped it sends it)
+        if (applyCityEvent)
+            Announce(XP, Credits, Incorrect, tier, crime);
+
         // Online: a crime unlocked by a higher-level teammate only pays you once you reach its level
         // (your helpers still get the reward recorded above)
         if (crime != null && CrimeNet.IsUnderLevel(crime, out int needed))
@@ -84,12 +88,14 @@ public class CrimeCompletion : MonoBehaviour
         ShiftStats.Credits += Credits;
         ShiftStats.XP += XP;
 
-        // You just took down the last enemy: a moment of slow motion before the results
-        if (!MultiplayerSession.IsOnline && !Incorrect && tier >= 2
-            && Time.unscaledTime - ShiftStats.LastKillTime < 0.75f && !PauseMenu.IsPausedNow)
+        // You just took down the last enemy (or cuffed the suspect): a moment of slow motion before
+        // the results. Single player only, so time never runs differently for teammates.
+        bool arrest = Time.unscaledTime - Juice.LastArrestTime < 0.75f;
+        if (!MultiplayerSession.IsOnline && !Incorrect && !PauseMenu.IsPausedNow
+            && (arrest || tier >= 2 && Time.unscaledTime - ShiftStats.LastKillTime < 0.75f))
         {
             FreezeControls();
-            StartCoroutine(SlowMotionThen(() => ShowStop(XP, Credits, Incorrect, tier, crime)));
+            StartCoroutine(SlowMotionThen(arrest ? 0.5f : SlowSeconds, () => ShowStop(XP, Credits, Incorrect, tier, crime)));
             return;
         }
         ShowStop(XP, Credits, Incorrect, tier, crime);
@@ -99,7 +105,7 @@ public class CrimeCompletion : MonoBehaviour
     private const float SlowSeconds = 1.1f;  // real seconds
     private const float RecoverSeconds = 0.35f;
 
-    private IEnumerator SlowMotionThen(System.Action then)
+    private IEnumerator SlowMotionThen(float seconds, System.Action then)
     {
         float baseFixed = Time.fixedDeltaTime;
         void SetScale(float scale)
@@ -111,7 +117,7 @@ public class CrimeCompletion : MonoBehaviour
         }
 
         SetScale(SlowScale);
-        yield return new WaitForSecondsRealtime(SlowSeconds);
+        yield return new WaitForSecondsRealtime(seconds);
         for (float t = 0f; t < RecoverSeconds; t += Time.unscaledDeltaTime)
         {
             SetScale(Mathf.Lerp(SlowScale, 1f, t / RecoverSeconds));
@@ -158,6 +164,10 @@ public class CrimeCompletion : MonoBehaviour
         int oldXP = playerData.xp;
 
         bool dropped = MultiplayerSession.IsOnline && Credits > 0;
+        // Coins (unless they dropped as a cash bag) and XP fly to the PROFILE card after the card
+        rewardFrom = crime != null ? crime.transform.position : (Vector3?)null;
+        rewardCredits = dropped || Incorrect ? 0 : Credits;
+        rewardXP = XP;
         if (dropped)
             CashBags.Drop(Credits, CashBags.TakeDropPoint(crime)); // online: your cut drops at the scene, anyone can grab it
         else
@@ -218,10 +228,27 @@ public class CrimeCompletion : MonoBehaviour
             enterCarScript.carControllerScript.enabled = false;
     }
 
+    private Vector3? rewardFrom;
+    private int rewardCredits, rewardXP;
+
+    private void Announce(int xp, int credits, bool incorrect, int tier, GameObject crime)
+    {
+        string who = MultiplayerSession.IsOnline ? PoliceBots.PlayerName(NetworkPlayer.Local) : "You";
+        if (who.Length == 0) who = "An officer";
+        string what = CrimeName(crime, tier);
+        what = ("AEIOU".IndexOf(char.ToUpperInvariant(what[0])) >= 0 ? "an " : "a ") + what;
+        string line = incorrect
+            ? who + " botched " + what + " (wrong force)"
+            : who + " cleared " + what + "  +$" + credits + "  +" + xp + " XP";
+        ChatBox.AnnounceToAll(line);
+    }
+
     private void HandBackControls()
     {
         if (this == null)
             return;
+        Juice.Reward(rewardFrom, rewardCredits, rewardXP);
+        rewardCredits = rewardXP = 0;
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
         if (enterCarScript != null && enterCarScript.isInCar)
