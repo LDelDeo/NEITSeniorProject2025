@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 /// <summary>
-/// The POLICE OFFICERS screen, opened at the officer NPC next to the upgrade store. Three officers,
+/// The POLICE OFFICERS screen, opened from the upgrade NPC (it first asks: SKILL TREE or OFFICERS). Three officers,
 /// one per tier: hire them, put them on or off duty, and pick each one's look (skin, shirt, pants)
 /// on a turning 3D preview. Online, an officer a teammate already bought shows as theirs.
 /// </summary>
@@ -49,7 +49,24 @@ public class OfficersScreen : MonoBehaviour
     // The controls switched off while the screen is up
     private Behaviour[] paused;
 
+    // The first page at the upgrade NPC: skill tree (the store scene) or officers
+    private RectTransform choice;
+    private bool choosing;
+    private System.Action toSkillTree;
+
     // ---------------------------------------------------------------- Open / close
+
+    /// <summary>At the upgrade NPC: pick the skill tree (runs toSkillTree) or the officers.</summary>
+    public static void OpenChoice(System.Action toSkillTree)
+    {
+        if (IsOpen)
+            return;
+        if (instance == null)
+            instance = new GameObject("OfficersScreen").AddComponent<OfficersScreen>();
+        instance.toSkillTree = toSkillTree;
+        instance.choosing = true;
+        instance.Show();
+    }
 
     public static void Open()
     {
@@ -60,6 +77,7 @@ public class OfficersScreen : MonoBehaviour
             var go = new GameObject("OfficersScreen");
             instance = go.AddComponent<OfficersScreen>();
         }
+        instance.choosing = false;
         instance.Show();
     }
 
@@ -77,7 +95,26 @@ public class OfficersScreen : MonoBehaviour
         canvas.gameObject.SetActive(true);
         shownFor = 0f;
         openedFrame = Time.frameCount;
+        content.gameObject.SetActive(!choosing);
+        choice.gameObject.SetActive(choosing);
 
+        // Stop walking and shooting while you're at the desk
+        paused = new Behaviour[] { LocalPlayer.Controller, LocalPlayer.Shooting };
+        foreach (Behaviour b in paused)
+            if (b != null) b.enabled = false;
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+
+        if (!choosing)
+            ShowOfficers();
+    }
+
+    private void ShowOfficers()
+    {
+        choosing = false;
+        choice.gameObject.SetActive(false);
+        content.gameObject.SetActive(true);
+        shownFor = 0f;
         if (preview == null)
         {
             preview = OfficerPreview.Create(416, 600);
@@ -90,14 +127,6 @@ public class OfficersScreen : MonoBehaviour
         }
         if (preview != null)
             preview.gameObject.SetActive(true);
-
-        // Stop walking and shooting while you're at the desk
-        paused = new Behaviour[] { LocalPlayer.Controller, LocalPlayer.Shooting };
-        foreach (Behaviour b in paused)
-            if (b != null) b.enabled = false;
-        Cursor.lockState = CursorLockMode.None;
-        Cursor.visible = true;
-
         Select(selected);
     }
 
@@ -167,6 +196,56 @@ public class OfficersScreen : MonoBehaviour
         ButtonJuice.Add(back);
         RuntimeUI.Text("Hint", content, "Pick an officer to change their look  |  ESC to leave", 20,
             new Vector2(0.5f, 0f), new Vector2(0f, 40f), new Vector2(900f, 30f)).color = new Color(1f, 1f, 1f, 0.45f);
+
+        BuildChoice();
+    }
+
+    private void BuildChoice()
+    {
+        choice = RuntimeUI.Rect("Choice", canvas.transform, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+        RuntimeUI.Stretch(choice);
+        TextMeshProUGUI title = RuntimeUI.Text("Title", choice, "PLAYER UPGRADES", 60, new Vector2(0.5f, 0.5f), new Vector2(0f, 250f), new Vector2(1000f, 80f));
+        title.fontStyle = FontStyles.Bold;
+        RuntimeUI.Text("Sub", choice, "What do you want to look at?", 24, new Vector2(0.5f, 0.5f), new Vector2(0f, 195f), new Vector2(1000f, 40f))
+            .color = new Color(1f, 1f, 1f, 0.6f);
+
+        ChoiceCard("SKILL TREE", "Firearm, baton, vitality and ammo upgrades.", new Color(1f, 0.80f, 0.25f), -270f, () =>
+        {
+            System.Action go = toSkillTree;
+            Close();
+            go?.Invoke();
+        });
+        ChoiceCard("POLICE OFFICERS", "Hire officers, send them on duty, pick their looks.", new Color(0.25f, 0.45f, 1f), 270f, () =>
+        {
+            PlayClip(MultiplayerUIStyle.Current.resultsTick);
+            ShowOfficers();
+        });
+
+        Button back = RuntimeUI.Button("Back", choice, "BACK", new Vector2(0.5f, 0.5f), new Vector2(0f, -270f), new Vector2(260f, 64f), Close);
+        back.GetComponentInChildren<TextMeshProUGUI>().fontSize = 28;
+        ButtonJuice.Add(back);
+        RuntimeUI.Text("Hint", choice, "ESC to leave", 20, new Vector2(0.5f, 0f), new Vector2(0f, 40f), new Vector2(900f, 30f))
+            .color = new Color(1f, 1f, 1f, 0.45f);
+    }
+
+    private void ChoiceCard(string name, string blurb, Color colour, float x, UnityEngine.Events.UnityAction onClick)
+    {
+        Image edge = RuntimeUI.Panel(name, choice, new Vector2(0.5f, 0.5f), new Vector2(x, 10f), new Vector2(480f, 260f), colour);
+        Image card = RuntimeUI.Panel("Card", edge.transform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(474f, 254f), RuntimeUI.PanelColor);
+        card.raycastTarget = false;
+        RuntimeUI.Panel("Stripe", card.transform, new Vector2(0.5f, 1f), new Vector2(0f, -4f), new Vector2(474f, 8f), colour).raycastTarget = false;
+        TextMeshProUGUI t = RuntimeUI.Text("Name", card.transform, name, 40, new Vector2(0.5f, 0.5f), new Vector2(0f, 40f), new Vector2(440f, 56f));
+        t.fontStyle = FontStyles.Bold;
+        t.color = colour;
+        RuntimeUI.Text("Blurb", card.transform, blurb, 22, new Vector2(0.5f, 0.5f), new Vector2(0f, -40f), new Vector2(400f, 70f))
+            .color = new Color(1f, 1f, 1f, 0.7f);
+        Button b = edge.gameObject.AddComponent<Button>();
+        ColorBlock cb = b.colors;
+        cb.highlightedColor = new Color(1.25f, 1.25f, 1.25f);
+        cb.pressedColor = new Color(0.8f, 0.8f, 0.8f);
+        b.colors = cb;
+        b.onClick.AddListener(onClick);
+        ButtonJuice.Add(b);
     }
 
     private void BuildTierCard(int tier, float y)
@@ -405,8 +484,8 @@ public class OfficersScreen : MonoBehaviour
         // Fades and rises in
         shownFor += dt;
         float k = 1f - Mathf.Pow(1f - Mathf.Clamp01(shownFor / 0.3f), 3f);
-        group.alpha = k;
-        content.anchoredPosition = new Vector2(0f, Mathf.Lerp(-40f, 0f, k));
+        group.alpha = choosing ? 1f : k;
+        (choosing ? choice : content).anchoredPosition = new Vector2(0f, Mathf.Lerp(-40f, 0f, k));
 
         for (int tier = 1; tier <= PoliceBots.Tiers; tier++)
         {

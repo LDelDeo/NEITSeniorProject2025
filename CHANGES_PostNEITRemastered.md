@@ -390,6 +390,14 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
   hips, neck and feet from the whole model. Thin bands on those parts (wristbands, a badge) stay
   as they are. Elf boots are unchanged. Orc and skin tones untouched.
 - The human officer's boots take the pants colour.
+- One NPC for player upgrades: E at the upgrade store asks SKILL TREE or POLICE OFFICERS (BACK or
+  ESC to leave). The separate officer desk next to it is gone.
+- Text chat sits a bit higher on the screen.
+- Big map: the legend box with the coloured diamonds is gone; the CITY MAP card only shows TAB to
+  close the map.
+- Headshots on the orcs (the city orcs that fight back): their rig has no humanoid avatar and the
+  shot usually lands on the ragdoll's small head collider, so a headshot never counted. The head
+  is now found by bone name, and hitting the head collider always counts.
 
 ---
 
@@ -405,8 +413,8 @@ Highest risk first.
    bleed out after 15 s; Space gives up; pausing while downed); buildings stay put in the menu
    and the city (if they still vanish, note where and whether a preview or map was open).
    **Before that**: the upgrade skill tree (nodes line up, hover/click/Enter buy, EXIT returns to the
-   city, online too); the officer desk beside the store (placed somewhere sensible, not inside a
-   wall; the officer behind it looks right); the POLICE OFFICERS screen (E opens it, Escape closes
+   city, online too); E at the upgrade NPC shows SKILL TREE / POLICE OFFICERS and each one goes to
+   the right screen; the POLICE OFFICERS screen (Escape closes
    it without the pause menu, look changes show on the preview); officers standing by their car at
    a crime; online: a teammate can't buy a tier you own, an officer's pay splits evenly, and
    teammates see the squad cars and officers. Camo shop: the baton in the showcase sits where the

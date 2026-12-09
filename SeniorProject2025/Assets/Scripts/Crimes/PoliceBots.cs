@@ -6,7 +6,7 @@ using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 /// <summary>
-/// Police officers you hire from the officer NPC next to the upgrade store: one for each of Tier I,
+/// Police officers you hire at the player upgrades NPC (POLICE OFFICERS): one for each of Tier I,
 /// II and III, each a human officer whose look (skin, shirt, pants) you pick. While an officer is on
 /// duty they drive out in a squad car (lights and siren) to crimes of their tier, step out and deal
 /// with them, and the officer's pay (half the usual reward) is yours. They leave a crime alone if

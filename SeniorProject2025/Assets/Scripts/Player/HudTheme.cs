@@ -328,29 +328,15 @@ public class HudTheme : MonoBehaviour
         // Space for the rows: the card grows to fit them
         controlsCard.sizeDelta = new Vector2(VitalsW, 54f + (rows.GetLength(0) + 1) * 24f + 8f);
 
-        // CITY MAP, top left, while the big map is open
+        // CITY MAP, top left, while the big map is open (just the key to close it)
         mapCard = Card("CITY MAP", new Vector2(0f, 1f), new Vector2(Pad, -Pad), 300f, 300f, out _);
         KeyChip(mapCard, "TAB", new Vector2(16f, -56f));
         Label(mapCard, "Close the map", 17, new Vector2(70f, -56f), 200f).color = Dim;
-        float ly = -92f;
-        LegendRow(mapCard, ref ly, Color.white, "You");
-        if (MultiplayerSession.IsOnline)
-            LegendRow(mapCard, ref ly, NetworkPlayer.SlotColors[1], "Teammates (their colour)");
-        for (int tier = 1; tier <= 4; tier++)
-            LegendRow(mapCard, ref ly, CrimesHud.TierColor(tier), "Tier " + CrimesHud.TierLabel(tier) + " crime");
-        mapCard.sizeDelta = new Vector2(300f, -ly + 10f);
+        mapCard.sizeDelta = new Vector2(300f, 84f);
 
         carCard.gameObject.SetActive(false);
         controlsCard.gameObject.SetActive(false);
         mapCard.gameObject.SetActive(false);
-    }
-
-    private static void LegendRow(Transform card, ref float y, Color c, string text)
-    {
-        Image dot = RuntimeUI.Panel("Dot", card, new Vector2(0f, 1f), new Vector2(26f, y), new Vector2(14f, 14f), c);
-        dot.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
-        Label(card, text, 17, new Vector2(48f, y), 240f).color = Dim;
-        y -= 28f;
     }
 
     private void UpdateCar(float dt)

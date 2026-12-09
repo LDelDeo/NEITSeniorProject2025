@@ -595,11 +595,37 @@ public class FPShooting : MonoBehaviour
         {
             Transform head = anim.GetBoneTransform(HumanBodyBones.Head);
             if (head != null)
-                return hit.point.y > head.position.y - 0.12f && (hit.point - head.position).sqrMagnitude < 0.3f * 0.3f;
+                return hit.collider.transform == head || hit.collider.transform.IsChildOf(head)
+                    || hit.point.y > head.position.y - 0.12f && (hit.point - head.position).sqrMagnitude < 0.3f * 0.3f;
+        }
+        // Rigs without a humanoid avatar (the orcs): find the head and neck bones by name. The hit
+        // is often on the ragdoll's own small head collider, which the check below can't use.
+        if (anim != null && FindBone(anim.transform, "Head", out Transform h) && FindBone(anim.transform, "Neck", out Transform neck))
+        {
+            if (hit.collider.transform == h || hit.collider.transform.IsChildOf(h))
+                return true;
+            float size = Mathf.Max(0.3f, 2.5f * Vector3.Distance(h.position, neck.position)); // big orcs, big heads
+            return hit.point.y > neck.position.y && (hit.point - h.position).sqrMagnitude < size * size;
         }
         // Anything else: the top 15% of its collider
         Bounds b = hit.collider.bounds;
         return b.size.y > 0.5f && hit.point.y > b.max.y - b.size.y * 0.15f;
+    }
+
+    // A bone named like "...Head" or "...:Head" (not "HeadTop_End")
+    private static bool FindBone(Transform root, string name, out Transform bone)
+    {
+        foreach (Transform t in root.GetComponentsInChildren<Transform>())
+        {
+            string n = t.name;
+            if (n == name || n.EndsWith("_" + name) || n.EndsWith(":" + name))
+            {
+                bone = t;
+                return true;
+            }
+        }
+        bone = null;
+        return false;
     }
 
     public void Hitmarker()

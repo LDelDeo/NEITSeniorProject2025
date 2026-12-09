@@ -26,6 +26,13 @@ public class EnterUpgradeScene : MonoBehaviour
         // isLoading stops a second E press from starting the scene load twice
         if (isInTrigger && !isLoading && (Input.GetKeyDown(KeyCode.E) && !ChatBox.BlocksKeys))
         {
+            // The player upgrades NPC asks first: skill tree (this scene) or police officers
+            if (gameScene != null && gameScene.Contains("Upgrade"))
+            {
+                if (!OfficersScreen.IsOpen && !PauseMenu.IsPausedNow)
+                    OfficersScreen.OpenChoice(() => isLoading = SceneHelper.SaveAndLoadScene(gameScene));
+                return;
+            }
             // Stays false if the load was blocked (online co-op), so E works again later
             isLoading = SceneHelper.SaveAndLoadScene(gameScene);
         }
