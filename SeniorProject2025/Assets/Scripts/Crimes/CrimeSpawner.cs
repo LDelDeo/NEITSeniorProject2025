@@ -159,6 +159,9 @@ public class CrimeSpawner : MonoBehaviour
             case 3:
                 AddIfAvailable("ArmedRobbery", armedRobberyPrefab, armedRobberyLocations, "crimeFive", 6);
                 AddIfAvailable("BombPlant", bombPlantPrefab, bombPlantLocations, "crimeSix", 7);
+                // Tier 4: a rare casino heist for the whole team
+                if (UnlockedLevel() >= CasinoHeist.RequiredLevel && !CasinoHeist.AnyActive && Random.value < 0.35f)
+                    candidates.Add(new CrimeOption { key = CasinoHeist.Key });
                 break;
         }
 
@@ -173,6 +176,13 @@ public class CrimeSpawner : MonoBehaviour
             // No prefab: a getaway car on a road somewhere out of sight
             location = PursuitCrime.PickLocation();
             crime = location >= 0 ? PursuitCrime.Build(location, this) : null;
+            if (crime == null)
+                return;
+        }
+        else if (chosen.key == CasinoHeist.Key)
+        {
+            location = Random.Range(1, int.MaxValue); // the seed that places the orcs
+            crime = CasinoHeist.Build(location, this);
             if (crime == null)
                 return;
         }
@@ -215,6 +225,7 @@ public class CrimeSpawner : MonoBehaviour
             case "ArmedRobbery": return 6;
             case "BombPlant": return 7;
             case PursuitCrime.Key: return PursuitCrime.RequiredLevel;
+            case CasinoHeist.Key: return CasinoHeist.RequiredLevel;
             default: return 1;
         }
     }
@@ -233,6 +244,11 @@ public class CrimeSpawner : MonoBehaviour
             case "DrugDeal": prefab = drugDealPrefab; locations = drugDealLocations; break;
             case "ArmedRobbery": prefab = armedRobberyPrefab; locations = armedRobberyLocations; break;
             case "BombPlant": prefab = bombPlantPrefab; locations = bombPlantLocations; break;
+            case CasinoHeist.Key:
+                GameObject heist = CasinoHeist.Build(location, this);
+                if (heist != null && crimeSpawnerAudioSource != null && spawnCrimeSound != null)
+                    crimeSpawnerAudioSource.PlayOneShot(spawnCrimeSound, 1.5f);
+                return heist;
             case PursuitCrime.Key:
                 GameObject car = PursuitCrime.Build(location, this);
                 if (car != null && crimeSpawnerAudioSource != null && spawnCrimeSound != null)

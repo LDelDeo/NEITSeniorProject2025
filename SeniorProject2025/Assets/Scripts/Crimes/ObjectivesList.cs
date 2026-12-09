@@ -35,6 +35,7 @@ public class ObjectivesList : MonoBehaviour
         AttachObjective(objectiveAR, "crimeFive");
         AttachObjective(objectiveBP, "crimeSix");
         ShowExtra(ref objectivePursuit, objectiveV, "Pursuit", PursuitCrime.AnyActive);
+        ShowExtra(ref objectiveHeist, objectiveAR, "Casino Heist", CasinoHeist.AnyActive, "Tier IV");
         Layout();
     }
 
@@ -45,14 +46,14 @@ public class ObjectivesList : MonoBehaviour
     private const float EntryScale = 0.75f;
     private const float LineHeight = 20f;   // between the Tier and Crime lines in an entry
     private const float GroupGap = 8f;
-    private static readonly string[] TierNames = { "Tier I", "Tier II", "Tier III" };
+    private static readonly string[] TierNames = { "Tier I", "Tier II", "Tier III", "Tier IV" };
 
     private bool cleaned;
 
     private void Layout()
     {
-        GameObject[] order = { objectiveIP, objectiveG, objectiveA, objectiveDD, objectiveV, objectivePursuit, objectiveAR, objectiveBP };
-        int[] tiers = { 0, 0, 1, 1, 1, 1, 2, 2 };
+        GameObject[] order = { objectiveIP, objectiveG, objectiveA, objectiveDD, objectiveV, objectivePursuit, objectiveAR, objectiveBP, objectiveHeist };
+        int[] tiers = { 0, 0, 1, 1, 1, 1, 2, 2, 3 };
 
         if (!cleaned)
         {
@@ -108,9 +109,9 @@ public class ObjectivesList : MonoBehaviour
     }
 
     // Crimes added later without a scene entry (or a tag): a copy of another entry, renamed
-    private GameObject objectivePursuit;
+    private GameObject objectivePursuit, objectiveHeist;
 
-    private void ShowExtra(ref GameObject entry, GameObject template, string name, bool active)
+    private void ShowExtra(ref GameObject entry, GameObject template, string name, bool active, string tierName = null)
     {
         if (entry == null)
         {
@@ -122,6 +123,10 @@ public class ObjectivesList : MonoBehaviour
             TMP_Text crimeText = crimeLine != null ? crimeLine.GetComponent<TMP_Text>() : null;
             if (crimeText != null)
                 crimeText.text = name;
+            Transform tierLine = entry.transform.Find("Tier");
+            TMP_Text tierText = tierLine != null ? tierLine.GetComponent<TMP_Text>() : null;
+            if (tierText != null && tierName != null)
+                tierText.text = tierName;
         }
         if (entry.activeSelf != active)
             entry.SetActive(active);
