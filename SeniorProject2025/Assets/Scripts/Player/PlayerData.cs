@@ -199,6 +199,7 @@ public class PlayerData : MonoBehaviour
         GameSave.DeleteKey("TimeOfDay");
         GameSave.DeleteKey("SelectedCar");
         GameSave.DeleteKey("SelectedCamo");
+        GameSave.DeleteKey(BatonCamos.SelectedKey);
         GameSave.DeleteKey("HandsPlayedBJ");
         GameSave.DeleteKey("Tier1CrimesCompleted");
 

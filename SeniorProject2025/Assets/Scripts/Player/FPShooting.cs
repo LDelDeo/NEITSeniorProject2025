@@ -92,6 +92,7 @@ public class FPShooting : MonoBehaviour
     private void Start()
     {
         SwitchWeapon(WeaponType.Melee);
+        BatonCamos.Apply(melee, BatonCamos.Selected); // the baton's own camo (camo shop)
 
         playerStats.bullets = GameSave.GetInt("Bullets", GetMaxBullets());
         playerStats.playerRangedDamage = LoadRangedDamage();

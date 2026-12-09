@@ -78,7 +78,11 @@ public class NetworkPlayerCombat : NetworkBehaviour
         SetActive(gunInHand, visible && !dead && weapon == FPShooting.WeaponType.Gun);
         SetActive(batonInHand, visible && !dead && weapon == FPShooting.WeaponType.Melee);
         if (!batonPainted && batonInHand != null && batonInHand.activeSelf)
+        {
             batonPainted = PaintBaton();
+            if (batonPainted)
+                player.ResetBatonCamo(); // paint the camo over the fresh colours
+        }
 
         Animator anim = player.BodyAnimator;
         if (anim != null && anim.isActiveAndEnabled && anim.runtimeAnimatorController != null)
@@ -294,6 +298,27 @@ public class NetworkPlayerCombat : NetworkBehaviour
     }
 
     /// <summary>
+    /// Puts this player's baton camo on the baton in their hand (none/"Default": its normal colours).
+    /// Returns false if it can't be done yet.
+    /// </summary>
+    public bool ApplyBatonCamo(string camoName)
+    {
+        if (batonInHand == null || !batonPainted)
+            return false; // painted with the normal colours first, the first time it's drawn
+        Material camo = BatonCamos.Find(camoName);
+        if (camo == null)
+            return PaintBaton();
+        foreach (MeshRenderer r in batonInHand.GetComponentsInChildren<MeshRenderer>(true))
+        {
+            Material[] mats = r.sharedMaterials;
+            for (int i = 0; i < mats.Length; i++)
+                mats[i] = camo;
+            r.sharedMaterials = mats;
+        }
+        return true;
+    }
+
+    /// <summary>
     /// The baton model comes in white, and the game colours it on your own first-person baton.
     /// Copy those materials (part by part) onto the baton in this officer's hand.
     /// </summary>
@@ -308,12 +333,13 @@ public class NetworkPlayerCombat : NetworkBehaviour
         foreach (MeshRenderer r in local.melee.GetComponentsInChildren<MeshRenderer>(true))
         {
             MeshFilter f = r.GetComponent<MeshFilter>();
-            if (f == null || f.sharedMesh == null || r.sharedMaterials.Length == 0)
+            Material[] own = BatonCamos.Original(r); // your baton's colours without your camo
+            if (f == null || f.sharedMesh == null || own.Length == 0)
                 continue;
             if (!parts.ContainsKey(f.sharedMesh))
-                parts[f.sharedMesh] = r.sharedMaterials;
+                parts[f.sharedMesh] = own;
             if (fallback == null)
-                fallback = r.sharedMaterials;
+                fallback = own;
         }
         if (fallback == null)
             return false;

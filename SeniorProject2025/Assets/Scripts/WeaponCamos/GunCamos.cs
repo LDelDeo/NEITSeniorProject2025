@@ -65,6 +65,11 @@ public class GunCamos : MonoBehaviour
         {
             muzzleFlashRenderer.material = selectedMuzzleFlashMaterial;
         }
+
+        // The baton has its own camo (bought separately in the camo shop)
+        FPShooting shooting = LocalPlayer.Shooting;
+        if (shooting != null && shooting.melee != null)
+            BatonCamos.Apply(shooting.melee, BatonCamos.Selected);
     }
 
     public static Material FindMaterialByName(Material[] materials, string name)

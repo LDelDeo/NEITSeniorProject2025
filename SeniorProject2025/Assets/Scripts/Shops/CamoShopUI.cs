@@ -41,23 +41,75 @@ public class CamoShopUI : MonoBehaviour
 
     private List<CamoItemData> camoButtons = new List<CamoItemData>();
 
+    // Pistol and baton camos are bought and selected separately (toggle at the top)
+    private bool baton;
+    private TMP_Text toggleLabel;
+    private string PurchasedPrefix => baton ? BatonCamos.PurchasedPrefix : "Camo_Purchased_";
+    private string SelectedKey => baton ? BatonCamos.SelectedKey : "SelectedCamo";
+
     private void Start()
     {
         Cursor.visible = true;
         Cursor.lockState = CursorLockMode.None;
 
-        string firstCamoKey = "Camo_Purchased_" + purchaseableCamoMaterials[0].name;
+        BuildWeaponToggle();
+        BuildList();
+    }
+
+    // A copy of the shop's Exit button: switches the list between pistol and baton camos
+    private void BuildWeaponToggle()
+    {
+        Transform exit = null;
+        Canvas canvas = camoListContainer.GetComponentInParent<Canvas>(true);
+        if (canvas != null)
+            foreach (Button b in canvas.rootCanvas.GetComponentsInChildren<Button>(true))
+                if (b.name == "ExitBTN") { exit = b.transform; break; }
+        Button toggle;
+        if (exit != null)
+        {
+            GameObject copy = Instantiate(exit.gameObject, exit.parent);
+            copy.name = "WeaponToggle";
+            var rect = (RectTransform)copy.transform;
+            rect.anchoredPosition = ((RectTransform)exit).anchoredPosition + new Vector2(-330f, 0f);
+            rect.sizeDelta = new Vector2(150f, rect.sizeDelta.y);
+            toggle = copy.GetComponent<Button>();
+            toggle.onClick = new Button.ButtonClickedEvent(); // drop Exit's own click
+            toggleLabel = copy.GetComponentInChildren<TMP_Text>();
+        }
+        else
+        {
+            toggle = RuntimeUI.Button("WeaponToggle", camoListContainer.parent, "", new Vector2(0.5f, 0.5f),
+                new Vector2(30f, 198f), new Vector2(150f, 44f), null);
+            toggleLabel = toggle.GetComponentInChildren<TMP_Text>();
+        }
+        toggle.onClick.AddListener(() =>
+        {
+            baton = !baton;
+            BuildList();
+        });
+    }
+
+    private void BuildList()
+    {
+        if (toggleLabel != null)
+            toggleLabel.text = baton ? "Baton" : "Pistol";
+
+        foreach (Transform old in camoListContainer)
+            Destroy(old.gameObject);
+        camoButtons.Clear();
+
+        string firstCamoKey = PurchasedPrefix + purchaseableCamoMaterials[0].name;
         if (!GameSave.HasKey(firstCamoKey))
         {
             GameSave.SetInt(firstCamoKey, 1);
         }
 
-        if (!GameSave.HasKey("SelectedCamo"))
+        if (!GameSave.HasKey(SelectedKey))
         {
-            GameSave.SetString("SelectedCamo", purchaseableCamoMaterials[0].name);
+            GameSave.SetString(SelectedKey, purchaseableCamoMaterials[0].name);
         }
 
-        string selectedCamoName = GameSave.GetString("SelectedCamo", "");
+        string selectedCamoName = GameSave.GetString(SelectedKey, "");
         Material defaultCamo = purchaseableCamoMaterials[0];
         playerLevel = GameSave.GetInt("Level", 1);
 
@@ -74,7 +126,7 @@ public class CamoShopUI : MonoBehaviour
             Button purchaseButton = item.transform.Find("PurchaseButton").GetComponent<Button>();
             Button selectButton = item.transform.Find("SelectButton").GetComponent<Button>();
 
-            string camoKey = "Camo_Purchased_" + camoMat.name;
+            string camoKey = PurchasedPrefix + camoMat.name;
             bool isPurchased = GameSave.GetInt(camoKey, 0) == 1;
             bool isSelected = (selectedCamoName == camoMat.name);
             if (isSelected) defaultCamo = camoMat;
@@ -127,7 +179,7 @@ public class CamoShopUI : MonoBehaviour
 
             selectButton.onClick.AddListener(() =>
             {
-                GameSave.SetString("SelectedCamo", currentCamo.name);
+                GameSave.SetString(SelectedKey, currentCamo.name);
                 currentSelectedCamo = currentCamo;
                 RefreshSelectButtons();
                 ApplyCamoToGun(currentCamo);
@@ -226,7 +278,7 @@ public class CamoShopUI : MonoBehaviour
 
     private void RefreshSelectButtons()
     {
-        string selectedCamo = GameSave.GetString("SelectedCamo", "");
+        string selectedCamo = GameSave.GetString(SelectedKey, "");
 
         foreach (Transform item in camoListContainer)
         {
@@ -235,7 +287,7 @@ public class CamoShopUI : MonoBehaviour
             TMP_Text buttonText = selectButton.GetComponentInChildren<TMP_Text>();
 
             string camoName = nameText.text;
-            bool isPurchased = GameSave.GetInt("Camo_Purchased_" + camoName, 0) == 1;
+            bool isPurchased = GameSave.GetInt(PurchasedPrefix + camoName, 0) == 1;
             bool isSelected = selectedCamo == camoName;
 
             selectButton.gameObject.SetActive(isPurchased);
