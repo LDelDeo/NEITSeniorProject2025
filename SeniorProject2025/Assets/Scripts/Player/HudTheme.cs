@@ -158,7 +158,7 @@ public class HudTheme : MonoBehaviour
                 action = Action(t.text);
                 break;
             }
-        if (PauseMenu.IsPausedNow || CrimeStoppedCard.AnyOpen || ProgressScreen.IsOpen)
+        if (PauseMenu.IsPausedNow || CrimeStoppedCard.AnyOpen || ProgressScreen.IsOpen || OfficersScreen.IsOpen)
             action = null;
 
         if (action != null && promptCanvas == null)
@@ -218,7 +218,7 @@ public class HudTheme : MonoBehaviour
         }
 
         bool show = hudCanvas != null && hudCanvas.gameObject.activeInHierarchy && hudCanvas.enabled
-                    && !PauseMenu.IsPausedNow && !ProgressScreen.IsOpen && !OnlineOverlay.IsOpen && !CrimeStoppedCard.AnyOpen;
+                    && !PauseMenu.IsPausedNow && !ProgressScreen.IsOpen && !OfficersScreen.IsOpen && !OnlineOverlay.IsOpen && !CrimeStoppedCard.AnyOpen;
         if (canvas.gameObject.activeSelf != show)
             canvas.gameObject.SetActive(show);
         if (!show)

@@ -32,44 +32,12 @@ public class OfficerPreview : MonoBehaviour
 
     private bool Build(int width, int height)
     {
-        GameObject prefab = Resources.Load<GameObject>("Multiplayer/NetworkPlayer");
-        if (prefab == null)
-            return false;
-
-        // Copy the player under an inactive object so none of its network scripts start, then keep
-        // only the body (the part with the Animator)
-        var holder = new GameObject("Holder");
-        holder.SetActive(false);
-        GameObject copy = Instantiate(prefab, holder.transform);
-        Animator anim = copy.GetComponentInChildren<Animator>(true);
-        if (anim == null)
-        {
-            Destroy(holder);
-            return false;
-        }
-
         var root = new GameObject("Model").transform;
         root.SetParent(transform, false);
         root.position = Spot;
-        Transform body = anim.transform;
-        body.SetParent(root, false);
-        body.localPosition = Vector3.zero;
-        body.localRotation = Quaternion.identity;
-        Destroy(holder);
-
-        foreach (Transform t in body.GetComponentsInChildren<Transform>(true))
-        {
-            t.gameObject.layer = PreviewLayer;
-            if (t.name.StartsWith("WeaponHold"))
-                t.gameObject.SetActive(false); // no gun or baton in hand
-        }
-        foreach (MonoBehaviour b in body.GetComponentsInChildren<MonoBehaviour>(true))
-            Destroy(b);
-        foreach (Collider c in body.GetComponentsInChildren<Collider>(true))
-            Destroy(c);
-        foreach (Renderer r in body.GetComponentsInChildren<Renderer>(true))
-            r.enabled = true;
-        anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+        Transform body = BuildBody(root, PreviewLayer);
+        if (body == null)
+            return false;
         model = root;
         look = root.gameObject.AddComponent<OfficerLookApplier>();
 
@@ -111,6 +79,57 @@ public class OfficerPreview : MonoBehaviour
 
         Refresh();
         return true;
+    }
+
+    /// <summary>
+    /// A copy of the co-op officer's body (the part with the Animator) under <paramref name="parent"/>,
+    /// with no scripts, colliders or weapons: for previews and the hired officers in the city.
+    /// </summary>
+    public static Transform BuildBody(Transform parent, int layer)
+    {
+        GameObject prefab = Resources.Load<GameObject>("Multiplayer/NetworkPlayer");
+        if (prefab == null)
+            return null;
+
+        // Copy the player under an inactive object so none of its network scripts start, then keep
+        // only the body (the part with the Animator)
+        var holder = new GameObject("Holder");
+        holder.SetActive(false);
+        GameObject copy = Instantiate(prefab, holder.transform);
+        Animator anim = copy.GetComponentInChildren<Animator>(true);
+        if (anim == null)
+        {
+            Destroy(holder);
+            return null;
+        }
+
+        Transform body = anim.transform;
+        body.SetParent(parent, false);
+        body.localPosition = Vector3.zero;
+        body.localRotation = Quaternion.identity;
+        Destroy(holder);
+
+        foreach (Transform t in body.GetComponentsInChildren<Transform>(true))
+        {
+            t.gameObject.layer = layer;
+            if (t.name.StartsWith("WeaponHold"))
+                t.gameObject.SetActive(false); // no gun or baton in hand
+        }
+        foreach (MonoBehaviour b in body.GetComponentsInChildren<MonoBehaviour>(true))
+            Destroy(b);
+        foreach (Collider c in body.GetComponentsInChildren<Collider>(true))
+            Destroy(c);
+        foreach (Renderer r in body.GetComponentsInChildren<Renderer>(true))
+            r.enabled = true;
+        anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+        return body;
+    }
+
+    /// <summary>Shows a given look (a hired officer's) instead of yours.</summary>
+    public void Show(int packed)
+    {
+        if (look != null)
+            look.Apply(packed);
     }
 
     /// <summary>Puts the saved look on the model (call after a pick).</summary>

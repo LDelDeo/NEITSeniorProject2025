@@ -314,6 +314,22 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
 - Race clothes: each part is now measured against the whole body (eyes and hair are often separate
   meshes, which were measured against themselves and got coloured). Head parts, small parts and
   shoes are left alone; upper body is the shirt, hips to ankles the pants.
+- Upgrade store is now a skill tree: four branches (Firearm, Baton, Vitality, Ammo) grow up from
+  your badge, one node per level (ammo nodes hold ten levels each and fill as you buy). Hover a
+  node to see now / next / cost, click the glowing next node (or BUY, or Enter) to buy it, with a
+  punch, a flash and a "-$cost" pop; too-poor clicks shake the node. Same costs, saves and stats as
+  before (it buys through UpgradeManager); the old sliders are hidden underneath.
+- Officers have their own NPC: a copy of the upgrade store desk is placed beside it (on whichever
+  side is clear) with a uniformed officer behind it. E opens the POLICE OFFICERS screen on top of the
+  city (works online too). The officers card is gone from the upgrade store.
+- Officers are human and customisable: each tier has a named officer (Ofc. Reyes, Sgt. Walsh,
+  Lt. Okafor) with their own skin, shirt and pants, picked on a turning 3D preview (or RANDOMIZE).
+  When they reach a crime they step out of the car and stand by it in their chosen look.
+- Co-op squad officers: only one officer per tier for the whole squad. Whoever buys it keeps it
+  (it's in their save); teammates see "OWNED BY name" and can't buy that tier. The host runs every
+  player's on-duty officers, and when one clears a crime the officer's pay (half the crime's reward)
+  is split evenly between everyone in the session: 100 alone, 50 each for 2, 33 each for 3, 25 each
+  for 4 (XP too).
 
 ---
 
@@ -321,7 +337,12 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
 
 Highest risk first.
 
-0. **Latest**: pursuit car visible on the road; compass markers; XP/credit pops; race idle (check
+0. **Newest**: the upgrade skill tree (nodes line up, hover/click/Enter buy, EXIT returns to the
+   city, online too); the officer desk beside the store (placed somewhere sensible, not inside a
+   wall; the officer behind it looks right); the POLICE OFFICERS screen (E opens it, Escape closes
+   it without the pause menu, look changes show on the preview); officers standing by their car at
+   a crime; online: a teammate can't buy a tier you own, and an officer's pay splits evenly.
+   **Latest**: pursuit car visible on the road; compass markers; XP/credit pops; race idle (check
    the console "RaceBody" lines if it's still off).
    **Races**: elf/orc/goblin idle and walk look right in the customiser and in co-op; shirt and
    pants colours land on the right parts of each race (if a colour lands on the wrong part, say
