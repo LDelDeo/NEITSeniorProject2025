@@ -178,7 +178,11 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
 - Car paint shop: smaller text, plain colours above textured ones (same order as gun camos).
 - Mouse wheel and scroll bar on the camo and car shop lists, and on any scroll view.
 - Seamless engine loop; cash pickup sound; cash bags sit on the real ground.
-- Tyre tracks under the rear tyres; GPU occlusion culling off (cars vanishing in front of you).
+- Tyre tracks under the rear tyres.
+- Crashed cars only vanish once nobody can see them (a wreck used to count its own body as
+  "blocking the view" and disappeared in front of you).
+- Online, the city's sounds pause while you're in a casino game or shop, so blackjack card sounds
+  and upgrade button sounds are no longer drowned out of the voice limit.
 - Player model parts no longer static (top of the gun left at spawn).
 - Bomb win screen can't get stuck; tier 2 enemies tougher; head bob keeps going over curbs.
 - Co-op spawns: host at the station, each other player in their own town on a clear road.
@@ -215,9 +219,9 @@ Highest risk first.
 11b. **Settings screen**: every row in each tab (window mode and resolution need a built game, not
     the editor), presets switch the graphics rows, Escape in the pause menu closes only the settings.
     Field of view on foot and in the car; brightness needs post-processing on.
-11c. **Playtest round**: all of the above; especially cars no longer vanishing, the new co-op
+11c. **Playtest round**: all of the above; especially wrecks vanishing only out of sight, the new co-op
     spawn spots, baton camo on teammates, strafing teammates' legs and chest, blackjack and
-    upgrade sounds (no code cause found).
+    upgrade sounds online.
 12. **Known gaps**: late joiners spawn at the station rather than near the team; you can't ride in
     or drive a teammate's car; running over a teammate doesn't hurt them.
 

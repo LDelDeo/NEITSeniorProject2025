@@ -204,7 +204,7 @@ public class NPCCarRoute : MonoBehaviour
 
         // The wreck stays until nobody's looking at it, then quietly goes
         var check = new WaitForSeconds(1f);
-        while (!SpawnVisibility.IsHidden(transform.position, 2f, 5f))
+        while (!SpawnVisibility.IsHidden(transform.position, 2f, 5f, transform))
             yield return check;
 
         // Replace it so traffic doesn't slowly disappear over a long session (out of sight too)

@@ -31,7 +31,8 @@ public static class SpawnVisibility
     }
 
     /// <summary>True if no player can see something <paramref name="height"/> tall standing at <paramref name="point"/>.</summary>
-    public static bool IsHidden(Vector3 point, float height = 2f, float width = 3f)
+    /// <param name="ignore">The thing being checked (e.g. a wreck): its own colliders don't count as "in the way".</param>
+    public static bool IsHidden(Vector3 point, float height = 2f, float width = 3f, Transform ignore = null)
     {
         Vector3 top = point + Vector3.up * height;
 
@@ -51,7 +52,7 @@ public static class SpawnVisibility
                     planesCamera = cam;
                 }
                 var box = new Bounds(point + Vector3.up * (height * 0.5f), new Vector3(width, height, width));
-                if (GeometryUtility.TestPlanesAABB(planes, box) && !Blocked(eye, top) && !Blocked(eye, point + Vector3.up * 0.3f))
+                if (GeometryUtility.TestPlanesAABB(planes, box) && !Blocked(eye, top, ignore) && !Blocked(eye, point + Vector3.up * 0.3f, ignore))
                     return false;
             }
         }
@@ -72,13 +73,28 @@ public static class SpawnVisibility
                 Vector3 flat = new Vector3(to.x, 0f, to.z);
                 Vector3 facing = p.transform.forward;
                 facing.y = 0f;
-                if (Vector3.Angle(facing, flat) < TeammateHalfFov && !Blocked(eye, top))
+                if (Vector3.Angle(facing, flat) < TeammateHalfFov && !Blocked(eye, top, ignore))
                     return false;
             }
         }
         return true;
     }
 
-    private static bool Blocked(Vector3 from, Vector3 to) =>
-        Physics.Linecast(from, to, BlockMask, QueryTriggerInteraction.Ignore);
+    private static readonly RaycastHit[] hits = new RaycastHit[16];
+
+    private static bool Blocked(Vector3 from, Vector3 to, Transform ignore)
+    {
+        if (ignore == null)
+            return Physics.Linecast(from, to, BlockMask, QueryTriggerInteraction.Ignore);
+
+        // A wreck's own body is on Default and used to "block" the view of itself, so it counted as
+        // hidden and vanished in plain sight. Only other things count, and
+        // not the car it crashed into either.
+        Vector3 dir = to - from;
+        int count = Physics.RaycastNonAlloc(from, dir.normalized, hits, dir.magnitude, BlockMask, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < count; i++)
+            if (!hits[i].transform.IsChildOf(ignore) && hits[i].transform.GetComponentInParent<NPCCarRoute>() == null)
+                return true;
+        return false;
+    }
 }

@@ -29,6 +29,7 @@ public static class OnlineOverlay
     private static string openScene;
     private static bool busy;
     private static readonly List<Behaviour> switchedOff = new List<Behaviour>();
+    private static readonly List<AudioSource> pausedAudio = new List<AudioSource>();
     private static readonly List<Action> onClose = new List<Action>();
 
     public static bool IsOpen => openScene != null || busy;
@@ -69,7 +70,12 @@ public static class OnlineOverlay
         {
             Scene scene = SceneManager.GetSceneByName(sceneName);
             foreach (GameObject root in scene.GetRootGameObjects())
+            {
                 root.transform.position += Offset;
+                // The scene's own sounds (cards, chips, buttons) always get a voice
+                foreach (AudioSource a in root.GetComponentsInChildren<AudioSource>(true))
+                    a.priority = 0;
+            }
             openScene = sceneName;
             busy = false;
 
@@ -81,6 +87,20 @@ public static class OnlineOverlay
     private static void SwitchCityOff(Scene city)
     {
         switchedOff.Clear();
+
+        // Silence the city while you're inside. In single player it's unloaded, but online all of its
+        // sounds (traffic engines, enemies, teammates) kept playing out of earshot and used up the
+        // limited voices, so the scene's quiet sounds (blackjack cards, upgrade buttons) got dropped.
+        pausedAudio.Clear();
+        foreach (AudioSource a in UnityEngine.Object.FindObjectsByType<AudioSource>(FindObjectsSortMode.None))
+        {
+            if (a != null && a.isPlaying)
+            {
+                a.Pause();
+                pausedAudio.Add(a);
+            }
+        }
+
         foreach (GameObject root in city.GetRootGameObjects())
         {
             foreach (Behaviour b in root.GetComponentsInChildren<Behaviour>(true))
@@ -147,6 +167,10 @@ public static class OnlineOverlay
             if (b != null)
                 b.enabled = true;
         switchedOff.Clear();
+        foreach (AudioSource a in pausedAudio)
+            if (a != null)
+                a.UnPause();
+        pausedAudio.Clear();
     }
 
     // The scene had its own copies of the save (money, upgrades...) and may have changed it
@@ -180,6 +204,7 @@ public static class OnlineOverlay
         openScene = null;
         busy = false;
         switchedOff.Clear();
+        pausedAudio.Clear();
         onClose.Clear();
     }
 }
