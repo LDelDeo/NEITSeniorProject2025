@@ -26,17 +26,27 @@ public class Menu : MonoBehaviour
         {
             continueButton.SetActive(true);
             newGameButton.SetActive(true); 
-            playTutorial.isOn = false;     
         }
         else
         {
             continueButton.SetActive(false);
             newGameButton.SetActive(true);
-            playTutorial.isOn = true;      
         }
+        HideTutorialToggle();
         this.GetComponent<AudioSource>().volume = GameAudio.Music;
     }
 
+
+    // The "play tutorial" toggle and its label on the play screen are no longer used
+    private void HideTutorialToggle()
+    {
+        if (playTutorial != null)
+            playTutorial.gameObject.SetActive(false);
+        if (playScreen != null)
+            foreach (Transform t in playScreen.GetComponentsInChildren<Transform>(true))
+                if (t.name == "TutorialTXT")
+                    t.gameObject.SetActive(false);
+    }
 
     public void PlayGame()
     {
@@ -54,18 +64,9 @@ public class Menu : MonoBehaviour
 
     public void NewGame()
     {
-        if (playTutorial.isOn)
-        {
-            //SceneManager.LoadScene("TutorialScene");
-            LoadingScreenManager.Load("TutorialScene");
-            GameSave.DeleteAll();
-        }
-        else
-        {
-            //SceneManager.LoadScene("MainScene");
-            LoadingScreenManager.Load("MainScene");
-            GameSave.DeleteAll();
-        }
+        // The old video tutorial is gone: the first-shift briefing in the city teaches the basics
+        GameSave.DeleteAll();
+        LoadingScreenManager.Load("MainScene");
     }
 
     public void ContinueGame()

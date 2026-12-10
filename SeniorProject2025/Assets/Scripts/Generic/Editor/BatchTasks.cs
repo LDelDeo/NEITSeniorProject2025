@@ -79,7 +79,7 @@ public static class BatchTasks
         foreach (EditorBuildSettingsScene s in EditorBuildSettings.scenes)
         {
             string name = System.IO.Path.GetFileNameWithoutExtension(s.path);
-            if (!s.enabled || name == "MainScene" || name == "MainMenu" || name == "TutorialScene")
+            if (!s.enabled || name == "MainScene" || name == "MainMenu")
                 continue;
             var scene = EditorSceneManager.OpenScene(s.path, OpenSceneMode.Single);
             OverlaySceneLook look = Object.FindFirstObjectByType<OverlaySceneLook>(FindObjectsInactive.Include);

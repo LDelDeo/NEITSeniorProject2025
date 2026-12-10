@@ -298,15 +298,61 @@ public class AutoTest : MonoBehaviour
         Note($"fresh: level {data.level}, xp {data.xp}/{data.xpToNextLevel}, credits {data.credits}, first shift step {GameSave.GetInt("FirstShiftStep", 0)}");
         yield return Shot("50_fresh_start");
 
-        // Walk a little, open and close the map (the first two briefing steps)
-        me.position += me.forward * 14f; Physics.SyncTransforms();
+        // The first-shift briefing, step by step, done the way a player would
+        int Brief() => GameSave.GetInt("FirstShiftStep", 0);
+        Note($"briefing: step {Brief()} at start (FirstShift object: {FindFirstObjectByType<FirstShift>() != null})");
+        yield return Shot("51_brief_move");
+        for (int i = 0; i < 8; i++) { me.position += me.forward * 2f; Physics.SyncTransforms(); yield return Wait(0.2f); }
         yield return Wait(1.5f);
-        if (LocalPlayer.Map != null) { LocalPlayer.Map.OpenMap(); yield return Wait(1.5f); yield return Shot("51_fresh_map"); LocalPlayer.Map.OpenMap(); }
-        yield return Wait(1f);
-        yield return Shot("52_fresh_briefing");
+        Note($"briefing: walked 16 m -> step {Brief()}");
+        yield return Shot("52_brief_map");
+        if (LocalPlayer.Map != null) { LocalPlayer.Map.isMapOpen = true; yield return Wait(1.5f); yield return Shot("52b_map_heat"); LocalPlayer.Map.isMapOpen = false; }
+        yield return Wait(1.5f);
+        Note($"briefing: opened the map -> step {Brief()}");
+        yield return Shot("53_brief_gotocrime");
+        GameObject firstCrime = null;
+        for (float w = 0f; w < 60f && firstCrime == null; w += 0.5f)
+        {
+            foreach (var f in CrimesHud.Found) if (f.crime != null) { firstCrime = f.crime; break; }
+            if (firstCrime == null) yield return Wait(0.5f);
+        }
+        if (firstCrime != null)
+        {
+            me.position = firstCrime.transform.position + Vector3.right * 8f + Vector3.up; Physics.SyncTransforms();
+            yield return Wait(1.5f);
+            Note($"briefing: walked up to the {firstCrime.name} -> step {Brief()}");
+            yield return Shot("54_brief_stopcrime");
+            completion.CrimeStopped(completion.tierOneXP, completion.tierOneCredits, false, 1, firstCrime);
+            yield return Wait(2f);
+            yield return Shot("55_brief_results");
+            foreach (CrimeStoppedCard card in FindObjectsByType<CrimeStoppedCard>(FindObjectsSortMode.None)) card.SendMessage("Close", SendMessageOptions.DontRequireReceiver);
+            Destroy(firstCrime);
+            yield return Wait(1.5f);
+            Note($"briefing: stopped it -> step {Brief()}");
+        }
+        else Note("briefing: no crime showed up in 60 s");
+        yield return Shot("56_brief_drive");
+        EnterCarScript briefCar = LocalPlayer.Car;
+        if (briefCar != null)
+        {
+            briefCar.SendMessage("EnterCar", SendMessageOptions.DontRequireReceiver);
+            yield return Wait(2f);
+            if (briefCar.isInCar) briefCar.ExitCar();
+            yield return Wait(1.5f);
+            Note($"briefing: got in a car -> step {Brief()}");
+        }
+        yield return Shot("57_brief_station");
+        StationScreen.Open();
+        yield return Wait(1.5f);
+        StationScreen.Close();
+        yield return Wait(1.5f);
+        Note($"briefing: opened the station screen -> step {Brief()}");
+        yield return Shot("58_brief_done");
+        yield return Wait(11f);
+        Note($"briefing: 11 s later -> step {Brief()}, card still up: {FindFirstObjectByType<FirstShift>() != null}");
 
         Time.timeScale = 3f;
-        float start = Time.time, gameLength = 15f * 60f;
+        float start = Time.time, gameLength = 5f * 60f;
         var due = new Dictionary<GameObject, float>();
         var seen = new HashSet<GameObject>();
         float idle = 0f, earliestCrime = -1f;

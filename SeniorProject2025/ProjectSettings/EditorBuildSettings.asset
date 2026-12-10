@@ -9,9 +9,6 @@ EditorBuildSettings:
     path: Assets/Scenes/Menus/MainMenu.unity
     guid: ef4bab50129345b4796d04a0a8f4c481
   - enabled: 1
-    path: Assets/Scenes/OpenWorldScene/TutorialScene.unity
-    guid: 90862e9f406de9b44b434827f1b7073c
-  - enabled: 1
     path: Assets/Scenes/OpenWorldScene/MainScene/MainScene.unity
     guid: 9e8029f638c44f14a9a9cb4d604c1c77
   - enabled: 1
