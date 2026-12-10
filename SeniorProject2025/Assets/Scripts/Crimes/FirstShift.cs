@@ -5,8 +5,8 @@ using UnityEngine.UI;
 
 /// <summary>
 /// A new player's first shift: a briefing card on the right that walks through the basics one step
-/// at a time (move, your gear, get to a crime, stop it, drive, a street fight, a car chase, spend the
-/// pay at the station) and ticks each one off as you actually do it. Each new step is also called out
+/// at a time (move, your gear, get to a crime, stop it, drive, a street fight, a car chase, district
+/// Heat, upgrading the station, hiring officers) and ticks each one off as you actually do it. Each new step is also called out
 /// in big letters in the middle of the screen with a radio chime, and the card pulses until you've
 /// had time to read it, so it isn't missed. Shown once per career; old saves skip it.
 /// </summary>
@@ -15,7 +15,7 @@ public class FirstShift : MonoBehaviour
     private const string StepKey = "FirstShiftStep";
     private const int Done = 99;
 
-    private enum Step { Move, Gear, GoToCrime, StopCrime, Drive, Backup, Chase, Station, Finished }
+    private enum Step { Move, Gear, GoToCrime, StopCrime, Drive, Backup, Chase, Heat, Station, Officers, Finished }
 
     private GameObject scripted;   // the street fight or getaway car this step sent you to
     private bool scriptedSent;
@@ -171,14 +171,24 @@ public class FirstShift : MonoBehaviour
                 body.text = "Someone's tearing through the streets. Get in your car, find them on the compass and ram them until BUSTED fills.";
                 tip.text = "Stay close: if they get too far ahead they escape.";
                 break;
+            case Step.Heat:
+                title.text = "Cool down the district";
+                body.text = "Every district has Heat (0-100), shown on the map " + K(GameAction.Map) + " and when you drive in. Stopping crimes cools it. Crimes left sitting heat it up, and a district with no officer on patrol slowly creeps back up to 60.";
+                tip.text = "Hannara under " + Districts.UnlockHeat.ToString("0") + " Heat + station level 2 opens DelDedria. Get a district to 0 for a big Cleaned Up bonus.";
+                break;
             case Step.Station:
-                title.text = "Spend your pay";
-                body.text = "Head back to the police station (on the compass) and talk to the upgrade officer: skill tree, PRECINCT (station and districts) and officers.";
-                tip.text = "Better gear and more health make the higher tiers much easier.";
+                title.text = "Upgrade your station";
+                body.text = "Head back to the police station (on the compass) and talk to the upgrade officer. Open PRECINCT: each station level costs credits, needs a player level, adds officer slots and opens the next district.";
+                tip.text = "The skill tree there buys more damage and health, which the higher tiers need.";
+                break;
+            case Step.Officers:
+                title.text = "Hire police officers";
+                body.text = "At the same upgrade officer, open POLICE OFFICERS. A Tier I, II or III officer patrols the district you pick and clears crimes up to their tier on their own. You get half the pay, and their district stops creeping back up in Heat.";
+                tip.text = "Officers cost a wage every in-game day while on duty. Can't pay and they go off duty. Each station level gives more officer slots.";
                 break;
             default:
                 title.text = "Briefing done. Good luck out there";
-                body.text = "Each district has Heat. Clear crimes in Hannara to bring its Heat below 40, and upgrade your station to open DelDedria.";
+                body.text = "Clear crimes to cool Hannara's Heat below " + Districts.UnlockHeat.ToString("0") + ", upgrade your station and put officers on patrol to open the rest of the city.";
                 tip.text = "Press " + K(GameAction.Progress) + " any time to see your career.";
                 break;
         }
@@ -242,8 +252,13 @@ public class FirstShift : MonoBehaviour
             case Step.Backup:
             case Step.Chase:
                 return ScriptedCallDone(me);
+            case Step.Heat:
+                // Done once you've looked at the map (the Heat is on it), or after a good read
+                return (LocalPlayer.Map != null && LocalPlayer.Map.isMapOpen && stepAge > 2f) || stepAge > 40f;
             case Step.Station:
-                return OfficersScreen.IsOpen || StationScreen.IsOpen || SceneManager.GetActiveScene().name.Contains("Upgrade");
+                return StationScreen.IsOpen || SceneManager.GetActiveScene().name.Contains("Upgrade");
+            case Step.Officers:
+                return OfficersScreen.ShowingOfficers;
             default:
                 return stepAge > 9f;
         }
@@ -275,7 +290,7 @@ public class FirstShift : MonoBehaviour
 
         bool busy = PauseMenu.IsPausedNow || CrimeStoppedCard.AnyOpen || ProgressScreen.IsOpen || OfficersScreen.IsOpen
                     || StationScreen.IsOpen || SettingsScreen.BlocksEscape || OnlineOverlay.IsOpen
-                    || (LocalPlayer.Map != null && LocalPlayer.Map.isMapOpen && step != Step.GoToCrime);
+                    || (LocalPlayer.Map != null && LocalPlayer.Map.isMapOpen && step != Step.GoToCrime && step != Step.Heat);
         group.alpha = Mathf.MoveTowards(group.alpha, busy || LocalPlayer.Transform == null ? 0f : 1f, Time.unscaledDeltaTime * 5f);
 
         // Slides in from the right the first time

@@ -16,6 +16,8 @@ public class OfficersScreen : MonoBehaviour
     public static bool IsOpen => instance != null && instance.canvas != null && instance.canvas.gameObject.activeSelf;
     /// <summary>Escape closes this screen, so the pause menu should ignore it this frame.</summary>
     public static bool BlocksEscape => IsOpen || Time.frameCount == closedFrame;
+    /// <summary>The officers list itself is up (not the SKILL TREE / PRECINCT / OFFICERS chooser).</summary>
+    public static bool ShowingOfficers => IsOpen && !instance.choosing;
 
     private static readonly Color OnColor = new Color(0.35f, 0.9f, 0.45f);
     private static readonly Color OffColor = new Color(1f, 1f, 1f, 0.35f);

@@ -656,6 +656,12 @@ Made in the cloud without Unity, so not compiled or run yet.
   under each step, and a new step 2 "Know your gear" (pistol vs baton, shield, reload, stim, and
   which force each tier wants). It ticks off once you've held both weapons (or after 30 s). A
   player partway through the old briefing lands one step earlier than before.
+  The end of the briefing now has three steps instead of "Spend your pay": "Cool down the district"
+  (what Heat is, what cools and warms it, the 60 drift with no officer, Hannara under 40 + station
+  level 2 opens DelDedria, the Cleaned Up bonus; ticks off when you look at the map or after 40 s),
+  "Upgrade your station" (PRECINCT: credits + player level, officer slots, next district; ticks off
+  on the PRECINCT screen) and "Hire police officers" (tiers, their district, half pay, stops the Heat
+  creeping up, daily wages; ticks off on the officers list).
 
 ---
 

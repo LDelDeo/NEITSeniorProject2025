@@ -409,12 +409,22 @@ public class AutoTest : MonoBehaviour
             yield return Wait(1.5f);
         }
         Note($"briefing: chase over -> step {Brief()}");
+        yield return Shot("57a_brief_heat");
+        if (LocalPlayer.Map != null) { LocalPlayer.Map.isMapOpen = true; yield return Wait(3f); LocalPlayer.Map.isMapOpen = false; }
+        yield return Wait(1.5f);
+        Note($"briefing: looked at the Heat map -> step {Brief()}");
         yield return Shot("57_brief_station");
         StationScreen.Open();
         yield return Wait(1.5f);
         StationScreen.Close();
         yield return Wait(1.5f);
         Note($"briefing: opened the station screen -> step {Brief()}");
+        yield return Shot("57b_brief_officers");
+        OfficersScreen.Open();
+        yield return Wait(1.5f);
+        OfficersScreen.Close();
+        yield return Wait(1.5f);
+        Note($"briefing: opened the officers screen -> step {Brief()}");
         yield return Shot("58_brief_done");
         yield return Wait(11f);
         Note($"briefing: 11 s later -> step {Brief()}, card still up: {FindFirstObjectByType<FirstShift>() != null}");
