@@ -22,6 +22,7 @@ public class AutoTest : MonoBehaviour
     private readonly StringBuilder log = new StringBuilder();
     private bool quitAfter;
     private bool fresh; // a brand-new career instead of the full screen tour
+    private bool loadingShots; // just capture the loading screen backgrounds
     private string step = "start";
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -36,6 +37,7 @@ public class AutoTest : MonoBehaviour
         AutoTest at = go.AddComponent<AutoTest>();
         at.quitAfter = flag.Contains("quit");
         at.fresh = flag.Contains("fresh");
+        at.loadingShots = flag.Contains("loadshots");
     }
 
     private void Awake()
@@ -65,6 +67,21 @@ public class AutoTest : MonoBehaviour
 
     private IEnumerator Start()
     {
+        if (loadingShots)
+        {
+            yield return Wait(3f);
+            step = "load city";
+            LoadingScreenManager.Load(MultiplayerSession.GameScene);
+            yield return Wait(1.2f);
+            yield return Shot("00_loading_screen");
+            float lt = 0f;
+            while (SceneManager.GetActiveScene().name != MultiplayerSession.GameScene && lt < 90f) { lt += Time.unscaledDeltaTime; yield return null; }
+            yield return Wait(12f);
+            yield return LoadingShots();
+            Finish();
+            yield break;
+        }
+
         if (fresh)
         {
             // New Game from the menu (no tutorial): wipes the save, straight into the city
@@ -523,6 +540,85 @@ public class AutoTest : MonoBehaviour
         if (me != null) { me.position = back; Physics.SyncTransforms(); }
         Destroy(go);
         lighting.TimeOfDay = was;
+    }
+
+
+    // ---------------------------------------------------------------- Loading screen shots
+    // Ten clean shots of the city (no HUD, clear sky) saved as the loading screen backgrounds in
+    // Assets/Resources/LoadingScreens (1920x1080 JPG)
+    private IEnumerator LoadingShots()
+    {
+        step = "loading shots";
+        LightingManager lighting = FindFirstObjectByType<LightingManager>();
+        Weather weather = FindFirstObjectByType<Weather>();
+        if (lighting == null) { Note("loading shots: no lighting"); yield break; }
+        if (weather != null) weather.SendMessage("Clear", SendMessageOptions.DontRequireReceiver);
+        lighting.TimeOfDay = 0.66f;
+        yield return Wait(9f);
+
+        var go = new GameObject("LoadingShotCam");
+        Camera cam = go.AddComponent<Camera>();
+        cam.fieldOfView = 55f;
+        cam.farClipPlane = 1200f;
+        var data = go.AddComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
+        data.renderPostProcessing = true;
+        data.antialiasing = UnityEngine.Rendering.Universal.AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+        data.renderShadows = true;
+        cam.depth = 100f;
+        if (Camera.main != null) cam.cullingMask = Camera.main.cullingMask;
+        foreach (Canvas c in FindObjectsByType<Canvas>(FindObjectsSortMode.None))
+            if (c.enabled && c.isRootCanvas && c.renderMode == RenderMode.ScreenSpaceOverlay) c.enabled = false;
+        CrimeSpawner spawner = CrimeSpawner.Instance;
+        if (spawner != null) spawner.enabled = false; // a quiet city for the pictures
+        Transform me = LocalPlayer.Transform;
+
+        Vector3 casino = CasinoHeist.CasinoPosition() ?? new Vector3(-150f, 0f, -330f);
+        var spots = new (string, float, Vector3, float, Vector3, float)[]
+        {
+            ("01_golden_ramp", 0.70f, new Vector3(-0.5f, 0f, -120f), 2.2f, new Vector3(-0.5f, 0f, -270f), 4f),
+            ("02_golden_aerial", 0.68f, new Vector3(-60f, 0f, -110f), 55f, new Vector3(-60f, 0f, -300f), 0f),
+            ("03_morning_uptown", 0.33f, new Vector3(70f, 0f, -170f), 5f, new Vector3(-40f, 0f, -250f), 8f),
+            ("04_noon_industrial", 0.5f, new Vector3(300f, 0f, 0f), 30f, new Vector3(380f, 0f, 140f), 0f),
+            ("05_night_ramp", 0.95f, new Vector3(-0.5f, 0f, -120f), 2.2f, new Vector3(-0.5f, 0f, -270f), 4f),
+            ("06_night_aerial", 0.97f, new Vector3(-60f, 0f, -110f), 55f, new Vector3(-60f, 0f, -300f), 0f),
+            ("07_golden_ramp_down", 0.71f, new Vector3(-0.5f, 0f, -270f), 2.2f, new Vector3(-0.5f, 0f, -130f), 1.5f),
+            ("08_morning_suburbs", 0.30f, new Vector3(70f, 0f, 70f), 35f, new Vector3(0f, 0f, -30f), 0f),
+            ("09_uptown_night", 0.93f, new Vector3(70f, 0f, -170f), 5f, new Vector3(-40f, 0f, -250f), 8f),
+            ("10_industrial_sunset", 0.73f, new Vector3(260f, 0f, -60f), 25f, new Vector3(380f, 0f, 60f), 0f),
+        };
+        string dir = "Assets/Resources/LoadingScreens";
+        Directory.CreateDirectory(dir);
+        foreach (var s in spots)
+        {
+            lighting.TimeOfDay = s.Item2;
+            Vector3 from = s.Item3, at = s.Item5;
+            from.y = ShowcaseGround(from) + s.Item4;
+            at.y = ShowcaseGround(at) + s.Item6;
+            go.transform.position = from;
+            go.transform.LookAt(at);
+            if (me != null) { Vector3 stand = from - go.transform.forward * 6f; stand.y = ShowcaseGround(stand) + 1f; me.position = stand; Physics.SyncTransforms(); }
+            // No crimes (their beams), toasts or HUD that showed up since
+            foreach (var f in CrimesHud.Found) if (f.crime != null) Destroy(f.crime);
+            yield return Wait(2.5f);
+            foreach (Canvas c in FindObjectsByType<Canvas>(FindObjectsSortMode.None))
+                if (c.enabled && c.isRootCanvas && c.renderMode == RenderMode.ScreenSpaceOverlay) c.enabled = false;
+            yield return new WaitForEndOfFrame();
+            Texture2D big = ScreenCapture.CaptureScreenshotAsTexture(2);
+            var rt = RenderTexture.GetTemporary(1920, 1080, 0);
+            Graphics.Blit(big, rt);
+            var prev = RenderTexture.active;
+            RenderTexture.active = rt;
+            var outTex = new Texture2D(1920, 1080, TextureFormat.RGB24, false);
+            outTex.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0);
+            outTex.Apply();
+            RenderTexture.active = prev;
+            RenderTexture.ReleaseTemporary(rt);
+            File.WriteAllBytes(Path.Combine(dir, "load_" + s.Item1 + ".jpg"), outTex.EncodeToJPG(88));
+            File.WriteAllBytes(Path.Combine(OutDir, "load_" + s.Item1 + ".jpg"), outTex.EncodeToJPG(70));
+            Destroy(big); Destroy(outTex);
+        }
+        Destroy(go);
+        Note("loading shots: saved " + spots.Length + " to " + dir);
     }
 
     private static float ShowcaseGround(Vector3 p)

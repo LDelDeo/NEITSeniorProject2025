@@ -57,6 +57,10 @@ public class LoadingScreenManager : MonoBehaviour
     private CanvasGroup overlayGroup;
     private Image barFill;
     private TextMeshProUGUI percentText, tipText;
+    private TextMeshProUGUI loadingText;
+    private RawImage shot;
+    private AspectRatioFitter shotFit;
+    private static Texture2D[] screenshots; // Resources/LoadingScreens
 
     private bool isLoading;
     private string target;
@@ -87,44 +91,15 @@ public class LoadingScreenManager : MonoBehaviour
     {
         if (Instance != null && Instance != this)
         {
-            // The menu's own copy carries the artwork: hand it over if the running one has none
-            if ((Instance.loadingImages == null || Instance.loadingImages.Count == 0) && loadingImages != null)
-                Instance.loadingImages = loadingImages;
-            if (Instance.prefabInstance == null && loadingScreenPrefab != null)
-                Instance.UsePrefab(loadingScreenPrefab);
             Destroy(gameObject);
             return;
         }
 
+        // The old prefab (spinning badge and art) is no longer used: the overlay shows city screenshots
         Instance = this;
         DontDestroyOnLoad(gameObject);
-        if (loadingScreenPrefab != null)
-            UsePrefab(loadingScreenPrefab);
         BuildOverlay();
         SetVisible(false, 0f);
-    }
-
-    private void UsePrefab(GameObject prefab)
-    {
-        loadingScreenPrefab = prefab;
-        prefabInstance = Instantiate(prefab);
-        prefabInstance.name = "LoadingScreenCanvas";
-        DontDestroyOnLoad(prefabInstance);
-
-        Canvas c = prefabInstance.GetComponent<Canvas>();
-        if (c != null)
-            c.sortingOrder = SortingOrder; // above every HUD, menu and toast
-
-        prefabGroup = prefabInstance.GetComponent<CanvasGroup>();
-        if (prefabGroup == null)
-            prefabGroup = prefabInstance.AddComponent<CanvasGroup>();
-
-        Transform img = prefabInstance.transform.Find("RandomSplashImage");
-        if (img != null)
-            splashImage = img.GetComponent<Image>();
-
-        prefabGroup.alpha = 0f;
-        prefabInstance.SetActive(false);
     }
 
     private void BuildOverlay()
@@ -134,18 +109,42 @@ public class LoadingScreenManager : MonoBehaviour
         overlayGroup = overlay.gameObject.AddComponent<CanvasGroup>();
         overlayGroup.blocksRaycasts = true; // nothing behind it can be clicked during a load
 
-        // Without the menu's artwork (you started in another scene), a plain dark screen
-        if (prefabInstance == null)
-        {
-            Image bg = RuntimeUI.Panel("Background", overlay.transform, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, new Color(0.04f, 0.05f, 0.08f, 1f));
-            RuntimeUI.Stretch(bg.rectTransform);
-            RuntimeUI.Text("Title", overlay.transform, "CLOCKED IN", 72f, new Vector2(0.5f, 0.5f), new Vector2(0f, 40f), new Vector2(1200f, 100f));
-        }
+        // A dark base, then a random shot of the city filling the screen (cropped, never stretched)
+        Image bg = RuntimeUI.Panel("Background", overlay.transform, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, new Color(0.04f, 0.05f, 0.08f, 1f));
+        RuntimeUI.Stretch(bg.rectTransform);
+        var shotGo = new GameObject("Screenshot", typeof(RectTransform));
+        shotGo.transform.SetParent(overlay.transform, false);
+        shot = shotGo.AddComponent<RawImage>();
+        shot.raycastTarget = false;
+        shotFit = shotGo.AddComponent<AspectRatioFitter>();
+        shotFit.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+        shotFit.aspectRatio = 16f / 9f;
+        shot.enabled = false;
 
-        // Bottom strip: tip, progress bar, percent. Kept to the left half, so the artwork's own
-        // "Loading..." text and animation (bottom right) stay clear.
+        // The Clocked In logo, top left
+        Texture2D logo = Resources.Load<Texture2D>("LoadingLogo");
+        if (logo != null)
+        {
+            var logoGo = new GameObject("Logo", typeof(RectTransform));
+            logoGo.transform.SetParent(overlay.transform, false);
+            RawImage li = logoGo.AddComponent<RawImage>();
+            li.texture = logo;
+            li.raycastTarget = false;
+            RectTransform lr = li.rectTransform;
+            lr.anchorMin = lr.anchorMax = lr.pivot = new Vector2(0f, 1f);
+            float h = 190f;
+            lr.sizeDelta = new Vector2(h * logo.width / logo.height, h);
+            lr.anchoredPosition = new Vector2(40f, -30f);
+        }
+        else
+            RuntimeUI.Text("Title", overlay.transform, "CLOCKED IN", 72f, new Vector2(0.5f, 0.5f), new Vector2(0f, 40f), new Vector2(1200f, 100f));
+
+        // Bottom strip: tip, progress bar, percent, and LOADING on the right
         Image strip = RuntimeUI.Panel("Strip", overlay.transform, new Vector2(0.5f, 0f), new Vector2(0f, 70f), new Vector2(1920f, 140f), new Color(0f, 0f, 0f, 0.55f));
         strip.raycastTarget = false;
+        TextMeshProUGUI loading = RuntimeUI.Text("Loading", overlay.transform, "LOADING", 34f, new Vector2(1f, 0f), new Vector2(-60f, 70f), new Vector2(400f, 50f), TextAlignmentOptions.Right);
+        loading.rectTransform.pivot = new Vector2(1f, 0.5f);
+        loadingText = loading;
 
         tipText = RuntimeUI.Text("Tip", overlay.transform, "", 24f, new Vector2(0f, 0f), new Vector2(60f, 98f), new Vector2(BarWidth + 80f, 40f), TextAlignmentOptions.Left);
         tipText.rectTransform.pivot = new Vector2(0f, 0.5f);
@@ -204,10 +203,28 @@ public class LoadingScreenManager : MonoBehaviour
         shownProgress = 0f;
         Beat();
 
-        if (splashImage != null && loadingImages != null && loadingImages.Count > 0)
-            splashImage.sprite = loadingImages[Random.Range(0, loadingImages.Count)];
+        PickScreenshot();
         tipText.text = "TIP: " + Tips[Random.Range(0, Tips.Length)];
         SetProgress(0f);
+    }
+
+    private int lastShot = -1;
+
+    // A different shot of the city each time
+    private void PickScreenshot()
+    {
+        if (screenshots == null)
+            screenshots = Resources.LoadAll<Texture2D>("LoadingScreens");
+        if (shot == null || screenshots.Length == 0)
+            return;
+        int i = Random.Range(0, screenshots.Length);
+        if (screenshots.Length > 1 && i == lastShot)
+            i = (i + 1) % screenshots.Length;
+        lastShot = i;
+        Texture2D t = screenshots[i];
+        shot.texture = t;
+        shotFit.aspectRatio = (float)t.width / t.height;
+        shot.enabled = true;
     }
 
     private IEnumerator LoadRoutine(string sceneName)
@@ -343,6 +360,9 @@ public class LoadingScreenManager : MonoBehaviour
 
         if (!isLoading)
             return;
+
+        if (loadingText != null)
+            loadingText.text = "LOADING" + new string('.', (int)(Time.unscaledTime * 2.5f) % 4);
 
         // Watchdog. The load routine stopped (an error in a scene's startup code can kill it), or the
         // load is taking far too long: finish the job directly instead of leaving the screen up.

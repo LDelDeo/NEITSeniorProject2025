@@ -104,9 +104,12 @@ public static class BatchTasks
     /// <summary>The same, on a brand-new career (wipes the save: back up PlayerPrefs first).</summary>
     public static void AutoTestFreshAndQuit() => StartAutoTest(true, fresh: true);
 
-    private static void StartAutoTest(bool quit, bool fresh = false)
+    /// <summary>Captures the ten loading screen backgrounds into Assets/Resources/LoadingScreens.</summary>
+    public static void LoadingShotsAndQuit() => StartAutoTest(true, extra: " loadshots");
+
+    private static void StartAutoTest(bool quit, bool fresh = false, string extra = "")
     {
-        System.IO.File.WriteAllText(AutoTest.FlagFile, (quit ? "quit" : "stay") + (fresh ? " fresh" : ""));
+        System.IO.File.WriteAllText(AutoTest.FlagFile, (quit ? "quit" : "stay") + (fresh ? " fresh" : "") + extra);
         EditorSceneManager.OpenScene("Assets/Scenes/Menus/MainMenu.unity", OpenSceneMode.Single);
         Debug.Log("[BatchTasks] auto-test: entering play mode");
         // A delayCall alone sometimes never ran when the editor window wasn't in front: keep asking
