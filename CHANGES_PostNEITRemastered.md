@@ -545,6 +545,11 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
   in the "joined your squad" toast and in the chat when they clear a crime. Online, teammates see
   the names you gave your officers (NetworkPlayer.OfficerNames). Looks (skin, shirt, pants) work as
   before.
+- District banner (DistrictBanner.cs): the "entering city" text is now a HUD-style card under the
+  compass: district colour stripe, ENTERING over the name, and the district's Heat with a small
+  bar on the right (or LOCKED / NOT ON YOUR BEAT, or CLEANED UP). It slides down and fades in, the
+  stripe grows and the Heat bar fills, holds about 2.5 s, then slides up and fades out. Hidden
+  behind the pause menu, the big map and the crime card. The old animated text is left empty.
 
 ---
 
