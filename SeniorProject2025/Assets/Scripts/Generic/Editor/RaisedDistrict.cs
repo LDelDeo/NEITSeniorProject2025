@@ -7,39 +7,40 @@ using UnityEngine.AI;
 using UnityEngine.Rendering;
 
 /// <summary>
-/// Tools > Clocked In > Elevation > Make the City Roll
+/// Tools > Clocked In > Elevation > Raise Morgatelis
 ///
-/// Turns the flat city into gently rolling ground: roads, parking lots, sidewalks and the ground
-/// itself go up and down, and every building, prop, NPC, waypoint and spawn point moves with them.
+/// Lifts one whole district (Morgatelis, uptown) up onto a flat plateau above the rest of the
+/// city. The roads leaving it become ramps down to the city, the ground around its edge becomes a
+/// grassy bank, and everything else stays flat.
 ///
-/// How: one smooth height field (big slow swells plus smaller bumps) is added to everything.
-///  - Each building gets a level pad (the ground under it is flattened to the height at its centre,
-///    fading back to the hills over a few metres), so floors, doors and interiors stay level and
-///    nothing floats or sinks.
+/// How: a height field that is the full lift inside the district and fades to nothing over a ramp
+/// band around it is added to everything.
+///  - Buildings on the bank get a level pad (the ground under them is flattened to the height at
+///    their centre), so floors and doors stay level and nothing floats or sinks.
 ///  - Flat slabs (roads, parking lots, road lines) are rebuilt as fine grids that bend with the
-///    ground; their colliders become those bent meshes, so cars drive over the hills.
+///    ground; their colliders become those bent meshes, so cars drive up the ramps.
 ///  - Small flat pieces (sidewalk tiles, mud patches) tilt to the slope; everything else just moves up
-///    or down by the ground height under it.
+///    by the ground height under it.
 ///  - The Terrain gets the same heights added; the low-poly background hills bend too.
 ///  - Sidewalks and fences are un-merged first and merged again after (MergeCityProps).
 ///
-/// Run it once on the flat city (it refuses to run twice). To undo, revert MainScene.unity and
-/// "New Terrain 1.asset" in git, and delete Assets/Generated/RollingCity.
+/// Run it once on the flat city (it refuses to run twice). To undo, revert MainScene.unity, the
+/// NavMesh, MergedCityProps and "New Terrain 1.asset" in git, and delete Assets/Generated/RaisedDistrict.
 /// </summary>
-public static class RollingCity
+public static class RaisedDistrict
 {
     // ------------------------------------------------------------------ The shape (metres)
-    private const float SwellHeight = 12f;       // the big slow hills (peak to trough about this much)
-    private const float SwellSize = 280f;       // their width
-    private const float BumpHeight = 4f;      // smaller bumps on top
-    private const float BumpSize = 105f;
+    private const string DistrictTag = "richTrigger"; // Morgatelis (see Districts)
+    private const float Lift = 7f;              // how high the district sits above the city
+    private const float RampLength = 55f;       // the ramps / bank around it (steepest part about 11 degrees)
     private const float PadMargin = 1.5f;       // level ground kept around a building
-    private const float PadFade = 12f;          // distance over which the pad blends back into the hills
+    private const float PadFade = 8f;           // distance over which the pad blends back into the slope
     private const float GridStep = 2f;          // spacing of the bent road / parking grids
     private const float TerrainDrop = 15f;      // the terrain is lowered by this, so heights can go below the old floor
+    private static Rect plateau;
 
-    private const string MeshAssetPath = "Assets/Generated/RollingCity/RollingCityMeshes.asset";
-    private const string MarkerName = "RollingCity (applied)";
+    private const string MeshAssetPath = "Assets/Generated/RaisedDistrict/RaisedDistrictMeshes.asset";
+    private const string MarkerName = "RaisedDistrict (applied)";
     private const string MainScene = "Assets/Scenes/OpenWorldScene/MainScene/MainScene.unity";
 
     // Roots that hold things standing on the ground (everything else, like the UI, cameras, map labels,
@@ -58,6 +59,8 @@ public static class RollingCity
     private static Mesh meshContainer;
     private static int meshCount, moved, tilted, draped, bent;
     private static readonly StringBuilder report = new StringBuilder();
+    // Road / lot / sidewalk pieces on the slope: the terrain is pushed just under them afterwards
+    private static readonly List<Transform> onSlope = new List<Transform>();
 
     public static void ApplyBatch()
     {
@@ -69,7 +72,7 @@ public static class RollingCity
         }
     }
 
-    [MenuItem("Tools/Clocked In/Elevation/Make the City Roll")]
+    [MenuItem("Tools/Clocked In/Elevation/Raise Morgatelis")]
     public static void ApplyMenu() => Apply(true);
 
     private static bool Apply(bool tell)
@@ -77,12 +80,20 @@ public static class RollingCity
         var scene = EditorSceneManager.GetActiveScene();
         if (GameObject.Find(MarkerName) != null)
         {
-            Say(tell, "The city already rolls. Revert MainScene in git first to run it again.");
+            Say(tell, "Morgatelis is already raised. Revert MainScene in git first to run it again.");
             return false;
         }
         report.Clear();
         moved = tilted = draped = bent = meshCount = 0;
         pads.Clear();
+        onSlope.Clear();
+
+        if (!FindPlateau())
+        {
+            Say(tell, "Couldn't find the district's trigger (tag " + DistrictTag + ").");
+            return false;
+        }
+        report.AppendLine($"Plateau: x {plateau.xMin:0}..{plateau.xMax:0}, z {plateau.yMin:0}..{plateau.yMax:0}");
 
         MergeCityProps.Unmerge(false);
         // The new-game spots (WorldSpawns) as scene objects, so they move with the ground
@@ -112,18 +123,47 @@ public static class RollingCity
         EditorSceneManager.MarkSceneDirty(scene);
 
         report.AppendLine($"Moved {moved}, tilted {tilted}, bent {draped} slabs, bent {bent} meshes, {meshCount} new meshes");
-        Debug.Log("[RollingCity]\n" + report);
-        Say(tell, "The city rolls now. Bake the NavMesh next (select OldCity/Ground1 > Bake), then save the scene.\n\n" + report);
+        Debug.Log("[RaisedDistrict]\n" + report);
+        Say(tell, "Morgatelis is raised. Bake the NavMesh next (select OldCity/Ground1 > Bake), then save the scene.\n\n" + report);
         return true;
     }
 
     // ------------------------------------------------------------------ Height field
 
+    // The district's area on the ground, from its trigger boxes (before anything moves)
+    private static bool FindPlateau()
+    {
+        bool any = false;
+        Bounds all = default;
+        foreach (GameObject go in GameObject.FindGameObjectsWithTag(DistrictTag))
+            foreach (Collider c in go.GetComponentsInChildren<Collider>(true))
+            {
+                if (!any) { all = c.bounds; any = true; }
+                else all.Encapsulate(c.bounds);
+            }
+        plateau = any ? Rect.MinMaxRect(all.min.x, all.min.z, all.max.x, all.max.z) : default;
+        return any;
+    }
+
+    // The same height everywhere under these bounds?
+    private static bool Level(Bounds b, out float level)
+    {
+        level = Height(b.center.x, b.center.z);
+        int nx = Mathf.Clamp(Mathf.CeilToInt(b.size.x / 3f), 1, 200), nz = Mathf.Clamp(Mathf.CeilToInt(b.size.z / 3f), 1, 200);
+        for (int i = 0; i <= nx; i++)
+            for (int j = 0; j <= nz; j++)
+            {
+                float h = Height(Mathf.Lerp(b.min.x, b.max.x, i / (float)nx), Mathf.Lerp(b.min.z, b.max.z, j / (float)nz));
+                if (Mathf.Abs(h - level) > 0.01f) return false;
+            }
+        return true;
+    }
+
+    // Full lift on the district, fading to nothing over the ramp band around it
     private static float Hills(float x, float z)
     {
-        float swell = Mathf.PerlinNoise(311.7f + x / SwellSize, 127.3f + z / SwellSize) - 0.5f;
-        float bump = Mathf.PerlinNoise(53.1f + x / BumpSize, 911.9f + z / BumpSize) - 0.5f;
-        return swell * 2f * SwellHeight + bump * 2f * BumpHeight;
+        float d = DistanceOutside(plateau, x, z);
+        return Lift * (1f - Mathf.SmoothStep(0f, 1f, d / RampLength));
     }
 
     /// <summary>How much the ground at (x, z) goes up (or down) from the old flat city.</summary>
@@ -225,6 +265,14 @@ public static class RollingCity
         }
         if (collectOnly)
             return;
+        // Most of the city is all on the flat or all on top of the plateau: those pieces only move
+        // (or stay put) instead of being rebuilt as bent grids
+        if ((kind == Kind.Slab || kind == Kind.Tilt || (kind == Kind.BendMesh && t.name != "Ground1" && (t.parent == null || t.parent.name != "BGTerrain")))
+            && Level(b, out float level))
+        {
+            if (level > 0.001f) Move(t, level);
+            return;
+        }
         switch (kind)
         {
             case Kind.Marker: Move(t, Height(t.position.x, t.position.z)); break;
@@ -322,14 +370,14 @@ public static class RollingCity
 
     private static void Move(Transform t, float dy)
     {
-        Undo.RecordObject(t, "Rolling city");
+        Undo.RecordObject(t, "Raised district");
         t.position += Vector3.up * dy;
         moved++;
     }
 
     private static void Tilt(Transform t, Vector3 centre)
     {
-        Undo.RecordObject(t, "Rolling city");
+        Undo.RecordObject(t, "Raised district");
         Vector3 n = Normal(centre.x, centre.z);
         Quaternion q = Quaternion.FromToRotation(Vector3.up, n);
         q.ToAngleAxis(out float angle, out Vector3 axis);
@@ -337,6 +385,7 @@ public static class RollingCity
             t.RotateAround(centre, axis, angle);
         t.position += Vector3.up * Height(centre.x, centre.z);
         tilted++;
+        onSlope.Add(t);
     }
 
     // ------------------------------------------------------------------ Bent meshes
@@ -345,16 +394,16 @@ public static class RollingCity
     {
         if (!AssetDatabase.IsValidFolder("Assets/Generated"))
             AssetDatabase.CreateFolder("Assets", "Generated");
-        if (!AssetDatabase.IsValidFolder("Assets/Generated/RollingCity"))
-            AssetDatabase.CreateFolder("Assets/Generated", "RollingCity");
+        if (!AssetDatabase.IsValidFolder("Assets/Generated/RaisedDistrict"))
+            AssetDatabase.CreateFolder("Assets/Generated", "RaisedDistrict");
         AssetDatabase.DeleteAsset(MeshAssetPath);
-        meshContainer = new Mesh { name = "RollingCity" };
+        meshContainer = new Mesh { name = "RaisedDistrict" };
         AssetDatabase.CreateAsset(meshContainer, MeshAssetPath);
     }
 
     private static Mesh SaveMesh(Mesh m, string name)
     {
-        m.name = name + " (rolling)";
+        m.name = name + " (raised)";
         m.RecalculateBounds();
         AssetDatabase.AddObjectToAsset(m, meshContainer);
         meshCount++;
@@ -377,13 +426,13 @@ public static class RollingCity
         if (src == null)
         {
             // collider-only ground: the terrain covers it now
-            if (mc != null) { Undo.RecordObject(mc, "Rolling city"); mc.enabled = false; }
+            if (mc != null) { Undo.RecordObject(mc, "Raised district"); mc.enabled = false; }
             return;
         }
         if (t.name == "Ground1" && t.parent != null && t.parent.name == "OldCity")
         {
             // renderer is off and the terrain lies on it: drop its collider instead of bending 900 m of plane
-            if (mc != null) { Undo.RecordObject(mc, "Rolling city"); mc.enabled = false; }
+            if (mc != null) { Undo.RecordObject(mc, "Raised district"); mc.enabled = false; }
             return;
         }
         if (t.name == "Ground1")
@@ -404,7 +453,7 @@ public static class RollingCity
     private static void Assign(Transform t, Mesh m)
     {
         MeshFilter mf = t.GetComponent<MeshFilter>();
-        if (mf != null) { Undo.RecordObject(mf, "Rolling city"); mf.sharedMesh = m; }
+        if (mf != null) { Undo.RecordObject(mf, "Raised district"); mf.sharedMesh = m; }
         BoxCollider box = t.GetComponent<BoxCollider>();
         MeshCollider mc = t.GetComponent<MeshCollider>();
         if (box != null)
@@ -416,7 +465,7 @@ public static class RollingCity
             mc.sharedMaterial = mat;
             mc.enabled = enabled;
         }
-        if (mc != null) { Undo.RecordObject(mc, "Rolling city"); mc.sharedMesh = m; }
+        if (mc != null) { Undo.RecordObject(mc, "Raised district"); mc.sharedMesh = m; }
     }
 
     // A cube or plane slab: rebuild it as a fine grid (top, plus sides when it has thickness) that bends
@@ -505,6 +554,7 @@ public static class RollingCity
         m.RecalculateNormals();
         Assign(t, SaveMesh(m, t.name));
         draped++;
+        onSlope.Add(t);
     }
 
     private static bool TopUvMap(Mesh m, out Vector2 uv0, out Vector2 uvX, out Vector2 uvZ)
@@ -598,8 +648,8 @@ public static class RollingCity
         foreach (Terrain terrain in Object.FindObjectsByType<Terrain>(FindObjectsSortMode.None))
         {
             TerrainData td = terrain.terrainData;
-            Undo.RegisterCompleteObjectUndo(td, "Rolling city");
-            Undo.RecordObject(terrain.transform, "Rolling city");
+            Undo.RegisterCompleteObjectUndo(td, "Raised district");
+            Undo.RecordObject(terrain.transform, "Raised district");
             int res = td.heightmapResolution;
             float[,] h = td.GetHeights(0, 0, res, res);
             Vector3 origin = terrain.transform.position, size = td.size;
@@ -609,6 +659,7 @@ public static class RollingCity
                     float wx = origin.x + x * size.x / (res - 1), wz = origin.z + z * size.z / (res - 1);
                     h[z, x] = Mathf.Clamp01(h[z, x] + (TerrainDrop + Height(wx, wz)) / size.y);
                 }
+            KeepUnder(h, res, origin + Vector3.down * TerrainDrop, size);
             td.SetHeights(0, 0, h);
             terrain.transform.position = origin + Vector3.down * TerrainDrop;
             EditorUtility.SetDirty(td);
@@ -616,9 +667,55 @@ public static class RollingCity
         }
     }
 
+    // The terrain's grid follows the slope a little differently from the finer road grids, so on the
+    // ramps grass poked up through the roads. Push the terrain just under every piece on the slope.
+    private const float Clearance = 0.12f;
+
+    private static void KeepUnder(float[,] h, int res, Vector3 origin, Vector3 size)
+    {
+        int lowered = 0;
+        foreach (Transform t in onSlope)
+        {
+            MeshFilter mf = t != null ? t.GetComponent<MeshFilter>() : null;
+            if (mf == null || mf.sharedMesh == null) continue;
+            var probe = new GameObject("KeepUnderProbe");
+            probe.transform.SetPositionAndRotation(t.position, t.rotation);
+            probe.transform.localScale = t.lossyScale;
+            MeshCollider mc = probe.AddComponent<MeshCollider>();
+            mc.sharedMesh = mf.sharedMesh;
+            Physics.SyncTransforms();
+            Bounds b = mc.bounds;
+            // one terrain cell either side too, so the terrain triangles along a road edge stay under it
+            float cellX = size.x / (res - 1), cellZ = size.z / (res - 1);
+            b.Expand(new Vector3(cellX * 2f, 0f, cellZ * 2f));
+            int x0 = Mathf.Clamp(Mathf.FloorToInt((b.min.x - origin.x) / size.x * (res - 1)), 0, res - 1);
+            int x1 = Mathf.Clamp(Mathf.CeilToInt((b.max.x - origin.x) / size.x * (res - 1)), 0, res - 1);
+            int z0 = Mathf.Clamp(Mathf.FloorToInt((b.min.z - origin.z) / size.z * (res - 1)), 0, res - 1);
+            int z1 = Mathf.Clamp(Mathf.CeilToInt((b.max.z - origin.z) / size.z * (res - 1)), 0, res - 1);
+            for (int z = z0; z <= z1; z++)
+                for (int x = x0; x <= x1; x++)
+                {
+                    float wx = origin.x + x * size.x / (res - 1), wz = origin.z + z * size.z / (res - 1);
+                    float lowest = float.MaxValue;
+                    for (int k = 0; k < 5; k++)
+                    {
+                        float ox = k == 1 ? cellX : k == 2 ? -cellX : 0f, oz = k == 3 ? cellZ : k == 4 ? -cellZ : 0f;
+                        if (mc.Raycast(new Ray(new Vector3(wx + ox, b.max.y + 5f, wz + oz), Vector3.down), out RaycastHit hit, b.size.y + 10f))
+                            lowest = Mathf.Min(lowest, hit.point.y);
+                    }
+                    if (lowest == float.MaxValue)
+                        continue;
+                    float cap = (lowest - Clearance - origin.y) / size.y;
+                    if (h[z, x] > cap) { h[z, x] = Mathf.Max(0f, cap); lowered++; }
+                }
+            Object.DestroyImmediate(probe);
+        }
+        report.AppendLine($"Terrain lowered under slope pieces at {lowered} points");
+    }
+
     private static void Say(bool tell, string message)
     {
-        if (tell) EditorUtility.DisplayDialog("Rolling City", message, "OK");
-        else Debug.Log("[RollingCity] " + message);
+        if (tell) EditorUtility.DisplayDialog("Raised District", message, "OK");
+        else Debug.Log("[RaisedDistrict] " + message);
     }
 }

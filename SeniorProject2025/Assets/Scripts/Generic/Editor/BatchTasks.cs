@@ -26,7 +26,7 @@ public static class BatchTasks
 
     public static void RollCityAndBake()
     {
-        RollingCity.ApplyBatch();
+        RaisedDistrict.ApplyBatch();
         Physics.SyncTransforms();
         BakeAllSurfaces();
         EditorSceneManager.SaveOpenScenes();
@@ -105,7 +105,26 @@ public static class BatchTasks
     {
         System.IO.File.WriteAllText(AutoTest.FlagFile, quit ? "quit" : "stay");
         EditorSceneManager.OpenScene("Assets/Scenes/Menus/MainMenu.unity", OpenSceneMode.Single);
-        EditorApplication.delayCall += () => EditorApplication.EnterPlaymode();
+        Debug.Log("[BatchTasks] auto-test: entering play mode");
+        // A delayCall alone sometimes never ran when the editor window wasn't in front: keep asking
+        // from the update loop until play mode starts
+        double since = EditorApplication.timeSinceStartup;
+        EditorApplication.CallbackFunction tick = null;
+        tick = () =>
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                EditorApplication.update -= tick;
+                return;
+            }
+            if (EditorApplication.timeSinceStartup - since > 1.0)
+            {
+                since = EditorApplication.timeSinceStartup;
+                EditorApplication.isPlaying = true;
+            }
+        };
+        EditorApplication.update += tick;
+        EditorApplication.QueuePlayerLoopUpdate();
     }
 
     private static void BakeAllSurfaces()

@@ -38,12 +38,14 @@ public static class CityShots
         // name, look-from (x, z, height above ground), look-at (x, z, height above ground)
         Shot(cam, rt, "01_overview", new Vector3(-250f, 0f, -450f), 220f, new Vector3(120f, 0f, -60f), 0f);
         Shot(cam, rt, "02_overview_north", new Vector3(450f, 0f, 380f), 160f, new Vector3(60f, 0f, -60f), 0f);
-        Shot(cam, rt, "03_station_street", new Vector3(-0.5f, 0f, -60f), 2f, new Vector3(-0.5f, 0f, 60f), 1.5f);
-        Shot(cam, rt, "04_long_road", new Vector3(-0.5f, 0f, 120f), 2.2f, new Vector3(-0.5f, 0f, -200f), 1.5f);
-        Shot(cam, rt, "05_cross_road", new Vector3(-150f, 0f, 22.8f), 2.2f, new Vector3(150f, 0f, 22.8f), 1.5f);
+        Shot(cam, rt, "03_ramp_up_from_city", new Vector3(-0.5f, 0f, -130f), 2f, new Vector3(-0.5f, 0f, -260f), 1.5f);
+        Shot(cam, rt, "04_ramp_down_from_top", new Vector3(-0.5f, 0f, -270f), 2.2f, new Vector3(-0.5f, 0f, -130f), 1.5f);
+        Shot(cam, rt, "05_bank_side", new Vector3(70f, 0f, -170f), 4f, new Vector3(-40f, 0f, -250f), 2f);
         Shot(cam, rt, "06_casino", new Vector3(-150f, 0f, -350f), 6f, new Vector3(-173f, 0f, -389f), 3f);
-        Shot(cam, rt, "07_police_station", new Vector3(-90f, 0f, 10f), 5f, new Vector3(-116.7f, 0f, 29.6f), 3f);
-        Shot(cam, rt, "08_suburb_houses", new Vector3(60f, 0f, 120f), 25f, new Vector3(60f, 0f, 180f), 0f);
+        Shot(cam, rt, "07_east_edge", new Vector3(230f, 0f, -330f), 3f, new Vector3(90f, 0f, -330f), 2f);
+        Shot(cam, rt, "08_plateau_aerial", new Vector3(-50f, 0f, -120f), 70f, new Vector3(-50f, 0f, -300f), 0f);
+        Shot(cam, rt, "11_top_band_west", new Vector3(-90f, 0f, -200f), 80f, new Vector3(-90f, 0f, -199.9f), 0f);
+        Shot(cam, rt, "12_top_band_mid", new Vector3(20f, 0f, -200f), 80f, new Vector3(20f, 0f, -199.9f), 0f);
         Shot(cam, rt, "09_industrial", new Vector3(300f, 0f, 0f), 30f, new Vector3(380f, 0f, 140f), 0f);
         Shot(cam, rt, "10_side_low", new Vector3(100f, 0f, -150f), 1.7f, new Vector3(100f, 0f, 50f), 1.7f);
 
@@ -51,8 +53,8 @@ public static class CityShots
         var sb = new System.Text.StringBuilder();
         sb.Append("x=-0.5 by z: ");
         for (float z = -400f; z <= 400f; z += 20f) sb.Append($"{z:F0}:{GroundY(new Vector3(-0.5f, 0f, z)):F1} ");
-        sb.Append("\nz=22.8 by x: ");
-        for (float x = -250f; x <= 550f; x += 20f) sb.Append($"{x:F0}:{GroundY(new Vector3(x, 0f, 22.8f)):F1} ");
+        sb.Append("\nz=-330 by x: ");
+        for (float x = -300f; x <= 300f; x += 15f) sb.Append($"{x:F0}:{GroundY(new Vector3(x, 0f, -330f)):F1} ");
         File.WriteAllText(Path.Combine(Folder, "profiles.txt"), sb.ToString());
 
         cam.targetTexture = null;
