@@ -289,6 +289,55 @@ public class CrimeSpawner : MonoBehaviour
         return true;
     }
 
+    /// <summary>
+    /// The first shift's scripted calls (see FirstShift): a street fight a short drive away, then a
+    /// reckless driver, whatever your level. Single player or host only. Returns the crime, or null
+    /// if it can't run right now (already running, nowhere to put it).
+    /// </summary>
+    public GameObject SpawnFirstShiftCrime(string key, Vector3 near)
+    {
+        if (CrimeNet.IsClient)
+            return null;
+        GameObject crime;
+        int location, tier = 2;
+        if (key == PursuitCrime.Key)
+        {
+            if (PursuitCrime.AnyActive)
+                return null;
+            location = PursuitCrime.PickLocation(onBeatOnly: true);
+            crime = location >= 0 ? PursuitCrime.Build(location, this) : null;
+        }
+        else if (key == "StreetFight")
+        {
+            if (streetFightPrefab == null || streetFightLocations == null || isCrimeActive("crimeThree"))
+                return null;
+            // The spawn point closest to a short drive away (about 150 m), on your beat
+            location = -1;
+            float best = float.MaxValue;
+            for (int i = 0; i < streetFightLocations.Length; i++)
+            {
+                GameObject at = streetFightLocations[i];
+                if (at == null || Districts.SpawnWeight(Districts.Of(at.transform.position), tier) <= 0f)
+                    continue;
+                float score = Mathf.Abs(Vector3.Distance(at.transform.position, near) - 150f);
+                if (score < best) { best = score; location = i; }
+            }
+            crime = location >= 0 ? Instantiate(streetFightPrefab, streetFightLocations[location].transform.position, Quaternion.identity) : null;
+        }
+        else
+            return null;
+
+        if (crime == null)
+            return null;
+        CrimeModifier.Roll(crime, key, tier, Random.Range(1, int.MaxValue)); // no twist during the briefing
+        CrimeNet.HostSpawned(crime, key, location);
+        Districts.Track(crime, tier);
+        gapTimer = Mathf.Max(gapTimer, MinGap()); // no pile-up right behind it
+        if (crimeSpawnerAudioSource != null)
+            crimeSpawnerAudioSource.PlayOneShot(spawnCrimeSound, 1.5f);
+        return crime;
+    }
+
     // A crime can spawn if the player is a high enough level and it isn't already running
     private void AddIfAvailable(string key, GameObject prefab, GameObject[] locations, string crimeTag, int requiredLevel, int tier)
     {

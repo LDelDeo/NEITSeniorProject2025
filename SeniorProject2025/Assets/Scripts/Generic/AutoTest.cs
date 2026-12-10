@@ -365,6 +365,41 @@ public class AutoTest : MonoBehaviour
             yield return Wait(1.5f);
             Note($"briefing: got in a car -> step {Brief()}");
         }
+
+        // Backup: the scripted street fight
+        yield return Wait(1f);
+        GameObject fight = GameObject.FindWithTag("crimeThree");
+        Note($"briefing: street fight sent: {fight != null}" + (fight != null ? $", {Mathf.RoundToInt(Vector3.Distance(me.position, fight.transform.position))} m away" : ""));
+        yield return Shot("56b_brief_backup");
+        if (fight != null)
+        {
+            me.position = fight.transform.position + Vector3.right * 6f + Vector3.up; Physics.SyncTransforms();
+            yield return Wait(1.5f);
+            yield return Shot("56c_brief_fight");
+            completion.CrimeStopped(completion.tierTwoXP, completion.tierTwoCredits, false, 2, fight);
+            yield return Wait(1.5f);
+            foreach (CrimeStoppedCard card in FindObjectsByType<CrimeStoppedCard>(FindObjectsSortMode.None)) card.SendMessage("Close", SendMessageOptions.DontRequireReceiver);
+            Destroy(fight);
+            yield return Wait(1.5f);
+        }
+        Note($"briefing: fight over -> step {Brief()}, level {data.level}");
+
+        // Chase: the scripted reckless driver
+        yield return Wait(1f);
+        PursuitCrime chase = PursuitCrime.Active.Count > 0 ? PursuitCrime.Active[0] : null;
+        Note($"briefing: reckless driver sent: {chase != null}" + (chase != null ? $", {Mathf.RoundToInt(Vector3.Distance(me.position, chase.transform.position))} m away" : ""));
+        yield return Shot("56d_brief_chase");
+        if (chase != null)
+        {
+            me.position = chase.transform.position - chase.transform.forward * 12f + Vector3.up; Physics.SyncTransforms();
+            me.LookAt(new Vector3(chase.transform.position.x, me.position.y, chase.transform.position.z));
+            yield return Wait(2.5f);
+            Note($"briefing: next to the getaway car, state {chase.Current}");
+            yield return Shot("56e_brief_chase_close");
+            Destroy(chase.gameObject);
+            yield return Wait(1.5f);
+        }
+        Note($"briefing: chase over -> step {Brief()}");
         yield return Shot("57_brief_station");
         StationScreen.Open();
         yield return Wait(1.5f);

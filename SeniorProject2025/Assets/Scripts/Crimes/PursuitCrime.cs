@@ -84,7 +84,7 @@ public class PursuitCrime : MonoBehaviour
     }
 
     /// <summary>Host/offline: a spot for a new getaway car (away from everyone, out of sight), or -1.</summary>
-    public static int PickLocation()
+    public static int PickLocation(bool onBeatOnly = false)
     {
         if (CarPrefab() == null)
             return -1;
@@ -95,6 +95,8 @@ public class PursuitCrime : MonoBehaviour
             WaypointNode n = all[i];
             if (n == null || n.neighbors == null || n.neighbors.Length == 0)
                 continue;
+            if (onBeatOnly && Districts.SpawnWeight(Districts.Of(n.transform.position), 2) <= 0f)
+                continue; // the first shift's chase stays in districts you patrol
             if (NearestPlayerDistance(n.transform.position) < 120f || CarNear(n.transform.position)
                 || !SpawnVisibility.IsHidden(n.transform.position, 2f, 5f))
                 continue;

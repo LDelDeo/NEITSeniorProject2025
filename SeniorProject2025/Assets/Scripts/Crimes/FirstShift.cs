@@ -5,7 +5,8 @@ using UnityEngine.UI;
 
 /// <summary>
 /// A new player's first shift: a small briefing card on the right that walks through the basics one
-/// step at a time (move, map, get to a crime, stop it, drive, spend the pay at the station) and ticks
+/// step at a time (move, get to a crime, stop it, drive, a street fight, a car chase, spend the pay
+/// at the station) and ticks
 /// each one off as you actually do it. Shown once per career; old saves skip it.
 /// </summary>
 public class FirstShift : MonoBehaviour
@@ -13,7 +14,10 @@ public class FirstShift : MonoBehaviour
     private const string StepKey = "FirstShiftStep";
     private const int Done = 99;
 
-    private enum Step { Move, Map, GoToCrime, StopCrime, Drive, Station, Finished }
+    private enum Step { Move, GoToCrime, StopCrime, Drive, Backup, Chase, Station, Finished }
+
+    private GameObject scripted;   // the street fight or getaway car this step sent you to
+    private bool scriptedSent;
 
     private Canvas canvas;
     private CanvasGroup group;
@@ -88,13 +92,10 @@ public class FirstShift : MonoBehaviour
                 body.text = "Walk around a little. " + K(GameAction.Forward) + K(GameAction.Left) + K(GameAction.Back) + K(GameAction.Right)
                             + " to move, " + K(GameAction.Sprint) + " to sprint.";
                 break;
-            case Step.Map:
-                title.text = "Check the map";
-                body.text = "Press " + K(GameAction.Map) + " to open the city map. Crimes show up on it as they're reported.";
-                break;
             case Step.GoToCrime:
                 title.text = "Answer the call";
-                body.text = "A crime is on the board (top left). Follow the compass at the top of the screen to it.";
+                body.text = "A crime is on the board (top left). Follow the compass at the top of the screen, or press "
+                            + K(GameAction.Map) + " for the map.";
                 break;
             case Step.StopCrime:
                 title.text = "Deal with it";
@@ -104,6 +105,15 @@ public class FirstShift : MonoBehaviour
             case Step.Drive:
                 title.text = "Take a patrol car";
                 body.text = "Walk up to a car and press " + K(GameAction.Interact) + " to get in. " + K(GameAction.Use) + " turns on the siren.";
+                break;
+            case Step.Backup:
+                title.text = "Backup requested";
+                body.text = "A street fight just broke out across town. Drive over, take out your baton " + K(GameAction.Baton)
+                            + " and knock them down. Shooting makes it a failed stop.";
+                break;
+            case Step.Chase:
+                title.text = "Reckless driver!";
+                body.text = "Someone's tearing through the streets. Get in your car, find them on the compass and ram them until BUSTED fills.";
                 break;
             case Step.Station:
                 title.text = "Spend your pay";
@@ -119,6 +129,8 @@ public class FirstShift : MonoBehaviour
     private void Advance()
     {
         step++;
+        scriptedSent = false;
+        scripted = null;
         GameSave.SetInt(StepKey, step >= Step.Finished ? Done : (int)step);
         GameSave.Save();
         doneFlash = 1f;
@@ -135,8 +147,6 @@ public class FirstShift : MonoBehaviour
                 if (me == null) return false;
                 if (!hasStart) { startPos = me.position; hasStart = true; }
                 return (me.position - startPos).sqrMagnitude > 12f * 12f;
-            case Step.Map:
-                return LocalPlayer.Map != null && LocalPlayer.Map.isMapOpen;
             case Step.GoToCrime:
                 if (me == null) return false;
                 if (data != null && startXP < 0) startXP = data.xp;
@@ -153,11 +163,33 @@ public class FirstShift : MonoBehaviour
                 return data.xp != startXP || data.level > 1;
             case Step.Drive:
                 return LocalPlayer.IsInCar;
+            case Step.Backup:
+            case Step.Chase:
+                return ScriptedCallDone(me);
             case Step.Station:
                 return OfficersScreen.IsOpen || StationScreen.IsOpen || SceneManager.GetActiveScene().name.Contains("Upgrade");
             default:
                 return stepAge > 9f;
         }
+    }
+
+    // The street fight / reckless driver: sent when the step starts, done when it's over. If it
+    // can't run (online teammate, nowhere to put it) or drags on, the briefing moves on without it.
+    private bool ScriptedCallDone(Transform me)
+    {
+        if (!scriptedSent)
+        {
+            scriptedSent = true;
+            CrimeSpawner spawner = CrimeSpawner.Instance;
+            scripted = spawner != null && me != null
+                ? spawner.SpawnFirstShiftCrime(step == Step.Backup ? "StreetFight" : PursuitCrime.Key, me.position)
+                : null;
+            return scripted == null;
+        }
+        if (scripted == null || stepAge > 360f)
+            return true;
+        PursuitCrime chase = scripted.GetComponent<PursuitCrime>();
+        return chase != null && (chase.Current == PursuitCrime.State.Busted || chase.Current == PursuitCrime.State.Escaped);
     }
 
     private void Update()
@@ -167,7 +199,7 @@ public class FirstShift : MonoBehaviour
 
         bool busy = PauseMenu.IsPausedNow || CrimeStoppedCard.AnyOpen || ProgressScreen.IsOpen || OfficersScreen.IsOpen
                     || StationScreen.IsOpen || SettingsScreen.BlocksEscape || OnlineOverlay.IsOpen
-                    || (LocalPlayer.Map != null && LocalPlayer.Map.isMapOpen && step != Step.Map);
+                    || (LocalPlayer.Map != null && LocalPlayer.Map.isMapOpen && step != Step.GoToCrime);
         group.alpha = Mathf.MoveTowards(group.alpha, busy || LocalPlayer.Transform == null ? 0f : 1f, Time.unscaledDeltaTime * 5f);
 
         // A short gold flash when a step ticks off

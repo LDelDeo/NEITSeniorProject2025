@@ -27,13 +27,14 @@ public class MultiplayerToast : MonoBehaviour
     private static void Create()
     {
         Canvas canvas = RuntimeUI.CreateOverlayCanvas("MultiplayerToast", 200);
+        // Placed below the compass, the event pill and the chase's BUSTED meter, so it covers none of them
         DontDestroyOnLoad(canvas.gameObject);
         instance = canvas.gameObject.AddComponent<MultiplayerToast>();
         instance.group = canvas.gameObject.AddComponent<CanvasGroup>();
         instance.group.blocksRaycasts = false;
         instance.group.interactable = false;
 
-        var bg = RuntimeUI.Panel("Background", canvas.transform, new Vector2(0.5f, 1f), new Vector2(0, -196), new Vector2(900, 80), RuntimeUI.PanelColor);
+        var bg = RuntimeUI.Panel("Background", canvas.transform, new Vector2(0.5f, 1f), new Vector2(0, -300), new Vector2(900, 80), RuntimeUI.PanelColor);
         instance.label = RuntimeUI.Text("Message", bg.transform, "", 32, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(880, 80));
     }
 
