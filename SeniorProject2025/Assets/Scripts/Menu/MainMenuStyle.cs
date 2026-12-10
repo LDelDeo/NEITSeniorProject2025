@@ -149,6 +149,15 @@ public class HudButtonLook : MonoBehaviour, UnityEngine.EventSystems.IPointerEnt
             }
             t.textWrappingMode = TextWrappingModes.NoWrap;
             FitInside(t.rectTransform, (RectTransform)b.transform);
+            // The two display fonts (Crime Syndicate on the menu, PoliceFont on the casino buttons) are big
+            // and wide for their size and filled the buttons edge to edge: a size down, and kept off the
+            // stripe and the far edge
+            if (t.font != null && (t.font.name.ToLowerInvariant().Contains("syndicate") || t.font.name == "PoliceFont"))
+            {
+                t.fontSizeMax *= 0.8f;
+                t.fontSizeMin = Mathf.Min(t.fontSizeMin, t.fontSizeMax * 0.5f);
+                t.margin = new Vector4(Mathf.Max(t.margin.x, 18f), t.margin.y, Mathf.Max(t.margin.z, 12f), t.margin.w);
+            }
         }
         foreach (Text t in b.GetComponentsInChildren<Text>(true))
             t.color = Color.white;
