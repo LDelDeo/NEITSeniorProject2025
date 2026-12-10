@@ -37,7 +37,7 @@ public class CrimeModifier : MonoBehaviour
         bool fight = !pursuit && tier >= 2; // crimes with suspects to put down
 
         Kind k = Kind.None;
-        if (rng.NextDouble() < 0.4)
+        if (rng.NextDouble() < 0.4 && GameSave.GetInt("FirstShiftStep", 0) >= 99) // none during the first-shift briefing
         {
             var options = new List<Kind> { Kind.Rush };
             if (pursuit) options.Add(Kind.Swift);

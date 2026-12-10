@@ -53,7 +53,7 @@ public static class Completion
         var parts = new List<Part>();
         void Add(string name, int have, int of, float weight) => parts.Add(new Part { name = name, have = have, of = of, weight = weight });
 
-        Add("Rank", Mathf.Min(GameSave.GetInt("Level", 1), Ranks.ChiefLevel) - 1, Ranks.ChiefLevel - 1, 20f);
+        Add("Levels gained", Mathf.Min(GameSave.GetInt("Level", 1), Ranks.ChiefLevel) - 1, Ranks.ChiefLevel - 1, 20f);
 
         int opened = 0, cleaned = 0;
         for (int d = 0; d < Districts.Count; d++)

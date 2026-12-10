@@ -33,7 +33,7 @@ public class MultiplayerToast : MonoBehaviour
         instance.group.blocksRaycasts = false;
         instance.group.interactable = false;
 
-        var bg = RuntimeUI.Panel("Background", canvas.transform, new Vector2(0.5f, 1f), new Vector2(0, -90), new Vector2(900, 80), RuntimeUI.PanelColor);
+        var bg = RuntimeUI.Panel("Background", canvas.transform, new Vector2(0.5f, 1f), new Vector2(0, -196), new Vector2(900, 80), RuntimeUI.PanelColor);
         instance.label = RuntimeUI.Text("Message", bg.transform, "", 32, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(880, 80));
     }
 

@@ -93,6 +93,10 @@ public class ChatBox : MonoBehaviour
 
         // Settings > Gameplay > Text Chat off: no chat lines either
         bool show = GameSettings.On(GameSettings.Chat);
+        // ...and none over the full-screen screens (map, station, officers, career, pause, results card)
+        if (!typing && (StationScreen.IsOpen || OfficersScreen.IsOpen || ProgressScreen.IsOpen || SettingsScreen.IsOpen
+            || PauseMenu.IsPausedNow || CrimeStoppedCard.AnyOpen || (LocalPlayer.Map != null && LocalPlayer.Map.isMapOpen)))
+            show = false;
         if (linesRoot.gameObject.activeSelf != show)
             linesRoot.gameObject.SetActive(show);
 

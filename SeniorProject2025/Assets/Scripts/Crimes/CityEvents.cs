@@ -205,7 +205,7 @@ public class CityEventBanner : MonoBehaviour
         bannerBody = RuntimeUI.Text("Body", banner, "", 26, new Vector2(0.5f, 0f), new Vector2(0f, 32f), new Vector2(780f, 44f));
         bg.gameObject.SetActive(false);
 
-        pillBg = RuntimeUI.Panel("Countdown", canvas.transform, new Vector2(0.5f, 1f), new Vector2(0f, -84f),
+        pillBg = RuntimeUI.Panel("Countdown", canvas.transform, new Vector2(0.5f, 1f), new Vector2(0f, -132f), // under the compass and its crime names
             new Vector2(360f, 40f), RuntimeUI.PanelColor);
         pill = pillBg.rectTransform;
         pillText = RuntimeUI.Text("Text", pill, "", 24, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(350f, 40f));
@@ -252,7 +252,7 @@ public class CityEventBanner : MonoBehaviour
             pillText.text = "<color=#" + ColorUtility.ToHtmlStringRGB(c) + ">" + CityEvents.Title(CityEvents.Current)
                             + "</color>  " + (s / 60) + ":" + (s % 60).ToString("00");
             // Below the bounty banner when there is one
-            pill.anchoredPosition = new Vector2(0f, MultiplayerSession.IsOnline && Bounty.Holder != null ? -151f : -84f);
+            pill.anchoredPosition = new Vector2(0f, MultiplayerSession.IsOnline && Bounty.Holder != null ? -199f : -132f);
             // Pulses in the last 10 seconds
             float pulse = s <= 10 ? 1f + 0.06f * Mathf.Sin(Time.unscaledTime * 10f) : 1f;
             pill.localScale = Vector3.one * pulse;

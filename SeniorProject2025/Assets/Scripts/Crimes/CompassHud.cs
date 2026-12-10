@@ -77,6 +77,9 @@ public class CompassHud : MonoBehaviour
         notch.rectTransform.pivot = new Vector2(0.5f, 1f);
     }
 
+    private readonly List<Marker> stack = new List<Marker>();
+    private readonly float[] rowEnds = new float[3];
+
     private void Update()
     {
         Camera cam = Camera.main;
@@ -128,6 +131,22 @@ public class CompassHud : MonoBehaviour
             m.badge.color = new Color(m.badge.color.r, m.badge.color.g, m.badge.color.b, a);
             m.label.alpha = a;
             m.tier.alpha = a;
+        }
+
+        // Two crimes in nearly the same direction: their names would print on top of each other,
+        // so each one that's too close to a name already placed drops a line lower
+        stack.Clear();
+        foreach (Marker m in markers.Values) if (m.seen) stack.Add(m);
+        stack.Sort((p, q) => p.rect.anchoredPosition.x.CompareTo(q.rect.anchoredPosition.x));
+        for (int i = 0; i < rowEnds.Length; i++) rowEnds[i] = float.MinValue;
+        foreach (Marker m in stack)
+        {
+            float half = Mathf.Min(m.label.preferredWidth, 220f) * 0.5f * m.rect.localScale.x;
+            float x = m.rect.anchoredPosition.x;
+            int row = 0;
+            while (row < rowEnds.Length - 1 && x - half < rowEnds[row] + 8f) row++;
+            rowEnds[row] = x + half;
+            m.label.rectTransform.anchoredPosition = new Vector2(0f, -34f - 20f * row);
         }
 
         // Crimes that ended

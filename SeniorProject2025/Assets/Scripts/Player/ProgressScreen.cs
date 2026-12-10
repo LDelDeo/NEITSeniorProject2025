@@ -124,7 +124,7 @@ public class ProgressScreen : MonoBehaviour
         RuntimeUI.Stretch(content);
 
         Image dim = RuntimeUI.Panel("Dim", content, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero,
-            new Color(0.02f, 0.03f, 0.06f, fromPause ? 0.94f : 0.86f));
+            new Color(0.02f, 0.03f, 0.06f, fromPause ? 0.97f : 0.9f));
         RuntimeUI.Stretch(dim.rectTransform); // also stops clicks reaching the pause menu
         dim.raycastTarget = fromPause;
 

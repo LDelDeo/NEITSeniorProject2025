@@ -390,8 +390,10 @@ public class UpgradeSkillTree : MonoBehaviour
         for (int b = 0; b < Branches; b++)
         {
             Branch branch = (Branch)b;
-            owned += Level(branch);
-            all += MaxLevel(branch);
+            // Count nodes, not levels: an ammo node holds ten levels
+            bool ammo = branch == Branch.Ammo;
+            owned += ammo ? Level(branch) / AmmoPerNode : Level(branch);
+            all += ammo ? (MaxLevel(branch) + AmmoPerNode - 1) / AmmoPerNode : MaxLevel(branch);
         }
         total.text = "UPGRADES  " + owned + " / " + all;
 

@@ -373,7 +373,7 @@ public class AutoTest : MonoBehaviour
         Note($"briefing: 11 s later -> step {Brief()}, card still up: {FindFirstObjectByType<FirstShift>() != null}");
 
         Time.timeScale = 3f;
-        float start = Time.time, gameLength = 5f * 60f;
+        float start = Time.time, gameLength = 12f * 60f, nextHudShot = 45f, lastCardShot = -10f; int hudShots = 0;
         var due = new Dictionary<GameObject, float>();
         var seen = new HashSet<GameObject>();
         float idle = 0f, earliestCrime = -1f;
@@ -382,8 +382,14 @@ public class AutoTest : MonoBehaviour
 
         while (Time.time - start < gameLength)
         {
+            if (Time.time - start > nextHudShot && hudShots < 10)
+            {
+                nextHudShot += 70f; hudShots++;
+                Note($"{Clock()} HUD shot 60_fresh_hud_{hudShots:00}: level {data.level}, credits {data.credits}, crimes on board {CrimesHud.Found.Count}");
+                yield return Shot("60_fresh_hud_" + hudShots.ToString("00"));
+            }
             foreach (CrimeStoppedCard card in FindObjectsByType<CrimeStoppedCard>(FindObjectsSortMode.None))
-                if (card.GetComponentInParent<Canvas>() != null && Time.time - start > 0f) card.SendMessage("Close", SendMessageOptions.DontRequireReceiver);
+                if (Time.unscaledTime - lastCardShot > 2f) card.SendMessage("Close", SendMessageOptions.DontRequireReceiver);
 
             var found = CrimesHud.Found;
             if (found.Count == 0) idle += Time.deltaTime;
@@ -415,7 +421,7 @@ public class AutoTest : MonoBehaviour
                 cleared++;
                 yield return null;
                 Note($"{Clock()} cleared {name}: +{data.credits - credBefore} credits, xp now {data.xp}/{data.xpToNextLevel}, level {data.level}");
-                if (shots < 2) { shots++; yield return Shot("53_fresh_results_" + shots); }
+                if (shots < 2) { shots++; yield return Wait(1.6f); yield return Shot("53_fresh_results_" + shots); lastCardShot = Time.unscaledTime; }
                 Destroy(crime);
                 if (data.level != lastLevel) { Note($"{Clock()} LEVEL {data.level} ({Ranks.Name(Ranks.For(data.level))}), first shift step {GameSave.GetInt("FirstShiftStep", 0)}"); lastLevel = data.level; }
             }
@@ -426,6 +432,18 @@ public class AutoTest : MonoBehaviour
         yield return Wait(1.5f);
         Note($"fresh after 15 game min: level {data.level}, xp {data.xp}/{data.xpToNextLevel}, credits {data.credits}, crimes cleared {cleared}, first crime at {Mathf.RoundToInt(earliestCrime)} s, {Mathf.RoundToInt(idle)} s with nothing on the board, first shift step {GameSave.GetInt("FirstShiftStep", 0)}");
         yield return Shot("54_fresh_end");
+
+        // Every screen a new player reaches, at the level they got to
+        PauseMenu fp = FindFirstObjectByType<PauseMenu>();
+        if (fp != null) { fp.SendMessage("Pause", SendMessageOptions.DontRequireReceiver); yield return Wait(1f); yield return Shot("70_fresh_pause"); fp.Resume(); yield return Wait(0.5f); }
+        if (LocalPlayer.Map != null) { LocalPlayer.Map.isMapOpen = true; yield return Wait(1.5f); yield return Shot("71_fresh_map"); LocalPlayer.Map.isMapOpen = false; yield return Wait(0.5f); }
+        StationScreen.Open(); yield return Wait(1f); yield return Shot("72_fresh_station"); StationScreen.Close(); yield return Wait(0.5f);
+        OfficersScreen.Open(); yield return Wait(1f); yield return Shot("73_fresh_officers"); OfficersScreen.Close(); yield return Wait(0.5f);
+        if (fp != null) fp.SendMessage("Pause", SendMessageOptions.DontRequireReceiver);
+        yield return Wait(0.3f);
+        ProgressScreen.Open(); yield return Wait(1f); yield return Shot("74_fresh_progress"); NoteCompletion("74_fresh_progress"); ProgressScreen.Close();
+        if (fp != null) fp.Resume();
+        yield return Wait(0.5f);
     }
 
 
