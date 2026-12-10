@@ -46,7 +46,7 @@ public class AutoTest : MonoBehaviour
 
     private void OnLog(string message, string stack, LogType type)
     {
-        if (type != LogType.Error && type != LogType.Exception && type != LogType.Assert)
+        if (type == LogType.Log)
             return;
         string key = type + ": " + message;
         if (errorCounts.TryGetValue(key, out int n)) { errorCounts[key] = n + 1; return; }
@@ -122,10 +122,14 @@ public class AutoTest : MonoBehaviour
         yield return Wait(0.5f);
 
         step = "progress";
+        // Opened from the pause menu, the way the CAREER button does it
+        if (pause != null) pause.SendMessage("Pause", SendMessageOptions.DontRequireReceiver);
+        yield return Wait(0.3f);
         ProgressScreen.Open();
         yield return Wait(1f);
         yield return Shot("08_progress");
         ProgressScreen.Close();
+        if (pause != null) pause.Resume();
         yield return Wait(0.5f);
 
         string[] overlays = { "CamoShop", "CarShop", "UpgradeStoreScene", "BlackJackScene", "RouletteScene", "SlotMachineScene", "RideTheBusScene" };

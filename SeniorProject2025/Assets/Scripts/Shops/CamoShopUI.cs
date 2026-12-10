@@ -119,8 +119,19 @@ public class CamoShopUI : MonoBehaviour
     {
         if (!gunMeasured)
             MeasureGun();
-        if (showcaseBaton == null)
+        // The armory scene already stands its own baton next to the gun (it's in the camo list);
+        // a second copy came out giant under the pedestal
+        if (showcaseBaton == null && !SceneHasBaton())
             BuildShowcaseBaton();
+    }
+
+    private bool SceneHasBaton()
+    {
+        if (showcaseGunRenderers != null)
+            foreach (MeshRenderer r in showcaseGunRenderers)
+                if (r != null && r.name.IndexOf("baton", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                    return true;
+        return false;
     }
 
     private void MeasureGun()
@@ -173,7 +184,7 @@ public class CamoShopUI : MonoBehaviour
         Vector3 gunSize = gunBounds.size;
         Vector3 batonLong = size.x >= size.y && size.x >= size.z ? Vector3.right : size.y >= size.z ? Vector3.up : Vector3.forward;
         Vector3 gunLong = gunSize.x >= gunSize.z ? Vector3.right : Vector3.forward;
-        copy.transform.rotation = Quaternion.FromToRotation(copy.transform.TransformDirection(batonLong), gunLong) * copy.transform.rotation;
+        copy.transform.rotation = Quaternion.FromToRotation(batonLong, gunLong) * copy.transform.rotation; // both are world axes
         bb = Measure(copy);
         float longest = Mathf.Max(bb.size.x, bb.size.y, bb.size.z);
         float want = Mathf.Max(gunSize.x, gunSize.y, gunSize.z) * 1.15f;
@@ -191,13 +202,28 @@ public class CamoShopUI : MonoBehaviour
 
     private static Bounds Measure(GameObject go)
     {
+        // From the meshes themselves: a renderer that was only just switched on can still report
+        // empty bounds, which stood the baton on end instead of laying it under the gun
         Bounds b = new Bounds(go.transform.position, Vector3.zero);
         bool any = false;
-        foreach (Renderer r in go.GetComponentsInChildren<Renderer>(true))
+        foreach (MeshFilter f in go.GetComponentsInChildren<MeshFilter>(true))
         {
-            if (!any) { b = r.bounds; any = true; }
-            else b.Encapsulate(r.bounds);
+            if (f.sharedMesh == null) continue;
+            Bounds local = f.sharedMesh.bounds;
+            for (int i = 0; i < 8; i++)
+            {
+                Vector3 corner = local.center + Vector3.Scale(local.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                Vector3 w = f.transform.TransformPoint(corner);
+                if (!any) { b = new Bounds(w, Vector3.zero); any = true; }
+                else b.Encapsulate(w);
+            }
         }
+        if (!any)
+            foreach (Renderer r in go.GetComponentsInChildren<Renderer>(true))
+            {
+                if (!any) { b = r.bounds; any = true; }
+                else b.Encapsulate(r.bounds);
+            }
         return b;
     }
 

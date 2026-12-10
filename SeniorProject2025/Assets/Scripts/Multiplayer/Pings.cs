@@ -19,7 +19,7 @@ public class Pings : MonoBehaviour
     private const float Life = 8f;
     private const float Range = 400f;
     private const float MoveSendInterval = 0.25f;
-    private static readonly string[] KindIcons = { "▼", "!", "★", "■", "+" };
+    private static readonly string[] KindIcons = { "▼", "!", "*", "■", "+" }; // no font here has a star (★ showed as an empty box)
 
     private class Ping
     {

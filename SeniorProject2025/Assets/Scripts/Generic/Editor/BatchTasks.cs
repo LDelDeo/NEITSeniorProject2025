@@ -34,6 +34,35 @@ public static class BatchTasks
         Debug.Log("[BatchTasks] City rolled and NavMesh re-baked.");
     }
 
+    /// <summary>Box colliders on plain cubes with a negative scale (mirrored) warned on every load;
+    /// a cube looks the same either way round, so make the scale positive.</summary>
+    public static void FixMirroredCubes()
+    {
+        var scene = EditorSceneManager.OpenScene(MainScene, OpenSceneMode.Single);
+        int fixedCount = 0;
+        foreach (GameObject root in scene.GetRootGameObjects())
+            foreach (BoxCollider box in root.GetComponentsInChildren<BoxCollider>(true))
+            {
+                Vector3 s = box.transform.localScale;
+                Vector3 world = box.transform.lossyScale;
+                if (world.x >= 0f && world.y >= 0f && world.z >= 0f)
+                    continue;
+                MeshFilter mf = box.GetComponent<MeshFilter>();
+                bool ownMirror = s.x < 0f || s.y < 0f || s.z < 0f; // (not one from a parent)
+                if (mf == null || mf.sharedMesh == null || mf.sharedMesh.name != "Cube" || !ownMirror)
+                {
+                    Debug.Log($"[BatchTasks] Left mirrored collider alone: {box.name} (mesh {(mf && mf.sharedMesh ? mf.sharedMesh.name : "-")}, scale {s}, world {world})");
+                    continue;
+                }
+                box.transform.localScale = new Vector3(Mathf.Abs(s.x), Mathf.Abs(s.y), Mathf.Abs(s.z));
+                fixedCount++;
+                Debug.Log($"[BatchTasks] Un-mirrored cube {box.name} ({s} -> {box.transform.localScale})");
+            }
+        EditorSceneManager.MarkSceneDirty(scene);
+        EditorSceneManager.SaveScene(scene);
+        Debug.Log($"[BatchTasks] Fixed {fixedCount} mirrored cubes");
+    }
+
     public static void BakeNavMesh()
     {
         EditorSceneManager.OpenScene(MainScene, OpenSceneMode.Single);

@@ -90,6 +90,13 @@ public static class OnlineOverlay
             foreach (GameObject root in scene.GetRootGameObjects())
                 foreach (OverlaySceneLook look in root.GetComponentsInChildren<OverlaySceneLook>(true))
                     look.Use();
+            // A scene without an EventSystem of its own uses the city's
+            bool hasEvents = false;
+            foreach (GameObject root in scene.GetRootGameObjects())
+                if (root.GetComponentInChildren<UnityEngine.EventSystems.EventSystem>(true) != null) { hasEvents = true; break; }
+            if (!hasEvents)
+                foreach (Behaviour b in switchedOff)
+                    if (b is UnityEngine.EventSystems.EventSystem && b != null) b.enabled = true;
             openScene = sceneName;
             busy = false;
 
@@ -129,7 +136,8 @@ public static class OnlineOverlay
 
     private static bool ShouldSwitchOff(Behaviour b)
     {
-        if (b is Camera || b is AudioListener || b is Canvas || b is Light)
+        // the city's EventSystem too: the scene brings its own, and two at once warned every frame
+        if (b is Camera || b is AudioListener || b is Canvas || b is Light || b is UnityEngine.EventSystems.EventSystem)
             return true;
         Type t = b.GetType();
         foreach (Type control in ControlTypes)

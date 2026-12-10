@@ -82,7 +82,8 @@ public class CompassHud : MonoBehaviour
         Camera cam = Camera.main;
         Transform me = LocalPlayer.IsInCar && LocalPlayer.Car.car != null ? LocalPlayer.Car.car.transform : LocalPlayer.Transform;
         bool show = cam != null && me != null && CrimeSpawner.Instance != null && !PauseMenu.IsPausedNow && !OnlineOverlay.IsOpen
-                    && !(LocalPlayer.Map != null && LocalPlayer.Map.isMapOpen) && !SettingsScreen.BlocksEscape && !ProgressScreen.IsOpen;
+                    && !(LocalPlayer.Map != null && LocalPlayer.Map.isMapOpen) && !SettingsScreen.BlocksEscape && !ProgressScreen.IsOpen
+                    && !StationScreen.IsOpen && !OfficersScreen.IsOpen; // it peeked out above their headers
         group.alpha = Mathf.MoveTowards(group.alpha, show ? 1f : 0f, Time.unscaledDeltaTime * 6f);
         if (cam == null || me == null)
             return;

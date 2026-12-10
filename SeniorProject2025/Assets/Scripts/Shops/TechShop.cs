@@ -108,7 +108,64 @@ public class TechShop : MonoBehaviour
         shop.headerInfo = headerInfo;
         shop.accent = accent;
         shop.Build(title, subtitle);
+        shop.StartCoroutine(shop.FrameShowcase());
         return shop;
+    }
+
+    // ---------------------------------------------------------------- Showcase framing
+
+    // The clear part of the screen: right of the list, above the details card, under the header
+    // (0-1 of the screen, from the bottom left)
+    private static readonly Rect ShowcaseArea = Rect.MinMaxRect(0.42f, 0.40f, 0.97f, 0.88f);
+
+    /// <summary>
+    /// The scenes' cameras were set up before this screen existed, so the spinning gun / car sat
+    /// behind the details card. Shift the camera's picture (not the camera, so the perspective stays
+    /// the same) to put the showcase in the clear area, and widen the view a little if it's too big.
+    /// </summary>
+    private System.Collections.IEnumerator FrameShowcase()
+    {
+        yield return null; // the shop builds its showcase in Start
+        yield return null;
+        ShowcaseSpinner spinner = null;
+        foreach (ShowcaseSpinner s in FindObjectsByType<ShowcaseSpinner>(FindObjectsSortMode.None))
+            if (s.gameObject.scene == gameObject.scene) { spinner = s; break; }
+        Camera cam = null;
+        foreach (Camera c in FindObjectsByType<Camera>(FindObjectsSortMode.None))
+            if (c.isActiveAndEnabled && c.gameObject.scene == gameObject.scene && c.targetTexture == null && (cam == null || c.depth > cam.depth))
+                cam = c;
+        if (spinner == null || cam == null || cam.orthographic)
+            yield break;
+
+        bool any = false;
+        Bounds b = default;
+        foreach (Renderer r in spinner.GetComponentsInChildren<Renderer>())
+        {
+            if (!r.enabled || r is ParticleSystemRenderer) continue;
+            if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
+        }
+        if (!any)
+            yield break;
+
+        // It spins, so use a circle around its middle as wide as its widest turn
+        Vector3 view = cam.WorldToViewportPoint(b.center);
+        if (view.z <= 0f)
+            yield break;
+        float radius = Mathf.Max(new Vector2(b.extents.x, b.extents.z).magnitude, b.extents.y);
+        float tanHalf = Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+        float tall = radius / (view.z * tanHalf);              // its height as a part of the screen
+        float wide = tall / cam.aspect;
+        float fit = Mathf.Max(tall / (ShowcaseArea.height * 0.95f), wide / (ShowcaseArea.width * 0.95f), 1f);
+        float fov = fit > 1f ? 2f * Mathf.Atan(tanHalf * fit) * Mathf.Rad2Deg : cam.fieldOfView;
+
+        // Where it lands with the new view, then how far to slide the picture
+        float k = Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad) / Mathf.Tan(fov * 0.5f * Mathf.Deg2Rad);
+        Vector2 now = new Vector2(0.5f + (view.x - 0.5f) * k, 0.5f + (view.y - 0.5f) * k);
+        Vector2 shift = ShowcaseArea.center - now;
+        Matrix4x4 m = Matrix4x4.Perspective(fov, cam.aspect, cam.nearClipPlane, cam.farClipPlane);
+        m[0, 2] = -2f * shift.x;
+        m[1, 2] = -2f * shift.y;
+        cam.projectionMatrix = m;
     }
 
     /// <summary>The scene's own shop canvas: hidden, but left in place for anything that uses it.</summary>

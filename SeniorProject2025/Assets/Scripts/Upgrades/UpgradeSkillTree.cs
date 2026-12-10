@@ -217,8 +217,10 @@ public class UpgradeSkillTree : MonoBehaviour
         rootOuter.raycastTarget = false;
         Image rootInner = RuntimeUI.Panel("Inner", rootOuter.transform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(52f, 52f), NodeDark);
         rootInner.raycastTarget = false;
-        TextMeshProUGUI star = RuntimeUI.Text("Star", root, "★", 36, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(84f, 84f));
-        star.color = Gold;
+        // A solid gold gem in the middle (the font has no star glyph: "★" showed as an empty box)
+        Image star = RuntimeUI.Panel("Star", root, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(24f, 24f), Gold);
+        star.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
+        star.raycastTarget = false;
 
         for (int b = 0; b < Branches; b++)
         {
