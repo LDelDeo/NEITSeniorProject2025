@@ -155,6 +155,7 @@ public class AutoTest : MonoBehaviour
                 lighting.TimeOfDay = times[i];
                 yield return Wait(1.5f);
                 yield return Shot("30_" + i + "_" + names[i]);
+                Note(names[i] + ": " + NightLife.Summary);
                 Note(names[i] + ": sun " + (sunLight != null ? sunLight.color + " x" + sunLight.intensity + " dir " + sunLight.transform.forward : "-") + ", ambient sky " + RenderSettings.ambientSkyColor + " eq " + RenderSettings.ambientEquatorColor + " ground " + RenderSettings.ambientGroundColor + " mode " + RenderSettings.ambientMode);
             }
             lighting.TimeOfDay = was;

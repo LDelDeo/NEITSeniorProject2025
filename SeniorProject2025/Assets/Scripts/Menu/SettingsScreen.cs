@@ -333,6 +333,8 @@ public class SettingsScreen : MonoBehaviour
         Header("EFFECTS");
         ToggleRow("Post-Processing", GameSettings.PostProcessing);
         ToggleRow("Motion Blur", GameSettings.MotionBlur);
+        ToggleRow("Ambient Occlusion", GameSettings.AmbientOcclusion);
+        ToggleRow("Bloom", GameSettings.Bloom);
     }
 
     // After a graphics row changes by hand, the preset row reads "Custom"

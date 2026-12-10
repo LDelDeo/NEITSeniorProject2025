@@ -4,6 +4,8 @@ using System.Collections.Generic;
 [ExecuteAlways]
 public class LightingManager : MonoBehaviour
 {
+    /// <summary>0 in full daylight, 1 at night (eases through dusk and dawn).</summary>
+    public static float NightAmount;
     [Header("Lighting Settings")]
     [SerializeField] private Light DirectionalLight;
     [SerializeField] private LightingPreset Preset;
@@ -135,6 +137,7 @@ public class LightingManager : MonoBehaviour
         float elevation = sunPos.y; // -1..1
 
         float day = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.12f, 0.30f, elevation));
+        NightAmount = 1f - day; // read by NightLife (lit glass, lamps, headlights)
         float dusk = Mathf.Clamp01(1f - Mathf.Abs(elevation - 0.04f) / 0.28f);
 
         // Fog takes the sky's colour so the far edge melts into it instead of a flat grey

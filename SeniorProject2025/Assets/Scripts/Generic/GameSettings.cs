@@ -40,6 +40,8 @@ public static class GameSettings
     public const string Anisotropic = "Set_Aniso";
     public const string PostProcessing = "Set_PostFX";
     public const string MotionBlur = "Set_MotionBlur";
+    public const string AmbientOcclusion = "Set_AO";
+    public const string Bloom = "Set_Bloom";
     // Audio
     public const string MuteInBackground = "Set_MuteBG";
     // Controls
@@ -57,7 +59,7 @@ public static class GameSettings
         { WindowMode, 1 }, { ResWidth, 0 }, { ResHeight, 0 }, { VSync, 0 }, { FrameCap, 7 },
         { FieldOfView, BaseFov }, { Brightness, 0 }, { ShowFps, 1 },
         { Preset, 4 }, { RenderScale, 1 }, { AntiAliasing, 0 }, { Shadows, 2 }, { ShadowDistance, 70 },
-        { DrawDistance, 450 }, { Textures, 0 }, { Anisotropic, 1 }, { PostProcessing, 1 }, { MotionBlur, 1 },
+        { DrawDistance, 450 }, { Textures, 0 }, { Anisotropic, 1 }, { PostProcessing, 1 }, { MotionBlur, 1 }, { AmbientOcclusion, 1 }, { Bloom, 1 },
         { MuteInBackground, 0 },
         { InvertY, 0 }, { CameraShake, 1 }, { HeadBob, 1 },
         { Crosshair, 1 }, { CrosshairSize, 1 }, { Nameplates, 1 }, { Chat, 1 },
@@ -85,12 +87,12 @@ public static class GameSettings
     // What each preset sets: render scale, AA, shadows, shadow distance, draw distance, textures, anisotropic
     private static readonly float[][] PresetValues =
     {
-        new float[] { 0.7f,  0, 1, 25, 300,  1, 0 }, // Low
-        new float[] { 0.85f, 1, 2, 40, 400,  0, 1 }, // Medium
-        new float[] { 1f,    2, 2, 70, 450,  0, 1 }, // High
-        new float[] { 1f,    4, 3, 110, 700, 0, 2 }, // Ultra
+        new float[] { 0.7f,  0, 1, 25, 300,  1, 0, 0 }, // Low
+        new float[] { 0.85f, 1, 2, 40, 400,  0, 1, 1 }, // Medium
+        new float[] { 1f,    2, 2, 70, 450,  0, 1, 1 }, // High
+        new float[] { 1f,    4, 3, 110, 700, 0, 2, 1 }, // Ultra
     };
-    private static readonly string[] PresetKeys = { RenderScale, AntiAliasing, Shadows, ShadowDistance, DrawDistance, Textures, Anisotropic };
+    private static readonly string[] PresetKeys = { RenderScale, AntiAliasing, Shadows, ShadowDistance, DrawDistance, Textures, Anisotropic, AmbientOcclusion };
 
     // ---------------------------------------------------------------- Reading
 
@@ -140,6 +142,7 @@ public static class GameSettings
             case ShadowDistance:
             case Textures:
             case Anisotropic:
+            case AmbientOcclusion:
                 ApplyQuality();
                 break;
             case DrawDistance:
@@ -147,6 +150,7 @@ public static class GameSettings
                 break;
             case Brightness:
             case MotionBlur:
+            case Bloom:
                 ApplyVolume();
                 break;
             case MuteInBackground:
@@ -290,6 +294,34 @@ public static class GameSettings
         asset.shadowCascadeCount = cascades;
         if (cascades == 3) asset.cascade3Split = new Vector2(0.12f, 0.35f);
         if (cascades == 4) asset.cascade4Split = new Vector3(0.07f, 0.18f, 0.42f);
+
+        SetAmbientOcclusion(On(AmbientOcclusion));
+    }
+
+    // -------- Ambient occlusion (the SSAO feature on the renderer; soft contact shadows in corners)
+
+    private static readonly List<ScriptableRendererFeature> aoFeatures = new List<ScriptableRendererFeature>();
+    private static readonly List<bool> aoOriginal = new List<bool>();
+
+    private static void SetAmbientOcclusion(bool on)
+    {
+        if (aoFeatures.Count == 0)
+        {
+            var field = typeof(UniversalRenderPipelineAsset).GetField("m_RendererDataList",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            if (field?.GetValue(Pipeline) is ScriptableRendererData[] list)
+                foreach (ScriptableRendererData data in list)
+                    if (data != null)
+                        foreach (ScriptableRendererFeature feature in data.rendererFeatures)
+                            if (feature != null && feature.GetType().Name == "ScreenSpaceAmbientOcclusion")
+                            {
+                                aoFeatures.Add(feature);
+                                aoOriginal.Add(feature.isActive);
+                            }
+        }
+        for (int i = 0; i < aoFeatures.Count; i++)
+            if (aoFeatures[i] != null)
+                aoFeatures[i].SetActive(on && aoOriginal[i]);
     }
 
     private static void RestorePipelineAsset()
@@ -305,6 +337,9 @@ public static class GameSettings
         asset.shadowCascadeCount = originalCascades;
         asset.cascade4Split = originalSplit4;
         asset.cascade3Split = originalSplit3;
+        for (int i = 0; i < aoFeatures.Count; i++)
+            if (aoFeatures[i] != null)
+                aoFeatures[i].SetActive(aoOriginal[i]);
 #endif
     }
 
@@ -313,6 +348,7 @@ public static class GameSettings
     private static Volume volume;
     private static ColorAdjustments colorAdjustments;
     private static UnityEngine.Rendering.Universal.MotionBlur motionBlur;
+    private static UnityEngine.Rendering.Universal.Bloom bloom;
 
     public static void ApplyVolume()
     {
@@ -327,7 +363,11 @@ public static class GameSettings
             volume.profile = profile;
             colorAdjustments = profile.Add<ColorAdjustments>(false);
             motionBlur = profile.Add<UnityEngine.Rendering.Universal.MotionBlur>(false);
+            bloom = profile.Add<UnityEngine.Rendering.Universal.Bloom>(false);
         }
+
+        bloom.active = !On(Bloom); // on: leave the scene's bloom alone
+        bloom.intensity.Override(0f);
 
         float brightness = Get(Brightness);
         colorAdjustments.active = Mathf.Abs(brightness) > 0.01f; // off: the scene's own look
