@@ -35,6 +35,9 @@ public class LightingManager : MonoBehaviour
     private static readonly Color OvercastSky = new Color(0.60f, 0.63f, 0.66f);
     private static readonly Color HighSun = new Color(1f, 0.94f, 0.82f);
     private static readonly Color LowSun = new Color(1f, 0.68f, 0.44f);
+    private const float SunIntensity = 1.9f;
+    private static readonly Color MoonLight = new Color(0.62f, 0.72f, 1f);
+    private const float MoonIntensity = 0.35f;
     private float overcast;
 
     private const float PointLightNightIntensity = 2f;
@@ -140,37 +143,62 @@ public class LightingManager : MonoBehaviour
         sky = Color.Lerp(sky, OvercastSky * Mathf.Lerp(0.3f, 1f, day), overcast * 0.75f);
         RenderSettings.fogColor = sky;
 
-        // Ambient: the preset's colour, a touch brighter and sky-tinted during the day
-        Color ambient = Preset.AmbientColor.Evaluate(timePercent);
-        Color tinted = Color.Lerp(ambient, sky, 0.3f) * 1.08f;
-        ambient = Color.Lerp(ambient, tinted, day);
-        float grey = ambient.grayscale;
-        ambient = Color.Lerp(ambient, new Color(grey, grey, grey), overcast * 0.4f);
-        ambient.a = 1f;
-
-        // Three-colour ambient instead of one flat colour: tops of things catch the sky, sides get the
-        // plain ambient, and undersides/overhangs go a warm dark, so shapes read even in shadow
+        // The light is split into a strong warm sun and a softer fill (ambient). The old preset had the
+        // fill brighter than the sun, so every side of a building came out the same and shadows barely
+        // showed: everything looked flat, and night looked like a grey day.
+        //
+        // Fill: three colours (sky above, plain to the sides, a warm dark below), so overhangs and
+        // undersides read. Day is a soft sky blue, dusk goes warm, night is a dark navy.
+        Color dayTop = new Color(0.64f, 0.72f, 0.84f), dayMid = new Color(0.60f, 0.61f, 0.64f), dayLow = new Color(0.34f, 0.31f, 0.27f);
+        Color duskTop = new Color(0.52f, 0.45f, 0.50f), duskMid = new Color(0.50f, 0.40f, 0.36f), duskLow = new Color(0.24f, 0.19f, 0.16f);
+        Color nightTop = new Color(0.13f, 0.17f, 0.30f), nightMid = new Color(0.12f, 0.14f, 0.23f), nightLow = new Color(0.05f, 0.05f, 0.07f);
+        Color top = Color.Lerp(Color.Lerp(nightTop, dayTop, day), duskTop, dusk * 0.6f);
+        Color mid = Color.Lerp(Color.Lerp(nightMid, dayMid, day), duskMid, dusk * 0.6f);
+        Color low = Color.Lerp(Color.Lerp(nightLow, dayLow, day), duskLow, dusk * 0.6f);
+        // Clouds: no direct sun, so the fill brightens a little and loses its colour
+        float lift = 1f + 0.35f * overcast * day;
+        top = Color.Lerp(top, Grey(top), overcast * 0.5f) * lift;
+        mid = Color.Lerp(mid, Grey(mid), overcast * 0.5f) * lift;
+        low *= lift;
+        top.a = mid.a = low.a = 1f;
         RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
-        Color top = Color.Lerp(ambient, sky, 0.45f) * 1.18f;
-        Color ground = new Color(ambient.r * 0.62f, ambient.g * 0.55f, ambient.b * 0.48f);
-        top.a = ground.a = 1f;
         RenderSettings.ambientSkyColor = top;
-        RenderSettings.ambientEquatorColor = ambient;
-        RenderSettings.ambientGroundColor = ground;
+        RenderSettings.ambientEquatorColor = mid;
+        RenderSettings.ambientGroundColor = low;
+        RenderSettings.ambientLight = mid;
 
         TintSky(sky, day, overcast);
 
         if (DirectionalLight != null)
         {
-            // Warm sun, orange near the horizon, dimmer and softer-shadowed when it's cloudy
-            float strength = Preset.DirectionalColor.Evaluate(timePercent).maxColorComponent * 1.15f;
-            Color warm = Color.Lerp(LowSun, HighSun, Mathf.InverseLerp(0.05f, 0.5f, elevation));
-            Color sun = warm * strength * Mathf.Lerp(1f, 0.55f, overcast);
-            sun.a = 1f;
-            DirectionalLight.color = sun;
-            DirectionalLight.shadowStrength = Mathf.Lerp(0.82f, 0.45f, overcast);
-            DirectionalLight.transform.rotation = Quaternion.LookRotation(-sunPos, Vector3.up);
+            if (elevation > -0.05f)
+            {
+                // Sun: warm white high up, orange near the horizon, fading out as it sets
+                Color warm = Color.Lerp(LowSun, HighSun, Mathf.InverseLerp(0.05f, 0.5f, elevation));
+                float strength = SunIntensity * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.05f, 0.18f, elevation));
+                DirectionalLight.color = warm;
+                DirectionalLight.intensity = strength * Mathf.Lerp(1f, 0.4f, overcast);
+                DirectionalLight.shadowStrength = Mathf.Lerp(0.9f, 0.4f, overcast);
+                DirectionalLight.transform.rotation = Quaternion.LookRotation(-sunPos, Vector3.up);
+            }
+            else
+            {
+                // Moon: the same light from the opposite side of the sky, cool and faint, soft shadows
+                Vector3 moonPos = -sunPos;
+                moonPos.y = Mathf.Max(moonPos.y, 0.35f);
+                float rise = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.05f, -0.2f, elevation));
+                DirectionalLight.color = MoonLight;
+                DirectionalLight.intensity = MoonIntensity * rise * Mathf.Lerp(1f, 0.5f, overcast);
+                DirectionalLight.shadowStrength = 0.6f;
+                DirectionalLight.transform.rotation = Quaternion.LookRotation(-moonPos.normalized, Vector3.up);
+            }
         }
+    }
+
+    private static Color Grey(Color c)
+    {
+        float g = c.grayscale;
+        return new Color(g, g, g, 1f);
     }
 
     private Material skyMaterial;

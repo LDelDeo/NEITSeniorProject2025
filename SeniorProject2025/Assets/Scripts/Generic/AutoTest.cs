@@ -95,6 +95,34 @@ public class AutoTest : MonoBehaviour
                 yield return Shot("03_look_" + i);
             }
 
+        // The same street at four times of day, for judging the lighting
+        LightingManager lighting = FindFirstObjectByType<LightingManager>();
+        if (me != null && lighting != null)
+        {
+            float was = lighting.TimeOfDay;
+            Camera mc = Camera.main;
+            var mcd = mc != null ? mc.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>() : null;
+            var urp = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset;
+            Light sunLight = RenderSettings.sun;
+            Note("shadows: camera " + (mc != null ? mc.name : "none") + " renderShadows=" + (mcd != null ? mcd.renderShadows.ToString() : "no data")
+                 + ", pipeline " + (urp != null ? urp.name + " dist " + urp.shadowDistance + " cascades " + urp.shadowCascadeCount : "none")
+                 + ", sun " + (sunLight != null ? sunLight.name + " " + sunLight.shadows + " strength " + sunLight.shadowStrength + " enabled " + sunLight.isActiveAndEnabled : "none")
+                 + ", quality " + QualitySettings.names[QualitySettings.GetQualityLevel()] + " shadows " + QualitySettings.shadows);
+            me.Rotate(0f, 240f, 0f);
+            float[] times = { 0.3f, 0.5f, 0.72f, 0.92f };
+            string[] names = { "morning", "noon", "dusk", "night" };
+            for (int i = 0; i < times.Length; i++)
+            {
+                lighting.TimeOfDay = times[i];
+                yield return Wait(1.5f);
+                yield return Shot("30_" + i + "_" + names[i]);
+                Note(names[i] + ": sun " + (sunLight != null ? sunLight.color + " x" + sunLight.intensity + " dir " + sunLight.transform.forward : "-") + ", ambient sky " + RenderSettings.ambientSkyColor + " eq " + RenderSettings.ambientEquatorColor + " ground " + RenderSettings.ambientGroundColor + " mode " + RenderSettings.ambientMode);
+            }
+            lighting.TimeOfDay = was;
+            me.Rotate(0f, 120f, 0f);
+            yield return Wait(0.5f);
+        }
+
         step = "pause";
         PauseMenu pause = FindFirstObjectByType<PauseMenu>();
         if (pause != null)
