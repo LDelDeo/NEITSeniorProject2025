@@ -102,7 +102,7 @@ public class EnemyLook : MonoBehaviour
             head = anim.GetBoneTransform(HumanBodyBones.Head);
         if (head == null)
             foreach (Transform t in GetComponentsInChildren<Transform>(true))
-                if (t.name == "Head" || t.name.EndsWith("_Head") || t.name.EndsWith(":Head")) { head = t; break; }
+                if ((t.name == "Head" || t.name.EndsWith("_Head") || t.name.EndsWith(":Head")) && !t.name.Contains("Ctrl")) { head = t; break; }
         if (head == null)
             return;
 

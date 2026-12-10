@@ -633,6 +633,14 @@ Made in the cloud without Unity, so not compiled or run yet.
   head itself. Weapon rays also ignore trigger colliders (crime zones, the goblin's catch radius),
   which used to swallow shots because Physics "Queries Hit Triggers" is on. Orcs keep their own
   check. (BodyFit.Test, FPShooting.GunRaycast / MeleeRaycast)
+- Hitboxes far from the body (the real cause): the melee elf and drug dealer models (and some
+  pedestrians) carry an unused control rig next to the real skeleton ("QuickRigCharacter_Ctrl_Hips",
+  listed first in the file), sitting metres away. BodyFit matched bones by name and fitted the hit
+  capsule to that rig, so it ended up nowhere near the model. Bones now come from the skeleton
+  the visible mesh is skinned to, and anything named "Ctrl" is skipped (also for headshots and
+  the elf's eyes). The capsule is also moved onto the body a few times a second while the enemy is
+  on screen, so it follows lunges and crouches. The first enemy of each kind logs "BodyFit ..." in
+  the Console with the old and new capsule.
 - District music hiccup: the four district ambiance loops and the rain were "Decompress On Load"
   with no preload, so the first time you entered a district the whole MP3 (up to 7 MB) was
   decoded on the main thread. They now stream and load in the background, like the music.

@@ -725,7 +725,7 @@ public class FPShooting : MonoBehaviour
         foreach (Transform t in root.GetComponentsInChildren<Transform>())
         {
             string n = t.name;
-            if (n == name || n.EndsWith("_" + name) || n.EndsWith(":" + name))
+            if ((n == name || n.EndsWith("_" + name) || n.EndsWith(":" + name)) && !n.Contains("Ctrl")) // not the unused control rig
             {
                 bone = t;
                 return true;

@@ -112,6 +112,17 @@ public class BodyFit : MonoBehaviour
 
         FindLimbs(anim, height);
 
+        // What the capsule needs to follow the animation from now on
+        fitted = capsule;
+        fitHips = hips;
+        fitHead = head;
+        fitLeftFoot = leftFoot;
+        fitRightFoot = rightFoot;
+        topOffset = top - headP.y;
+        bottomOffset = feet ? bottom - footY : 0f;
+        fitRadius = radius;
+        visibleCheck = anim.GetComponentsInChildren<Renderer>();
+
         capsule.direction = 1;
         capsule.center = centre;
         capsule.height = height;
@@ -258,12 +269,55 @@ public class BodyFit : MonoBehaviour
             if (t != null)
                 return t;
         }
-        foreach (Transform t in anim.GetComponentsInChildren<Transform>(true))
+        // The skeleton the visible mesh is actually skinned to first. The elf, goblin and human
+        // models also carry an unused control rig ("..._Ctrl_Hips", "Elf6_Ctrl:Head") that sits
+        // elsewhere and never moves; matching those by name put the hit box nowhere near the body.
+        foreach (SkinnedMeshRenderer r in anim.GetComponentsInChildren<SkinnedMeshRenderer>())
         {
-            string n = t.name;
-            if (n == boneName || n.EndsWith("_" + boneName) || n.EndsWith(":" + boneName))
-                return t;
+            if (!r.enabled || r.bones == null)
+                continue;
+            foreach (Transform t in r.bones)
+                if (t != null && IsBone(t.name, boneName))
+                    return t;
         }
+        foreach (Transform t in anim.GetComponentsInChildren<Transform>(true))
+            if (IsBone(t.name, boneName))
+                return t;
         return null;
+    }
+
+    private static bool IsBone(string n, string boneName) =>
+        (n == boneName || n.EndsWith("_" + boneName) || n.EndsWith(":" + boneName)) && !n.Contains("Ctrl");
+
+    // ---------------------------------------------------------------- Following the animation
+    // The capsule is moved onto the body a few times a second, so a lunge, a crouch or a knock-back
+    // pose doesn't leave the hit box behind.
+
+    private CapsuleCollider fitted;
+    private Transform fitHips, fitHead, fitLeftFoot, fitRightFoot;
+    private float topOffset, bottomOffset, fitRadius, nextRefit;
+    private Renderer[] visibleCheck;
+
+    private void LateUpdate()
+    {
+        if (fitted == null || fitHips == null || fitHead == null || !fitted.enabled || Time.time < nextRefit)
+            return;
+        nextRefit = Time.time + 0.15f;
+        bool seen = false;
+        foreach (Renderer r in visibleCheck)
+            if (r != null && r.isVisible) { seen = true; break; }
+        if (!seen)
+            return; // nobody can aim at it; the bones aren't being posed off screen anyway
+
+        Vector3 hipP = transform.InverseTransformPoint(fitHips.position);
+        Vector3 headP = transform.InverseTransformPoint(fitHead.position);
+        float footY = float.MaxValue;
+        if (fitLeftFoot != null) footY = Mathf.Min(footY, transform.InverseTransformPoint(fitLeftFoot.position).y);
+        if (fitRightFoot != null) footY = Mathf.Min(footY, transform.InverseTransformPoint(fitRightFoot.position).y);
+        float top = headP.y + topOffset;
+        float bottom = footY < float.MaxValue ? footY + bottomOffset : fitted.center.y - fitted.height * 0.5f;
+        float height = Mathf.Max(top - bottom, fitRadius * 2f);
+        fitted.center = new Vector3((hipP.x + headP.x) * 0.5f, bottom + height * 0.5f, (hipP.z + headP.z) * 0.5f);
+        fitted.height = height;
     }
 }
