@@ -69,6 +69,12 @@ public class AutoTest : MonoBehaviour
         yield return Shot("01b_menu_flyover");
         yield return Wait(20f);
         yield return Shot("01c_menu_flyover");
+        // Around the rest of the lap, to catch the camera running into buildings
+        for (int i = 0; i < 4; i++)
+        {
+            yield return Wait(25f);
+            yield return Shot("01" + (char)('d' + i) + "_menu_flyover");
+        }
 
         step = "load city";
         LoadingScreenManager.Load(MultiplayerSession.GameScene);
