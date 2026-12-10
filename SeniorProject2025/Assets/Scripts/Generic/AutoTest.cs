@@ -102,6 +102,7 @@ public class AutoTest : MonoBehaviour
 
         yield return Wait(4f);
         yield return Shot("01_menu");
+        NoteCompletion("01_menu");
         Note("menu flyover running: " + (FindFirstObjectByType<MenuFlyover>() != null) + ", camera at " + (Camera.main != null ? Camera.main.transform.position.ToString() : "no main camera"));
         yield return Wait(8f);
         yield return Shot("01b_menu_flyover");
@@ -206,6 +207,7 @@ public class AutoTest : MonoBehaviour
         ProgressScreen.Open();
         yield return Wait(1f);
         yield return Shot("08_progress");
+        NoteCompletion("08_progress");
         ProgressScreen.Close();
         if (pause != null) pause.Resume();
         yield return Wait(0.5f);
@@ -619,6 +621,13 @@ public class AutoTest : MonoBehaviour
         }
         Destroy(go);
         Note("loading shots: saved " + spots.Length + " to " + dir);
+    }
+
+    private void NoteCompletion(string where)
+    {
+        var sb = new StringBuilder("completion at " + where + ": " + Completion.Percent() + "% =");
+        foreach (var p in Completion.Parts()) sb.Append(" " + p.name + " " + p.have + "/" + p.of + ";");
+        Note(sb.ToString());
     }
 
     private static float ShowcaseGround(Vector3 p)

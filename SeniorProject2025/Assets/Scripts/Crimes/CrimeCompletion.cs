@@ -87,6 +87,7 @@ public class CrimeCompletion : MonoBehaviour
             return;
         }
 
+        if (!Incorrect && crime != null) Completion.MarkCleared(CrimeName(crime, tier)); // save completion: every crime type once
         ShiftStats.Crimes++;
         if (!Incorrect && tier <= 2)
             ShiftStats.Arrests++;

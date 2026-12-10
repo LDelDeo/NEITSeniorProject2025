@@ -79,6 +79,9 @@ public class MainMenuStyle : MonoBehaviour
             Station.Names[Mathf.Clamp(station, 1, Station.Names.Length - 1)].ToUpperInvariant(), 18,
             new Vector2(0f, 1f), new Vector2(200f, -94f), new Vector2(360f, 26f), TextAlignmentOptions.Left);
         stationText.color = new Color(1f, 1f, 1f, 0.7f);
+        TextMeshProUGUI complete = RuntimeUI.Text("Completion", card.transform, Completion.Percent() + "% COMPLETE", 18,
+            new Vector2(1f, 1f), new Vector2(-110f, -94f), new Vector2(200f, 26f), TextAlignmentOptions.Right);
+        complete.color = Gold;
 
         CanvasGroup g = canvas.gameObject.AddComponent<CanvasGroup>();
         StartCoroutine(FadeIn(g, (RectTransform)card.transform));

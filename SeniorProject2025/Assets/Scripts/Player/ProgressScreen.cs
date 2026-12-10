@@ -146,6 +146,8 @@ public class ProgressScreen : MonoBehaviour
             RuntimeUI.Text("XPText", content, data.xp + " / " + data.xpToNextLevel + " XP to level " + (level + 1), 20,
                 new Vector2(0.5f, 1f), new Vector2(0f, -192f), new Vector2(700f, 30f)).color = new Color(1f, 1f, 1f, 0.7f);
 
+        BuildCompletion();
+
         BuildRanks(Column("RANKS", -580f), level, rank);
         BuildCrimes(Column("CRIME UNLOCKS", 0f), level);
         BuildPerks(Column("YOUR PERKS", 580f), level, rank);
@@ -159,6 +161,48 @@ public class ProgressScreen : MonoBehaviour
         else
             RuntimeUI.Text("Close", content, "[" + GameInput.Label(GameAction.Progress) + "]  CLOSE", 24, new Vector2(0.5f, 0f), new Vector2(0f, 64f), new Vector2(400f, 40f))
                 .color = new Color(1f, 1f, 1f, 0.7f);
+    }
+
+    // Save completion, top right: the total and what goes into it
+    private void BuildCompletion()
+    {
+        if (MultiplayerSession.IsOnline) return; // single player saves only
+        var parts = Completion.Parts();
+        int percent = Completion.Percent();
+
+        // Top right, above the YOUR PERKS column: the total, then the parts in two columns
+        const float W = 560f, H = 190f;
+        Image card = RuntimeUI.Panel("Completion", content, new Vector2(1f, 1f), new Vector2(-20f - W / 2f, -20f - H / 2f), new Vector2(W, H), RuntimeUI.PanelColor);
+        card.raycastTarget = false;
+        RuntimeUI.Panel("Stripe", card.transform, new Vector2(0f, 0.5f), new Vector2(3f, 0f), new Vector2(6f, H), Gold).raycastTarget = false;
+        TextMeshProUGUI head = RuntimeUI.Text("Head", card.transform, "GAME COMPLETION", 20, new Vector2(0f, 1f), new Vector2(150f, -26f), new Vector2(260f, 28f), TextAlignmentOptions.Left);
+        head.color = new Color(1f, 1f, 1f, 0.7f);
+        TextMeshProUGUI total = RuntimeUI.Text("Percent", card.transform, percent + "%", 40, new Vector2(1f, 1f), new Vector2(-80f, -30f), new Vector2(130f, 46f), TextAlignmentOptions.Right);
+        total.color = Gold;
+        total.fontStyle = FontStyles.Bold;
+        Image back = RuntimeUI.Panel("Bar", card.transform, new Vector2(0.5f, 1f), new Vector2(0f, -62f), new Vector2(W - 44f, 6f), new Color(1f, 1f, 1f, 0.12f));
+        back.raycastTarget = false;
+        Image fill = RuntimeUI.Panel("Fill", back.transform, new Vector2(0f, 0.5f), Vector2.zero, new Vector2((W - 44f) * percent / 100f, 6f), Gold);
+        fill.rectTransform.pivot = new Vector2(0f, 0.5f);
+        fill.raycastTarget = false;
+
+        int half = (parts.Count + 1) / 2;
+        for (int col = 0; col < 2; col++)
+        {
+            var sb = new System.Text.StringBuilder();
+            for (int i = col * half; i < Mathf.Min(parts.Count, (col + 1) * half); i++)
+            {
+                var p = parts[i];
+                string count = p.name == "Skill tree" ? p.have + "%" : p.have + "/" + p.of;
+                string c = p.Fraction >= 1f ? "#7CF29A" : "#FFFFFF";
+                sb.Append("<color=").Append(c).Append(">").Append(p.name).Append("<pos=80%>").Append(count).Append("</color>\n");
+            }
+            TextMeshProUGUI list = RuntimeUI.Text("Parts" + col, card.transform, sb.ToString(), 18, new Vector2(0f, 1f),
+                new Vector2(24f + 128f + col * 262f, -128f), new Vector2(256f, 110f), TextAlignmentOptions.TopLeft);
+            list.richText = true;
+            list.color = new Color(1f, 1f, 1f, 0.8f);
+            list.lineSpacing = -14f;
+        }
     }
 
     private RectTransform Column(string heading, float x)
