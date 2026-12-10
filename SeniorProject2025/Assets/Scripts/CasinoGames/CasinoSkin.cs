@@ -48,7 +48,7 @@ public class CasinoSkin : MonoBehaviour
 
         BlackjackManager bj = FindFirstObjectByType<BlackjackManager>();
         Roulette roulette = FindFirstObjectByType<Roulette>();
-        SlotManager slots = FindFirstObjectByType<SlotManager>();
+        SlotMachineManager slots = FindFirstObjectByType<SlotMachineManager>();
         RideTheBusGameManager bus = FindFirstObjectByType<RideTheBusGameManager>();
         if (bj == null && roulette == null && slots == null && bus == null)
             return;
