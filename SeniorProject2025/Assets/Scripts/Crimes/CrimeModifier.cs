@@ -27,7 +27,7 @@ public class CrimeModifier : MonoBehaviour
 
     private static readonly string[] EnemyTypes = { "MeleeOrcEnemy", "RangedOrcEnemy", "MeleeHumanEnemy", "RangedHumanEnemy" };
 
-    /// <summary>Roll a twist for a fresh crime (about 4 in 10 get one). Same seed, same twist.</summary>
+    /// <summary>Roll a twist for a fresh crime (about 4 in 10 get one, 2 in 10 of the easy Tier I ones). Same seed, same twist.</summary>
     public static void Roll(GameObject crime, string key, int tier, int seed)
     {
         if (crime == null)
@@ -37,7 +37,7 @@ public class CrimeModifier : MonoBehaviour
         bool fight = !pursuit && tier >= 2; // crimes with suspects to put down
 
         Kind k = Kind.None;
-        if (rng.NextDouble() < 0.4 && GameSave.GetInt("FirstShiftStep", 0) >= 99) // none during the first-shift briefing
+        if (rng.NextDouble() < (tier <= 1 ? 0.2 : 0.4) && GameSave.GetInt("FirstShiftStep", 0) >= 99) // none during the first-shift briefing
         {
             var options = new List<Kind> { Kind.Rush };
             if (pursuit) options.Add(Kind.Swift);
@@ -130,7 +130,11 @@ public class CrimeModifier : MonoBehaviour
     {
         startTime = Time.time;
         if (kind == Kind.Rush && LocalPlayer.Transform != null)
-            timeLimit += Vector3.Distance(LocalPlayer.Transform.position, transform.position) / 7f; // fair for far-off calls
+        {
+            float away = Vector3.Distance(LocalPlayer.Transform.position, transform.position);
+            if (away < 60f) { kind = Kind.None; Destroy(this); return; } // right next to you: no race to win
+            timeLimit += away / 7f; // fair for far-off calls
+        }
         if (kind == Kind.Swift)
         {
             PursuitCrime p = GetComponent<PursuitCrime>();

@@ -29,6 +29,7 @@ public class ChatBox : MonoBehaviour
     private Canvas canvas;
     private TMP_InputField field;
     private RectTransform linesRoot;
+    private CanvasGroup linesGroup;   // hides lines without deactivating them (TMP needs an active parent)
     private bool typing;
     private int openedFrame;
     private bool openedWithT;
@@ -54,6 +55,9 @@ public class ChatBox : MonoBehaviour
         Vector2 bottomLeft = new Vector2(0f, 0f);
         linesRoot = RuntimeUI.Rect("Lines", canvas.transform, bottomLeft, new Vector2(340f, 350f), new Vector2(640f, 300f));
         linesRoot.pivot = new Vector2(0.5f, 0f);
+        linesGroup = linesRoot.gameObject.AddComponent<CanvasGroup>();
+        linesGroup.interactable = false;
+        linesGroup.blocksRaycasts = false;
 
         field = RuntimeUI.InputField("ChatInput", canvas.transform, "Say something... (Enter to send)", bottomLeft,
             new Vector2(340f, 310f), new Vector2(640f, 54f), MaxChars);
@@ -97,8 +101,7 @@ public class ChatBox : MonoBehaviour
         if (!typing && (StationScreen.IsOpen || OfficersScreen.IsOpen || ProgressScreen.IsOpen || SettingsScreen.IsOpen
             || PauseMenu.IsPausedNow || CrimeStoppedCard.AnyOpen || (LocalPlayer.Map != null && LocalPlayer.Map.isMapOpen)))
             show = false;
-        if (linesRoot.gameObject.activeSelf != show)
-            linesRoot.gameObject.SetActive(show);
+        linesGroup.alpha = show ? 1f : 0f;
 
         FadeLines();
     }

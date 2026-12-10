@@ -35,7 +35,7 @@ public static class Districts
     public const float DriftPerMinute = 1f;
     public const float OpenCrimeGrace = 180f; // after this long, a crime left sitting starts adding Heat
     public const float OpenCrimePerMinute = 1f;
-    public static readonly float[] ClearHeat = { 0f, 6f, 10f, 16f }; // by tier
+    public static readonly float[] ClearHeat = { 0f, 4f, 7f, 12f }; // by tier (was 6/10/16: Hannara cleaned up in about 6 minutes)
     public static readonly int[] CleanedUpBonus = { 400, 800, 1500, 2500 };
 
     // ---------------------------------------------------------------- State (host / single player)
