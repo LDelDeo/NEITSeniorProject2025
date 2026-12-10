@@ -2,6 +2,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -588,7 +589,39 @@ public class AutoTest : MonoBehaviour
             ("08_morning_suburbs", 0.30f, new Vector3(70f, 0f, 70f), 35f, new Vector3(0f, 0f, -30f), 0f),
             ("09_uptown_night", 0.93f, new Vector3(70f, 0f, -170f), 5f, new Vector3(-40f, 0f, -250f), 8f),
             ("10_industrial_sunset", 0.73f, new Vector3(260f, 0f, -60f), 25f, new Vector3(380f, 0f, 60f), 0f),
-        };
+        }.ToList();
+
+        // New angles: each district from a high corner and from a lower pass, at different times of day,
+        // placed from the district's own trigger zones so they land on the right part of the city
+        string[] tags = { "suburbsTrigger", "hoodTrigger", "richTrigger", "industrialTrigger" };
+        string[] names = { "suburbs", "hood", "uptown", "industrial" };
+        float[] highTime = { 0.27f, 0.69f, 0.31f, 0.52f };
+        float[] lowTime = { 0.72f, 0.92f, 0.95f, 0.36f };
+        Vector3[] corner = { new Vector3(1f, 0f, 1f), new Vector3(-1f, 0f, 1f), new Vector3(1f, 0f, -1f), new Vector3(-1f, 0f, -1f) };
+        float[] lowHeight = { 18f, 18f, 18f, 34f };
+        var zones = new List<(Vector3 mid, Vector3 ext)>();
+        int n = 11;
+        for (int d = 0; d < tags.Length; d++)
+        {
+            Bounds? zone = null;
+            GameObject[] found;
+            try { found = GameObject.FindGameObjectsWithTag(tags[d]); } catch { continue; }
+            foreach (GameObject t in found)
+                foreach (Collider c in t.GetComponentsInChildren<Collider>(true))
+                    if (zone == null) zone = c.bounds; else { Bounds b = zone.Value; b.Encapsulate(c.bounds); zone = b; }
+            if (zone == null) continue;
+            Vector3 mid = zone.Value.center, ext = zone.Value.extents;
+            Vector3 high = mid + Vector3.Scale(d == 2 ? new Vector3(-1f, 0f, -1f) : corner[d], ext) * 0.95f; // uptown: away from the hill
+            spots.Add(((n++).ToString("00") + "_" + names[d] + "_high", highTime[d], high, 60f, mid, 0f));
+            Vector3 low = mid - Vector3.Scale(corner[d], ext) * 0.55f;
+            Vector3 lowAt = mid + Vector3.Scale(corner[d], ext) * 0.2f;
+            if (d == 3) n++; // industrial from low down is all rooftops and walls: skipped
+            else spots.Add(((n++).ToString("00") + "_" + names[d] + "_low", lowTime[d], low, lowHeight[d], lowAt, 2f));
+            zones.Add((mid, ext));
+        }
+        // Two more at night/dusk: the uptown towers lit up from their far side, and the suburbs at dusk
+        if (zones.Count > 2) { var u = zones[2]; spots.Add(((n++).ToString("00") + "_uptown_night_high", 0.94f, u.mid + new Vector3(u.ext.x, 0f, u.ext.z) * 0.9f, 45f, u.mid, 0f)); }
+        if (zones.Count > 0) { var s0 = zones[0]; spots.Add(((n++).ToString("00") + "_suburbs_dusk", 0.76f, s0.mid + new Vector3(-s0.ext.x, 0f, s0.ext.z) * 0.8f, 30f, s0.mid, 0f)); }
         string dir = "Assets/Resources/LoadingScreens";
         Directory.CreateDirectory(dir);
         foreach (var s in spots)
@@ -621,7 +654,7 @@ public class AutoTest : MonoBehaviour
             Destroy(big); Destroy(outTex);
         }
         Destroy(go);
-        Note("loading shots: saved " + spots.Length + " to " + dir);
+        Note("loading shots: saved " + spots.Count + " to " + dir);
     }
 
     private void NoteCompletion(string where)
