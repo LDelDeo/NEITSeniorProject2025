@@ -152,6 +152,7 @@ public static class CrimeNet
             return;
 
         bool paid = CrimeCompletion.TryGetRecentStop(out CrimeCompletion.Stop stop);
+        Debug.Log("[CrimeNet] crime " + crime.Id + " ended here (paid " + paid + "), telling the team: " + (NetworkPlayer.Local != null));
         if (NetworkPlayer.Local != null)
             NetworkPlayer.Local.CrimeEndedRpc(crime.Id, paid, stop.xp, stop.credits, stop.incorrect, stop.tier);
     }
@@ -167,6 +168,7 @@ public static class CrimeNet
     /// <summary>A teammate's copy of a crime ended: end ours and pay us too.</summary>
     public static void OnCrimeEnded(int id, bool paid, int xp, int credits, bool incorrect, int tier)
     {
+        Debug.Log("[CrimeNet] teammate ended crime " + id + " (paid " + paid + "), have it: " + active.ContainsKey(id));
         pending.RemoveAll(p => p.id == id);
         if (!ended.Add(id))
             return; // already ended (and paid) here

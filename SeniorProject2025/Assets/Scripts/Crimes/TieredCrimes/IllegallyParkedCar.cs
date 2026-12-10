@@ -10,6 +10,9 @@ public class IllegallyParkedCar : MonoBehaviour
     private bool inside;
     private GameObject prompt;
 
+    /// <summary>The car whose ticket is being written (so the right one goes when two are out).</summary>
+    public static IllegallyParkedCar Ticketing;
+
     public void ParkedCarGone()
     {
         Destroy(gameObject);
@@ -48,6 +51,7 @@ public class IllegallyParkedCar : MonoBehaviour
 
         if (show && GameInput.Down(GameAction.Interact) && !ChatBox.BlocksKeys)
         {
+            Ticketing = this;
             minigames.WriteTicketGameStart();
             if (prompt != null)
                 prompt.SetActive(false);

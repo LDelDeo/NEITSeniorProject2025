@@ -102,6 +102,8 @@ public class CrimeInstance : MonoBehaviour
     void OnDestroy()
     {
         // Ignore scene changes and quitting: only a crime ending in play counts
+        if (CrimeNet.Online && !quitting && !quiet && !gameObject.scene.isLoaded)
+            Debug.Log("[CrimeNet] crime " + Id + " destroyed outside a loaded scene: not shared");
         if (quiet || quitting || !gameObject.scene.isLoaded || !CrimeNet.Online)
             return;
         CrimeNet.LocallyEnded(this);

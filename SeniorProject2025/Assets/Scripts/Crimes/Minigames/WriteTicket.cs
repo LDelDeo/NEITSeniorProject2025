@@ -141,13 +141,16 @@ public class WriteTicket : MonoBehaviour
         ClearCanvas();
         ticketPanel.SetActive(false);
 
+        // The car you walked up to (not just the first one found: there can be two out, or a teammate's)
+        IllegallyParkedCar parkedCar = IllegallyParkedCar.Ticketing != null ? IllegallyParkedCar.Ticketing : FindFirstObjectByType<IllegallyParkedCar>();
+        IllegallyParkedCar.Ticketing = null;
+
         CrimeCompletion crimeCompletion = FindFirstObjectByType<CrimeCompletion>();
-        crimeCompletion.CrimeStopped(crimeCompletion.tierOneXP, crimeCompletion.tierOneCredits, false, 1);
+        crimeCompletion.CrimeStopped(crimeCompletion.tierOneXP, crimeCompletion.tierOneCredits, false, 1, parkedCar != null ? parkedCar.gameObject : null);
 
         SteamAchievementsManager.Unlock("tierOneCrime");
         CrimeUtils.IncrementTier1Completed();
 
-        IllegallyParkedCar parkedCar = FindFirstObjectByType<IllegallyParkedCar>();
         if (parkedCar != null)
             parkedCar.ParkedCarGone();
     }

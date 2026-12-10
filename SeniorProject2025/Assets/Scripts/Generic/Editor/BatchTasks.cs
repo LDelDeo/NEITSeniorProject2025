@@ -107,6 +107,22 @@ public static class BatchTasks
     /// <summary>Captures the ten loading screen backgrounds into Assets/Resources/LoadingScreens.</summary>
     public static void LoadingShotsAndQuit() => StartAutoTest(true, extra: " loadshots");
 
+    /// <summary>Builds a Windows player to Builds/CoopTest for the two-player test (see CoopAutoTest).</summary>
+    public static void BuildCoopTest()
+    {
+        var scenes = new System.Collections.Generic.List<string>();
+        foreach (var s in EditorBuildSettings.scenes) if (s.enabled) scenes.Add(s.path);
+        var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+        {
+            scenes = scenes.ToArray(),
+            locationPathName = "Builds/CoopTest/ClockedIn.exe",
+            target = BuildTarget.StandaloneWindows64,
+            options = BuildOptions.None
+        });
+        Debug.Log("[BatchTasks] coop build: " + report.summary.result + ", " + report.summary.totalErrors + " errors");
+        EditorApplication.Exit(report.summary.result == UnityEditor.Build.Reporting.BuildResult.Succeeded ? 0 : 1);
+    }
+
     private static void StartAutoTest(bool quit, bool fresh = false, string extra = "")
     {
         System.IO.File.WriteAllText(AutoTest.FlagFile, (quit ? "quit" : "stay") + (fresh ? " fresh" : "") + extra);
