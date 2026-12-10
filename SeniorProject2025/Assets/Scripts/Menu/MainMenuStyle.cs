@@ -148,9 +148,26 @@ public class HudButtonLook : MonoBehaviour, UnityEngine.EventSystems.IPointerEnt
                 t.enableAutoSizing = true;
             }
             t.textWrappingMode = TextWrappingModes.NoWrap;
+            FitInside(t.rectTransform, (RectTransform)b.transform);
         }
         foreach (Text t in b.GetComponentsInChildren<Text>(true))
             t.color = Color.white;
+    }
+
+    // A label wider than its button (the slot machine's RESET BET) shrinks against its own box, which
+    // is still too wide: give it the button's box, past the stripe
+    private static void FitInside(RectTransform label, RectTransform button)
+    {
+        if (label.parent != button)
+            return;
+        Rect l = label.rect, bb = button.rect;
+        if (l.width <= bb.width + 1f)
+            return;
+        label.anchorMin = Vector2.zero;
+        label.anchorMax = Vector2.one;
+        label.pivot = new Vector2(0.5f, 0.5f);
+        label.offsetMin = new Vector2(12f, 0f);
+        label.offsetMax = new Vector2(-6f, 0f);
     }
 
     public void OnPointerEnter(UnityEngine.EventSystems.PointerEventData e) => hot = true;

@@ -55,6 +55,12 @@ public class SlotMachineManager : MonoBehaviour
         // then showed CREDITS: 0 until the first bet
         if (playerData != null)
             playerData.credits = GameSave.GetInt("Credits", playerData.credits);
+
+        // The reels started as blank white boxes until the first spin
+        if (reelImages != null && symbolSprites != null && symbolSprites.Length > 0)
+            foreach (Image reel in reelImages)
+                if (reel != null && reel.sprite == null)
+                    reel.sprite = symbolSprites[Random.Range(0, symbolSprites.Length)];
         UpdateUI();
     }
 

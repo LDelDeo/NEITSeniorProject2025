@@ -77,9 +77,52 @@ public class CasinoSkin : MonoBehaviour
 
         // Scene UI the header now covers
         if (bj != null)
-            skin.StartCoroutine(FixLayoutSoon(() => MoveToScreenPoint(bj.resultText != null ? bj.resultText.rectTransform : null, new Vector2(0.7f, 0.5f))));
+            skin.StartCoroutine(FixLayoutSoon(() =>
+            {
+                MoveToScreenPoint(bj.resultText != null ? bj.resultText.rectTransform : null, new Vector2(0.7f, 0.5f));
+                // The dealer's card poked up under the header: slide it and its score down together
+                float down = BelowHeaderBy(bj.dealerHandArea as RectTransform, Screen.height * 0.905f);
+                Slide(bj.dealerHandArea as RectTransform, down);
+                Slide(bj.dealerPointsText != null ? bj.dealerPointsText.rectTransform : null, down);
+            }));
         if (slots != null)
+        {
             skin.StartCoroutine(FixLayoutSoon(() => PushBelowHeader(PanelWithText("MATCH ALL"))));
+            // Dark red on the black boxes was hard to read
+            skin.Readable(slots.betText);
+            skin.Readable(slots.winText);
+            foreach (TMP_Text t in FindObjectsByType<TMP_Text>(FindObjectsSortMode.None))
+                if (t.text != null && t.text.Trim().Equals("BET", StringComparison.OrdinalIgnoreCase) && t.GetComponentInParent<Button>() == null)
+                    skin.Readable(t);
+        }
+    }
+
+    private void Readable(TMP_Text t)
+    {
+        if (t == null) return;
+        t.color = Color.white;
+        t.outlineWidth = 0f;
+        t.fontSharedMaterial = t.font != null ? t.font.material : t.fontSharedMaterial;
+    }
+
+    // How far (screen pixels) the top of it and everything in it sits above a line
+    private static float BelowHeaderBy(RectTransform rt, float clear)
+    {
+        if (!OnOverlay(rt)) return 0f;
+        var corners = new Vector3[4];
+        float top = float.MinValue;
+        foreach (RectTransform r in rt.GetComponentsInChildren<RectTransform>())
+        {
+            r.GetWorldCorners(corners);
+            top = Mathf.Max(top, corners[1].y);
+        }
+        return Mathf.Max(0f, top - clear);
+    }
+
+    private static void Slide(RectTransform rt, float screenPixels)
+    {
+        if (rt == null || screenPixels <= 0f || rt.lossyScale.y <= 0f) return;
+        rt.anchoredPosition -= new Vector2(0f, screenPixels / rt.lossyScale.y);
     }
 
     private void Setup(string title, string pitch, Color color, Func<int> credits, Action exit, TMP_Text oldCredits, GameObject oldExit)
