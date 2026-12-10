@@ -25,12 +25,14 @@ public class Minigames : MonoBehaviour
 
     public void WriteTicketGameStart()
     {
+        TicketSkin.Ensure(writeTicketGame != null ? writeTicketGame.GetComponent<WriteTicket>() : null);
         writeTicketGame.SetActive(true);
         StopPlayer();
     }
 
     public void cutWireGameStart()
     {
+        WireSkin.Ensure(cutWireGame);
         cutWireGame.StartMinigame();
         StopPlayer();
     }

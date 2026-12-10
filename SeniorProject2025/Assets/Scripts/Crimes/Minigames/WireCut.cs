@@ -24,6 +24,11 @@ public class WireCut : MonoBehaviour
 
     private static readonly string[] Wires = { "Red", "Blue", "Yellow" };
 
+    /// <summary>For the code-built bomb (<see cref="WireSkin"/>).</summary>
+    public string CorrectWire => correctWire;
+    public bool WireChosen => wireChosen;
+    public bool IsOpen => wireMinigameUI != null && wireMinigameUI.activeInHierarchy;
+
     void Start()
     {
         if (playerHealth == null)

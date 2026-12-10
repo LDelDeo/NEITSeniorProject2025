@@ -575,6 +575,15 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
   dark HUD row with an orange stripe on the left that widens on hover. Positions, text, sounds and
   the slide-in animations are untouched. A YOUR SAVE card (level, credits, station) fades in at the
   top right when there's a game to continue.
+- Parking ticket (TicketSkin.cs): a PARKING CITATION card in the HUD style with a ticket number,
+  a random plate, the district you're in, the violation, the time and a fine, then a paper
+  signature box (navy ink). CLEAR wipes it; SUBMIT TICKET only lights up once you've signed.
+  WriteTicket still draws and completes the crime (it now draws on the card's box, UseDrawArea).
+- Bomb wires (WireSkin.cs): a DEFUSE THE BOMB card with a blinking ARMED light, "CUT THE RED WIRE"
+  in the wire's colour, and the bomb's box with three thick wires in a new order every time.
+  Hovered wires thicken and glow; a cut wire snaps in two and the ends droop. Right wire: the card
+  turns green (DEFUSED). Wrong wire: red screen flash and shake. Clicking presses WireCut's own
+  wire buttons, so the outcome logic is unchanged.
 
 ---
 

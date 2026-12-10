@@ -18,18 +18,38 @@ public class WriteTicket : MonoBehaviour
 
     private const int TextureSize = 512;
 
+    /// <summary>Something has been drawn since the last clear (the new ticket needs a signature).</summary>
+    public bool HasInk { get; private set; }
+
     void Start()
     {
-        drawRect = drawArea.rectTransform;
+        EnsureTexture();
+        if (drawRect == null)
+        {
+            drawRect = drawArea.rectTransform;
+            drawArea.texture = texture;
+        }
+    }
 
+    private void EnsureTexture()
+    {
+        if (texture != null)
+            return;
         // Create a blank white texture
         texture = new Texture2D(TextureSize, TextureSize, TextureFormat.RGBA32, false);
         blankPixels = new Color[TextureSize * TextureSize];
         for (int i = 0; i < blankPixels.Length; i++)
             blankPixels[i] = Color.white;
-
         ClearCanvas();
-        drawArea.texture = texture;
+    }
+
+    /// <summary>Draw on another area instead (the code-built ticket, <see cref="TicketSkin"/>).</summary>
+    public void UseDrawArea(RawImage area)
+    {
+        EnsureTexture();
+        drawArea = area;
+        drawRect = area.rectTransform;
+        area.texture = texture;
     }
 
     void OnEnable()
@@ -45,7 +65,7 @@ public class WriteTicket : MonoBehaviour
         fPController.enabled = false;
         fPShooting.enabled = false;
 
-        if (!Input.GetMouseButton(0))
+        if (!Input.GetMouseButton(0) || drawRect == null || texture == null)
         {
             lastBrushPos = null;
             return;
@@ -93,13 +113,19 @@ public class WriteTicket : MonoBehaviour
                 int px = x + i;
                 int py = y + j;
                 if (px >= 0 && px < texture.width && py >= 0 && py < texture.height)
+                {
                     texture.SetPixel(px, py, brushColor);
+                    HasInk = true;
+                }
             }
         }
     }
 
     public void ClearCanvas()
     {
+        HasInk = false;
+        if (texture == null)
+            return;
         texture.SetPixels(blankPixels);
         texture.Apply();
         lastBrushPos = null;
