@@ -29,7 +29,7 @@ public static class GameInput
 
     public static readonly string[] Names =
     {
-        "Move Forward", "Move Back", "Move Left", "Move Right", "Jump", "Sprint",
+        "Move Forward", "Move Back", "Move Left", "Move Right", "Jump", "Sprint / Car Boost",
         "Shoot / Swing", "Aim / Block", "Reload", "Pistol", "Baton",
         "Interact / Enter Car", "Stim / Siren", "Map", "Progress", "Squad List", "Ping", "Handbrake",
     };

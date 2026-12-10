@@ -103,12 +103,92 @@ public class CarController : MonoBehaviour
         // Don't leave the last frame's throttle on the wheels while nobody is driving
         if (rearLeftWheelCollider != null) rearLeftWheelCollider.motorTorque = 0f;
         if (rearRightWheelCollider != null) rearRightWheelCollider.motorTorque = 0f;
+        boosting = false;
+        if (boostBar != null) boostBar.SetActive(false);
         FlushDriveDistance();
+    }
+
+    // ---------------------------------------------------------------- Boost (Sprint key, Shift / L3)
+
+    private const float BoostSeconds = 4f;        // a full tank lasts this long
+    private const float BoostRefillSeconds = 7f;  // and refills in this long
+    private const float BoostRefillDelay = 1f;    // after you let go
+    private const float BoostAccel = 7f;          // extra push (m/s per second)
+    private const float BoostTopSpeed = 1.45f;    // top speed while boosting
+    private float boostFuel = 1f;
+    private float lastBoostTime = -10f;
+    private bool boosting;
+    private float[] exhaustRates;
+    public bool IsBoosting => boosting;
+
+    private UnityEngine.UI.Image boostFill;
+    private GameObject boostBar;
+    private const float BoostBarWidth = 140f;
+
+    private void UpdateBoost()
+    {
+        bool wants = !held && !ChatBox.IsTyping && verticalInput > 0.1f && !isBreaking && GameInput.Held(GameAction.Sprint);
+        // Empty tank: wait for a bit of fuel before boosting again (no stutter at empty)
+        boosting = wants && (boosting ? boostFuel > 0f : boostFuel > 0.15f);
+        if (boosting)
+        {
+            boostFuel = Mathf.Max(0f, boostFuel - Time.fixedDeltaTime / BoostSeconds);
+            lastBoostTime = Time.time;
+            // The car model faces backwards: forward is -transform.forward
+            Vector3 drive = -transform.forward;
+            drive.y = 0f;
+            rb.AddForce(drive.normalized * BoostAccel, ForceMode.Acceleration);
+        }
+        else if (Time.time - lastBoostTime > BoostRefillDelay)
+            boostFuel = Mathf.Min(1f, boostFuel + Time.fixedDeltaTime / BoostRefillSeconds);
+        // More exhaust smoke while boosting
+        if (exhaustSmokes != null)
+        {
+            if (exhaustRates == null || exhaustRates.Length != exhaustSmokes.Length)
+            {
+                exhaustRates = new float[exhaustSmokes.Length];
+                for (int i = 0; i < exhaustSmokes.Length; i++)
+                    exhaustRates[i] = exhaustSmokes[i] != null ? exhaustSmokes[i].emission.rateOverTimeMultiplier : 0f;
+            }
+            for (int i = 0; i < exhaustSmokes.Length; i++)
+                if (exhaustSmokes[i] != null)
+                {
+                    var em = exhaustSmokes[i].emission;
+                    em.rateOverTimeMultiplier = exhaustRates[i] * (boosting ? 4f : 1f);
+                }
+        }
+        UpdateBoostBar();
+    }
+
+    // A thin BOOST bar at the bottom middle of the car HUD
+    private void UpdateBoostBar()
+    {
+        if (boostBar == null)
+        {
+            Canvas c = speedText != null ? speedText.canvas : null;
+            if (c == null)
+                return;
+            UnityEngine.UI.Image bg = RuntimeUI.Panel("BoostBar", c.rootCanvas.transform, new Vector2(0.5f, 0f), new Vector2(0f, 22f), new Vector2(BoostBarWidth, 6f), new Color(0.03f, 0.04f, 0.08f, 0.75f));
+            bg.raycastTarget = false;
+            boostFill = RuntimeUI.Panel("Fill", bg.transform, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(BoostBarWidth, 6f), new Color(0.35f, 0.75f, 1f));
+            boostFill.raycastTarget = false;
+            RectTransform f = boostFill.rectTransform;
+            f.pivot = new Vector2(0f, 0.5f);
+            f.anchoredPosition = Vector2.zero;
+            TextMeshProUGUI label = RuntimeUI.Text("Label", bg.transform, "SHIFT  BOOST", 9, new Vector2(0.5f, 1f), new Vector2(0f, 8f), new Vector2(BoostBarWidth, 12f));
+            label.color = new Color(1f, 1f, 1f, 0.6f);
+            label.raycastTarget = false;
+            boostBar = bg.gameObject;
+        }
+        boostBar.SetActive(true);
+        boostFill.rectTransform.sizeDelta = new Vector2(BoostBarWidth * boostFuel, 6f);
+        boostFill.color = boosting ? new Color(1f, 0.75f, 0.25f) : boostFuel < 0.15f ? new Color(1f, 0.4f, 0.35f) : new Color(0.35f, 0.75f, 1f);
     }
 
     private void FixedUpdate()
     {
         GetInput();
+        UpdateBoost();
         HandleMotor();
         HandleSteering();
         UpdateWheels();
@@ -340,7 +420,10 @@ public class CarController : MonoBehaviour
     private void CapMaxSpeedWithFriction()
     {
         float frictionFactor = Mathf.Lerp(0.75f, 1f, currentForwardStiffness / 2.0f);
-        float adjustedMaxSpeed = maxSpeed * frictionFactor;
+        float adjustedMaxSpeed = maxSpeed * frictionFactor * (boosting ? BoostTopSpeed : 1f);
+        // Coming off a boost, ease back down instead of snapping to the normal top speed
+        if (!boosting && rb.linearVelocity.magnitude > adjustedMaxSpeed)
+            adjustedMaxSpeed = Mathf.Max(adjustedMaxSpeed, rb.linearVelocity.magnitude - 6f * Time.fixedDeltaTime);
 
         if (rb.linearVelocity.magnitude > adjustedMaxSpeed)
         {

@@ -64,6 +64,11 @@ public class AutoTest : MonoBehaviour
     {
         yield return Wait(4f);
         yield return Shot("01_menu");
+        Note("menu flyover running: " + (FindFirstObjectByType<MenuFlyover>() != null) + ", camera at " + (Camera.main != null ? Camera.main.transform.position.ToString() : "no main camera"));
+        yield return Wait(8f);
+        yield return Shot("01b_menu_flyover");
+        yield return Wait(20f);
+        yield return Shot("01c_menu_flyover");
 
         step = "load city";
         LoadingScreenManager.Load(MultiplayerSession.GameScene);
@@ -164,6 +169,18 @@ public class AutoTest : MonoBehaviour
         step = "idle";
         yield return Wait(20f); // let the city run: crimes, traffic, NPCs
         yield return Shot("21_city_later");
+
+        step = "car";
+        EnterCarScript car = LocalPlayer.Car;
+        if (car != null)
+        {
+            car.SendMessage("EnterCar", SendMessageOptions.DontRequireReceiver);
+            yield return Wait(2f);
+            yield return Shot("22_in_car");
+            if (car.isInCar) car.ExitCar();
+            yield return Wait(1f);
+        }
+        else Note("no car");
 
         step = "world check";
         WorldCheck();

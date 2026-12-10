@@ -4,8 +4,8 @@ using UnityEngine;
 /// <summary>
 /// Reckless Driving (tier 2, level 4; "Pursuit" in the code and saves): a reckless driver waits
 /// somewhere in the city, a random colour, with the crimes' "!" and an arrow over it. Get close and it takes off
-/// through the streets, away from the police, while roadblocks go up ahead of it. Stay on its tail
-/// in your car with the sirens on (or ram it) to fill the BUSTED meter. Lose it for too long and it
+/// through the streets, away from the police, while roadblocks go up ahead of it. Ram it or
+/// pin it with your car to fill the BUSTED meter (it drains when you stop touching it). Lose it for too long and it
 /// gets away. Busted, it smokes, blows up and the wreck goes when nobody's looking.
 ///
 /// There's no prefab: the car is a copy of the first NPC traffic car. Online the host drives it and
@@ -17,9 +17,9 @@ public class PursuitCrime : MonoBehaviour
     public const int RequiredLevel = 4;
 
     private const float WakeDistance = 45f;      // gets this close and it takes off
-    private const float TailDistance = 14f;      // close enough to count as on its tail
-    private const float TailSecondsToBust = 6f;
     private const float RamPressure = 0.2f;
+    private const float ContactGrace = 1.5f;      // seconds after a touch before the meter drains
+    private const float DrainSeconds = 30f;       // a full meter drains in this long without contact
     private const float EscapeDistance = 250f;
     private const float EscapeSeconds = 15f;
     private const float MaxChaseSeconds = 240f;
@@ -47,6 +47,7 @@ public class PursuitCrime : MonoBehaviour
     private Vector3 netPos;
     private Quaternion netRot;
     private float lastRamTime = -10f;
+    private float lastContactTime = -10f;
 
     private int Id => TryGetComponent(out CrimeInstance ci) ? ci.Id : -1;
 
@@ -395,9 +396,10 @@ public class PursuitCrime : MonoBehaviour
 
             case State.Fleeing:
                 chaseTime += Time.deltaTime;
-                // On its tail: full speed with the sirens on, half without
-                float tail = TailRate();
-                Pressure = Mathf.Clamp01(Pressure + (tail > 0f ? tail * Time.deltaTime / TailSecondsToBust : -Time.deltaTime / 30f));
+                // Only contact fills the meter (rams and pinning, below); it drains slowly once you
+                // stop touching it. Just following close behind used to fill it too.
+                if (Time.time - lastContactTime > ContactGrace)
+                    Pressure = Mathf.Clamp01(Pressure - Time.deltaTime / DrainSeconds);
 
                 farTimer = NearestPlayerDistance(transform.position) > EscapeDistance ? farTimer + Time.deltaTime : 0f;
                 if (Pressure >= 1f)
@@ -604,6 +606,7 @@ public class PursuitCrime : MonoBehaviour
             }
             return;
         }
+        lastContactTime = Time.time;
         Pressure = Mathf.Clamp01(Pressure + Time.fixedDeltaTime / PinSecondsToBust);
         if (Pressure >= 1f)
             End(State.Busted);
@@ -632,6 +635,7 @@ public class PursuitCrime : MonoBehaviour
     {
         if (Current != State.Fleeing)
             return;
+        lastContactTime = Time.time;
         Pressure = Mathf.Clamp01(Pressure + RamPressure);
         if (Pressure >= 1f)
             End(State.Busted);
@@ -833,7 +837,7 @@ public class PursuitCrime : MonoBehaviour
     private void Announce(State s)
     {
         if (s == State.Fleeing && NearestPlayerDistance(transform.position) < 400f)
-            MultiplayerToast.Show("Reckless driver! Sirens on and stay on its tail, or ram it!");
+            MultiplayerToast.Show("Reckless driver! Ram it or pin it with your car to bust it!");
     }
 
     // ---------------------------------------------------------------- Network (see NetworkPlayer.World)
@@ -912,22 +916,6 @@ public class PursuitCrime : MonoBehaviour
         return best;
     }
 
-    // In a car, sirens on, close behind (or alongside)
-    private float TailRate()
-    {
-        float sq = TailDistance * TailDistance;
-        float rate = 0f;
-        EnterCarScript mine = LocalPlayer.Car;
-        if (mine != null && mine.isInCar && mine.car != null
-            && (mine.car.transform.position - transform.position).sqrMagnitude < sq)
-            rate = Mathf.Max(rate, mine.areLightsOn ? 1f : 0.5f);
-        if (MultiplayerSession.IsOnline)
-            foreach (NetworkPlayer np in NetworkPlayer.All)
-                if (np != null && np.IsSpawned && !np.IsOwner && np.InCar.Value
-                    && (np.CarPosition.Value - transform.position).sqrMagnitude < sq)
-                    rate = Mathf.Max(rate, np.CarLightsOn.Value ? 1f : 0.5f);
-        return rate;
-    }
 }
 
 /// <summary>The BUSTED meter at the top of the screen while you're in a chase.</summary>
