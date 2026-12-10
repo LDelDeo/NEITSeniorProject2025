@@ -47,161 +47,112 @@ public class CarShopUI : MonoBehaviour
     private const int RangedOrcsRequired = 10;
     private const float DriveDistanceRequired = 5000f;
 
-    // Cached per list item so Update doesn't search the UI hierarchy every frame
-    private class CarItem
-    {
-        public Button purchaseButton;
-        public TMP_Text priceText;
-        public int price;
-        public CarRequirementType requirement;
-    }
+    private static readonly Color CarColor = new Color(0.30f, 0.62f, 1f);
+    private static readonly Color PaintColor = new Color(1f, 0.45f, 0.75f);
 
-    private readonly List<CarItem> carItems = new List<CarItem>();
+    private TechShop shop;
+    private GameObject displayedPrefab;
+
+    private static string SelectedCar => GameSave.GetString("SelectedCar", "");
 
     private void Start()
     {
         Cursor.visible = true;
         Cursor.lockState = CursorLockMode.None;
+        if (purchaseableCars == null || purchaseableCars.Length == 0)
+            return;
 
         // Ensure default car is unlocked
-        if (defaultCarIndex >= 0 && defaultCarIndex < purchaseableCars.Length)
-        {
-            string defaultCarKey = "Car_Purchased_" + purchaseableCars[defaultCarIndex].name;
-            GameSave.SetInt(defaultCarKey, 1);
-        }
+        defaultCarIndex = Mathf.Clamp(defaultCarIndex, 0, purchaseableCars.Length - 1);
+        GameSave.SetInt("Car_Purchased_" + purchaseableCars[defaultCarIndex].name, 1);
+        if (string.IsNullOrEmpty(SelectedCar))
+            GameSave.SetString("SelectedCar", purchaseableCars[0].name);
 
-        string currentlySelectedCar = GameSave.GetString("SelectedCar", "");
-        if (string.IsNullOrEmpty(currentlySelectedCar))
-        {
-            currentlySelectedCar = purchaseableCars[0].name;
-            GameSave.SetString("SelectedCar", currentlySelectedCar);
-        }
+        // Colours bought under the old "pay to repaint" shop count as owned
+        foreach (GameObject car in purchaseableCars)
+            if (car != null)
+                CarPaint.SetOwned(CarPaint.GetPaint(car.name));
 
-        GameObject defaultCar = purchaseableCars[defaultCarIndex];
+        // The list, buttons and labels are built in code (TechShop); the scene's old canvas is hidden
+        TechShop.HideCanvasOf(creditsAMT);
+        shop = TechShop.Create(gameObject, "GARAGE", "VEHICLES AND PAINT", CarColor,
+            () => playerData.credits, amount => playerData.SpendCredits(amount), ExitGarage,
+            () => "DRIVING  " + SelectedCar.Replace('_', ' ').ToUpperInvariant());
+        shop.AddTab("CARS", "Your patrol car. Special cars unlock by playing.", CarColor, CarItems());
+        shop.AddTab("PAINT", "Colours and wraps for the car you drive. Buy once, use on any car.", PaintColor, PaintItems(),
+            () => ShowSelectedCar());
+    }
 
+    private List<TechShop.Item> CarItems()
+    {
+        var items = new List<TechShop.Item>();
+        string defaultName = purchaseableCars[defaultCarIndex].name;
         for (int i = 0; i < purchaseableCars.Length; i++)
         {
             GameObject car = purchaseableCars[i];
-            int carPrice = carPrices.Length > i ? carPrices[i] : 100;
-            CarRequirementType requirement = carRequirements.Length > i ? carRequirements[i] : CarRequirementType.None;
-
-            GameObject item = Instantiate(carItemPrefab, carListContainer);
-
-            TMP_Text carNameText = item.transform.Find("CarNameText").GetComponent<TMP_Text>();
-            TMP_Text carPriceText = item.transform.Find("CarPriceText").GetComponent<TMP_Text>();
-            Button purchaseButton = item.transform.Find("PurchaseButton").GetComponent<Button>();
-            Button selectButton = item.transform.Find("SelectButton").GetComponent<Button>();
-
+            if (car == null)
+                continue;
+            CarRequirementType requirement = carRequirements != null && carRequirements.Length > i ? carRequirements[i] : CarRequirementType.None;
             string carKey = "Car_Purchased_" + car.name;
-            bool isPurchased = GameSave.GetInt(carKey, 0) == 1 || car.name == purchaseableCars[defaultCarIndex].name;
-            bool isSelected = (currentlySelectedCar == car.name);
-            if (isSelected) defaultCar = car;
 
-            carNameText.text = car.name;
-
-            if (isPurchased)
+            items.Add(new TechShop.Item
             {
-                carPriceText.gameObject.SetActive(false);
-                purchaseButton.gameObject.SetActive(false);
-            }
-            else
-            {
-                carPriceText.gameObject.SetActive(true);
-                bool canUnlock = UpdateRequirementText(carPriceText, requirement, carPrice);
-
-                // Locked cars hide the buy button until the goal is met
-                purchaseButton.gameObject.SetActive(canUnlock);
-                if (canUnlock)
+                name = car.name.Replace('_', ' '),
+                caption = car.name == defaultName ? "Standard issue" : requirement != CarRequirementType.None ? "Special unlock" : "Patrol car",
+                price = carPrices != null && carPrices.Length > i ? carPrices[i] : 100,
+                isOwned = () => car.name == defaultName || GameSave.GetInt(carKey, 0) == 1,
+                isEquipped = () => SelectedCar == car.name,
+                lockReason = () => LockReason(requirement),
+                unlockProgress = requirement == CarRequirementType.None ? (System.Func<float>)null : () => Progress(requirement),
+                onBought = () =>
                 {
-                    bool canAfford = playerData.credits >= carPrice;
-                    purchaseButton.interactable = canAfford;
-                    UpdatePurchaseButtonColor(purchaseButton, canAfford);
-                }
-
-                carItems.Add(new CarItem
-                {
-                    purchaseButton = purchaseButton,
-                    priceText = carPriceText,
-                    price = carPrice,
-                    requirement = requirement
-                });
-            }
-
-
-            selectButton.gameObject.SetActive(isPurchased);
-            selectButton.interactable = isPurchased && !isSelected;
-            selectButton.GetComponentInChildren<TMP_Text>().text = isSelected ? "Selected" : "Select";
-
-            if (isSelected)
-            {
-                var colors = selectButton.colors;
-                colors.normalColor = Color.gray;
-                colors.highlightedColor = Color.gray;
-                colors.pressedColor = Color.gray;
-                selectButton.colors = colors;
-            }
-
-            GameObject currentCar = car;
-
-            purchaseButton.onClick.AddListener(() =>
-            {
-                if (!purchaseButton.interactable) return;
-
-                if (playerData.credits >= carPrice)
-                {
-                    playerData.SpendCredits(carPrice);
                     GameSave.SetInt(carKey, 1);
-                    purchaseButton.gameObject.SetActive(false);
-                    carPriceText.gameObject.SetActive(false);
-                    selectButton.gameObject.SetActive(true);
-                    selectButton.interactable = true;
-                    UpdatePurchaseButtonColor(purchaseButton, false);
-
-                    purchaseText.text = "- " + carPrice;
-                    purchaseAnim.SetTrigger("BoughtCar");
-
                     if (requirement == CarRequirementType.PlayBlackjack)
                         SteamAchievementsManager.Unlock("truck");
-                }
+                },
+                onEquip = () =>
+                {
+                    GameSave.SetString("SelectedCar", car.name);
+                    DisplayCar(car);
+                },
+                onPreview = () => DisplayCar(car),
             });
-
-            selectButton.onClick.AddListener(() =>
-            {
-                GameSave.SetString("SelectedCar", currentCar.name);
-
-                RefreshSelectButtons();
-                DisplayCar(currentCar);
-            });
-
-            // TryGetComponent instead of ?? because Unity objects don't work with ??
-            if (!item.TryGetComponent(out EventTrigger trigger))
-                trigger = item.AddComponent<EventTrigger>();
-
-            EventTrigger.Entry entryEnter = new EventTrigger.Entry
-            {
-                eventID = EventTriggerType.PointerEnter
-            };
-            entryEnter.callback.AddListener((data) => { DisplayCar(currentCar); });
-
-            EventTrigger.Entry entryExit = new EventTrigger.Entry
-            {
-                eventID = EventTriggerType.PointerExit
-            };
-            entryExit.callback.AddListener((data) =>
-            {
-                string selectedName = GameSave.GetString("SelectedCar", "");
-                GameObject fallback = purchaseableCars.FirstOrDefault(c => c.name == selectedName);
-                if (fallback != null) DisplayCar(fallback);
-            });
-
-            trigger.triggers.Add(entryEnter);
-            trigger.triggers.Add(entryExit);
         }
+        return items;
+    }
 
-        DisplayCar(defaultCar);
+    private List<TechShop.Item> PaintItems()
+    {
+        var items = new List<TechShop.Item>();
+        items.Add(PaintItem("Factory", "The car's own paint", "", null));
+        foreach (CarPaint.NamedColor c in CarPaint.SolidColors)
+            items.Add(PaintItem(c.name, "Colour", CarPaint.SolidPaint(c.color), c.color));
+        if (CarPaintCatalog.Current != null && CarPaintCatalog.Current.wraps != null)
+            foreach (Material m in CarPaintCatalog.Current.wraps)
+                if (m != null)
+                    items.Add(PaintItem(m.name.Replace('_', ' ') + " Wrap", "Wrap", CarPaint.WrapPaint(m), null));
+        return items;
+    }
 
-        // Paint shop (built in code, under the car list)
-        CarPaintShop.Create(this);
+    private TechShop.Item PaintItem(string label, string caption, string paint, Color? swatch)
+    {
+        return new TechShop.Item
+        {
+            name = label,
+            caption = caption,
+            swatch = swatch,
+            price = CarPaint.PriceOf(paint),
+            isOwned = () => CarPaint.IsOwned(paint),
+            isEquipped = () => CarPaint.GetPaint(SelectedCar) == paint,
+            onBought = () => CarPaint.SetOwned(paint),
+            onEquip = () =>
+            {
+                string carName = ShowSelectedCar();
+                CarPaint.SavePaint(carName, paint);
+                CarPaint.Apply(currentDisplayCar, paint);
+            },
+            onPreview = () => CarPaint.Apply(currentDisplayCar, paint),
+        };
     }
 
     public PlayerData Data => playerData;
@@ -210,8 +161,7 @@ public class CarShopUI : MonoBehaviour
     /// <summary>Shows the currently selected car on the stand and returns its name.</summary>
     public string ShowSelectedCar()
     {
-        string selectedName = GameSave.GetString("SelectedCar", "");
-        GameObject car = purchaseableCars.FirstOrDefault(c => c.name == selectedName);
+        GameObject car = purchaseableCars.FirstOrDefault(c => c != null && c.name == SelectedCar);
         if (car == null && purchaseableCars.Length > 0)
             car = purchaseableCars[0];
         if (car == null)
@@ -220,71 +170,48 @@ public class CarShopUI : MonoBehaviour
         return car.name;
     }
 
-    private void Update()
-    {
-        creditsAMT.text = playerData.credits.ToString();
-
-        foreach (CarItem item in carItems)
-        {
-            // Hidden once bought
-            if (item.purchaseButton == null || !item.purchaseButton.gameObject.activeSelf)
-                continue;
-
-            bool canUnlock = UpdateRequirementText(item.priceText, item.requirement, item.price);
-            bool canBuy = canUnlock && playerData.credits >= item.price;
-            item.purchaseButton.interactable = canBuy;
-            UpdatePurchaseButtonColor(item.purchaseButton, canBuy);
-        }
-    }
-
-    // Shows either the price or what's left to unlock the car. Returns true if it can be bought.
-    private bool UpdateRequirementText(TMP_Text priceText, CarRequirementType requirement, int price)
+    // What's left to unlock a special car, or null when it can be bought
+    private static string LockReason(CarRequirementType requirement)
     {
         switch (requirement)
         {
             case CarRequirementType.PlayBlackjack:
-                int handsPlayed = GameSave.GetInt("HandsPlayedBJ", 0);
-                if (handsPlayed < BlackjackHandsRequired)
-                {
-                    priceText.text = $"Play {BlackjackHandsRequired - handsPlayed} more blackjack hands to unlock";
-                    return false;
-                }
-                break;
-
+                int hands = GameSave.GetInt("HandsPlayedBJ", 0);
+                return hands < BlackjackHandsRequired ? $"Play {BlackjackHandsRequired - hands} more blackjack hands" : null;
             case CarRequirementType.CompleteTier1Crimes:
-                int tier1Completed = GameSave.GetInt("Tier1CrimesCompleted", 0);
-                if (tier1Completed < Tier1CrimesRequired)
-                {
-                    priceText.text = $"Complete {Tier1CrimesRequired - tier1Completed} more Tier 1 Crimes to unlock";
-                    return false;
-                }
-                break;
-
+                int crimes = GameSave.GetInt("Tier1CrimesCompleted", 0);
+                return crimes < Tier1CrimesRequired ? $"Stop {Tier1CrimesRequired - crimes} more Tier 1 crimes" : null;
             case CarRequirementType.DefeatRangedOrcs:
-                int orcsDefeated = GameSave.GetInt("RangedOrcsDefeated", 0);
-                if (orcsDefeated < RangedOrcsRequired)
-                {
-                    priceText.text = $"Defeat {RangedOrcsRequired - orcsDefeated} more ranged orcs to unlock";
-                    return false;
-                }
-                break;
-
+                int orcs = GameSave.GetInt("RangedOrcsDefeated", 0);
+                return orcs < RangedOrcsRequired ? $"Defeat {RangedOrcsRequired - orcs} more ranged orcs" : null;
             case CarRequirementType.DriveDistance:
-                float driveDistance = GameSave.GetFloat("TotalDriveDistance", 0f);
-                if (driveDistance < DriveDistanceRequired)
-                {
-                    priceText.text = $"Drive {Mathf.CeilToInt(DriveDistanceRequired - driveDistance)} more meters to unlock";
-                    return false;
-                }
-                break;
+                float driven = GameSave.GetFloat("TotalDriveDistance", 0f);
+                return driven < DriveDistanceRequired ? $"Drive {Mathf.CeilToInt(DriveDistanceRequired - driven)} more meters" : null;
         }
+        return null;
+    }
 
-        priceText.text = $"Price: {price}";
-        return true;
+    private static float Progress(CarRequirementType requirement)
+    {
+        switch (requirement)
+        {
+            case CarRequirementType.PlayBlackjack: return GameSave.GetInt("HandsPlayedBJ", 0) / (float)BlackjackHandsRequired;
+            case CarRequirementType.CompleteTier1Crimes: return GameSave.GetInt("Tier1CrimesCompleted", 0) / (float)Tier1CrimesRequired;
+            case CarRequirementType.DefeatRangedOrcs: return GameSave.GetInt("RangedOrcsDefeated", 0) / (float)RangedOrcsRequired;
+            case CarRequirementType.DriveDistance: return GameSave.GetFloat("TotalDriveDistance", 0f) / DriveDistanceRequired;
+        }
+        return 1f;
     }
 
     private void DisplayCar(GameObject carPrefab)
     {
+        // Same car already on the stand: just put its saved paint back
+        if (currentDisplayCar != null && displayedPrefab == carPrefab)
+        {
+            CarPaint.ApplySaved(currentDisplayCar, carPrefab.name);
+            return;
+        }
+        displayedPrefab = carPrefab;
         if (currentDisplayCar != null)
             Destroy(currentDisplayCar);
 
@@ -292,67 +219,6 @@ public class CarShopUI : MonoBehaviour
         currentDisplayCar.transform.localPosition = Vector3.zero;
         currentDisplayCar.transform.localRotation = Quaternion.identity;
         CarPaint.ApplySaved(currentDisplayCar, carPrefab.name);
-    }
-
-    private void RefreshSelectButtons()
-    {
-        string selectedCarName = GameSave.GetString("SelectedCar", "");
-        
-        foreach (Transform item in carListContainer)
-        {
-            Button selectButton = item.Find("SelectButton").GetComponent<Button>();
-            TMP_Text buttonText = selectButton.GetComponentInChildren<TMP_Text>();
-            TMP_Text carNameText = item.Find("CarNameText").GetComponent<TMP_Text>();
-
-            string carName = carNameText.text;
-
-            // Treat default car (index 0) as purchased always
-            bool isDefaultCar = carName == purchaseableCars[0].name;
-            bool isPurchased = GameSave.GetInt("Car_Purchased_" + carName, 0) == 1 || isDefaultCar;
-            bool isSelected = (selectedCarName == carName);
-
-            if (!isPurchased)
-            {
-                selectButton.gameObject.SetActive(false);
-            }
-            else
-            {
-                selectButton.gameObject.SetActive(true);
-
-                if (isSelected)
-                {
-                    // Gray out and disable interaction like all other selected cars
-                    selectButton.interactable = false;
-                    buttonText.text = "Selected";
-
-                    ColorBlock colors = selectButton.colors;
-                    colors.normalColor = Color.gray;
-                    colors.highlightedColor = Color.gray;
-                    colors.pressedColor = Color.gray;
-                    selectButton.colors = colors;
-                }
-                else
-                {
-                    selectButton.interactable = true;
-                    buttonText.text = "Select";
-
-                    ColorBlock colors = selectButton.colors;
-                    colors.normalColor = Color.white;
-                    colors.highlightedColor = new Color(0.78f, 0.78f, 0.78f);
-                    colors.pressedColor = new Color(0.58f, 0.58f, 0.58f);
-                    selectButton.colors = colors;
-                }
-            }
-        }
-    }
-
-
-    private void UpdatePurchaseButtonColor(Button purchaseButton, bool canAfford)
-    {
-        ColorBlock colors = purchaseButton.colors;
-        colors.normalColor = canAfford ? Color.green : Color.red;
-        colors.highlightedColor = canAfford ? new Color(0.6f, 1f, 0.6f) : new Color(1f, 0.6f, 0.6f);
-        purchaseButton.colors = colors;
     }
 
     public void ExitGarage()

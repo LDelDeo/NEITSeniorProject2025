@@ -550,6 +550,17 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
   bar on the right (or LOCKED / NOT ON YOUR BEAT, or CLEANED UP). It slides down and fades in, the
   stripe grows and the Heat bar fills, holds about 2.5 s, then slides up and fades out. Hidden
   behind the pause menu, the big map and the crime card. The old animated text is left empty.
+- Shops overhaul (TechShop.cs): the camo shop ("ARMORY") and the garage ("GARAGE") share one
+  code-built screen styled like the skill tree and the HUD. Header bar with gold credits (red
+  "-$X" pop when you buy, shake when you can't afford it), a list of rows down the left that slide
+  in one after another (colour stripe, name, status line, and a chip: price in gold or red, OWNED,
+  EQUIPPED or LOCKED), and a details card bottom right with one big BUY / EQUIP button and, for
+  special cars, a progress bar toward the unlock. The 3D showcase stays visible in the middle.
+  Click a row (or Up/Down, W/S, stick) to show it on the showcase, click it again (or the button,
+  Enter, pad A) to buy or equip it; buying equips it straight away. Hover previews without
+  picking. Q/E or the shoulder buttons switch tabs, Esc or pad B leaves. The garage has CARS and
+  PAINT tabs (paint has colour swatches; replaces CarPaintShop.cs, removed). Same save keys,
+  prices, level/goal locks and Steam achievements as before; the scenes' old canvases are hidden.
 
 ---
 

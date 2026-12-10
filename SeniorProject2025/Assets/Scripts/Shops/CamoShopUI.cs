@@ -29,202 +29,82 @@ public class CamoShopUI : MonoBehaviour
 
     private Material currentSelectedCamo;
     private int playerLevel;
-
-    private class CamoItemData
-    {
-        public Button purchaseButton;
-        public int price;
-        public string camoKey;
-        public bool isPurchased;
-        public int requiredLevel;
-    }
-
-    private List<CamoItemData> camoButtons = new List<CamoItemData>();
+    private TechShop shop;
 
     // One camo for both weapons, like the original shop: it goes on the pistol and the baton
     private const string PurchasedPrefix = "Camo_Purchased_";
     private const string SelectedKey = "SelectedCamo";
+
+    private static readonly Color CamoColor = new Color(0.35f, 0.90f, 0.45f);
 
     private void Start()
     {
         Cursor.visible = true;
         Cursor.lockState = CursorLockMode.None;
 
-        BuildList();
+        BuildShop();
     }
 
-    private void BuildList()
+    // The list, buttons and labels are built in code (TechShop); the scene's old canvas is hidden
+    private void BuildShop()
     {
         SetShowcase();
+        TechShop.HideCanvasOf(creditsAMT);
 
-        foreach (Transform old in camoListContainer)
-            Destroy(old.gameObject);
-        camoButtons.Clear();
+        if (purchaseableCamoMaterials == null || purchaseableCamoMaterials.Length == 0)
+            return;
 
         string firstCamoKey = PurchasedPrefix + purchaseableCamoMaterials[0].name;
         if (!GameSave.HasKey(firstCamoKey))
-        {
             GameSave.SetInt(firstCamoKey, 1);
-        }
-
         if (!GameSave.HasKey(SelectedKey))
-        {
             GameSave.SetString(SelectedKey, purchaseableCamoMaterials[0].name);
-        }
 
-        string selectedCamoName = GameSave.GetString(SelectedKey, "");
-        Material defaultCamo = purchaseableCamoMaterials[0];
         playerLevel = GameSave.GetInt("Level", 1);
 
+        var items = new List<TechShop.Item>();
         for (int i = 0; i < purchaseableCamoMaterials.Length; i++)
         {
-            Material camoMat = purchaseableCamoMaterials[i];
-            int camoPrice = camoPrices.Length > i ? camoPrices[i] : 100;
-            int requiredLevel = camoRequiredLevels.Length > i ? camoRequiredLevels[i] : 1;
+            Material camo = purchaseableCamoMaterials[i];
+            if (camo == null)
+                continue;
+            int requiredLevel = camoRequiredLevels != null && camoRequiredLevels.Length > i ? camoRequiredLevels[i] : 1;
+            string camoKey = PurchasedPrefix + camo.name;
 
-            GameObject item = Instantiate(camoItemPrefab, camoListContainer);
-
-            TMP_Text nameText = item.transform.Find("CamoNameText").GetComponent<TMP_Text>();
-            TMP_Text priceText = item.transform.Find("CamoPriceText").GetComponent<TMP_Text>();
-            Button purchaseButton = item.transform.Find("PurchaseButton").GetComponent<Button>();
-            Button selectButton = item.transform.Find("SelectButton").GetComponent<Button>();
-
-            string camoKey = PurchasedPrefix + camoMat.name;
-            bool isPurchased = GameSave.GetInt(camoKey, 0) == 1;
-            bool isSelected = (selectedCamoName == camoMat.name);
-            if (isSelected) defaultCamo = camoMat;
-
-            nameText.text = camoMat.name;
-
-            if (isPurchased)
+            items.Add(new TechShop.Item
             {
-                priceText.gameObject.SetActive(false);
-                purchaseButton.gameObject.SetActive(false);
-            }
-            else
-            {
-                priceText.gameObject.SetActive(true);
-
-                if (playerLevel >= requiredLevel)
+                name = camo.name.Replace('_', ' '),
+                caption = i == 0 ? "Standard issue" : requiredLevel > 1 ? "Level " + requiredLevel + " camo" : "Pistol and baton",
+                price = camoPrices != null && camoPrices.Length > i ? camoPrices[i] : 100,
+                isOwned = () => GameSave.GetInt(camoKey, 0) == 1,
+                isEquipped = () => GameSave.GetString(SelectedKey, "") == camo.name,
+                lockReason = () => playerLevel >= requiredLevel ? null : "Reach level " + requiredLevel,
+                unlockProgress = () => playerLevel / (float)Mathf.Max(1, requiredLevel),
+                onBought = () =>
                 {
-                    priceText.text = "Price: " + camoPrice;
-                    purchaseButton.gameObject.SetActive(true);
-                    purchaseButton.interactable = true;
-                }
-                else
-                {
-                    priceText.text = "Level " + requiredLevel + " required";
-                    purchaseButton.gameObject.SetActive(false);
-                }
-            }
-
-            selectButton.gameObject.SetActive(isPurchased);
-
-            Material currentCamo = camoMat;
-
-            purchaseButton.onClick.AddListener(() =>
-            {
-                if (playerData.credits >= camoPrice && playerLevel >= requiredLevel)
-                {
-                    playerData.SpendCredits(camoPrice);
                     GameSave.SetInt(camoKey, 1);
-                    purchaseButton.gameObject.SetActive(false);
-                    priceText.gameObject.SetActive(false);
-                    selectButton.gameObject.SetActive(true);
-                    selectButton.interactable = true;
-
-                    animationText.text = "- " + camoPrice;
-                    purchaseAnim.SetTrigger("Bought");
-
                     SteamAchievementsManager.Unlock("paintWeapon");
-                }
-            });
-
-            selectButton.onClick.AddListener(() =>
-            {
-                GameSave.SetString(SelectedKey, currentCamo.name);
-                currentSelectedCamo = currentCamo;
-                RefreshSelectButtons();
-                ApplyCamoToGun(currentCamo);
-            });
-
-            selectButton.interactable = isPurchased && !isSelected;
-            selectButton.GetComponentInChildren<TMP_Text>().text = isSelected ? "Selected" : "Select";
-
-            if (isSelected)
-            {
-                selectButton.interactable = false;
-                SetButtonGray(selectButton);
-                currentSelectedCamo = currentCamo;
-            }
-
-            // TryGetComponent instead of ?? because Unity objects don't work with ??
-            if (!item.TryGetComponent(out EventTrigger trigger))
-                trigger = item.AddComponent<EventTrigger>();
-
-            EventTrigger.Entry entryEnter = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
-            entryEnter.callback.AddListener((data) => { ApplyCamoToGun(currentCamo); });
-
-            EventTrigger.Entry entryExit = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };
-            entryExit.callback.AddListener((data) =>
-            {
-                if (currentSelectedCamo != null)
-                    ApplyCamoToGun(currentSelectedCamo);
-            });
-
-            trigger.triggers.Add(entryEnter);
-            trigger.triggers.Add(entryExit);
-
-            camoButtons.Add(new CamoItemData
-            {
-                purchaseButton = purchaseButton,
-                price = camoPrice,
-                camoKey = camoKey,
-                isPurchased = isPurchased,
-                requiredLevel = requiredLevel
+                },
+                onEquip = () =>
+                {
+                    GameSave.SetString(SelectedKey, camo.name);
+                    currentSelectedCamo = camo;
+                    ApplyCamoToGun(camo);
+                },
+                onPreview = () => ApplyCamoToGun(camo),
             });
         }
 
-        ApplyCamoToGun(defaultCamo);
-    }
+        string selected = GameSave.GetString(SelectedKey, "");
+        currentSelectedCamo = System.Array.Find(purchaseableCamoMaterials, m => m != null && m.name == selected);
+        if (currentSelectedCamo == null)
+            currentSelectedCamo = purchaseableCamoMaterials[0];
+        ApplyCamoToGun(currentSelectedCamo);
 
-    private void Update()
-    {
-        creditsAMT.text = playerData.credits.ToString();
-        levelAMT.text = "Level: " + playerData.level;
-
-        foreach (var camoItem in camoButtons)
-        {
-            if (!camoItem.isPurchased && camoItem.purchaseButton != null)
-            {
-                bool canAfford = playerData.credits >= camoItem.price;
-                bool meetsLevel = playerLevel >= camoItem.requiredLevel;
-                camoItem.purchaseButton.interactable = canAfford && meetsLevel;
-
-                ColorBlock colors = camoItem.purchaseButton.colors;
-
-                if (!meetsLevel)
-                {
-                    colors.normalColor = Color.gray;
-                    colors.highlightedColor = Color.gray;
-                    colors.pressedColor = Color.gray;
-                }
-                else if (canAfford)
-                {
-                    colors.normalColor = Color.green;
-                    colors.highlightedColor = new Color(0.5f, 1f, 0.5f);
-                    colors.pressedColor = new Color(0.3f, 0.7f, 0.3f);
-                }
-                else
-                {
-                    colors.normalColor = Color.red;
-                    colors.highlightedColor = new Color(1f, 0.5f, 0.5f);
-                    colors.pressedColor = new Color(0.7f, 0.3f, 0.3f);
-                }
-
-                camoItem.purchaseButton.colors = colors;
-            }
-        }
+        shop = TechShop.Create(gameObject, "ARMORY", "WEAPON CAMO", CamoColor,
+            () => playerData.credits, amount => playerData.SpendCredits(amount), ExitCamoShop,
+            () => "LEVEL " + playerLevel);
+        shop.AddTab("CAMOS", "One finish for your pistol and baton.", CamoColor, items);
     }
 
     // ---------------------------------------------------------------- Showcase: pistol and baton
@@ -344,46 +224,6 @@ public class CamoShopUI : MonoBehaviour
         }
     }
 
-    private void RefreshSelectButtons()
-    {
-        string selectedCamo = GameSave.GetString(SelectedKey, "");
-
-        foreach (Transform item in camoListContainer)
-        {
-            TMP_Text nameText = item.Find("CamoNameText").GetComponent<TMP_Text>();
-            Button selectButton = item.Find("SelectButton").GetComponent<Button>();
-            TMP_Text buttonText = selectButton.GetComponentInChildren<TMP_Text>();
-
-            string camoName = nameText.text;
-            bool isPurchased = GameSave.GetInt(PurchasedPrefix + camoName, 0) == 1;
-            bool isSelected = selectedCamo == camoName;
-
-            selectButton.gameObject.SetActive(isPurchased);
-            selectButton.interactable = isPurchased && !isSelected;
-            buttonText.text = isSelected ? "Selected" : "Select";
-
-            if (isSelected) SetButtonGray(selectButton);
-            else ResetButtonColor(selectButton);
-        }
-    }
-
-    private void SetButtonGray(Button btn)
-    {
-        var colors = btn.colors;
-        colors.normalColor = Color.gray;
-        colors.highlightedColor = Color.gray;
-        colors.pressedColor = Color.gray;
-        btn.colors = colors;
-    }
-
-    private void ResetButtonColor(Button btn)
-    {
-        var colors = btn.colors;
-        colors.normalColor = Color.white;
-        colors.highlightedColor = new Color(0.78f, 0.78f, 0.78f);
-        colors.pressedColor = new Color(0.58f, 0.58f, 0.58f);
-        btn.colors = colors;
-    }
 
     public void ExitCamoShop()
     {
