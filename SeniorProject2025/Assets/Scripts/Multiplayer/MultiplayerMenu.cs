@@ -59,6 +59,18 @@ public class MultiplayerMenu : MonoBehaviour
     private TextMeshProUGUI roomStatusText;
     private Button startButton;
 
+    // Room name, public/private, and the PUBLIC ROOMS list
+    private TMP_InputField roomNameField;
+    private TextMeshProUGUI visibilityText;
+    private bool hostPublic;
+    private RectTransform roomList;
+    private TextMeshProUGUI roomListNote;
+    private TextMeshProUGUI roomNameText;
+    private float browseTimer;
+    private bool browsing;
+    private const string PublicKey = "OnlineRoomPublic";
+    private const string RoomNameKey = "OnlineRoomName";
+
     private bool panelOpen;
     private bool lookOpen;
     private float rosterTimer;
@@ -211,6 +223,14 @@ public class MultiplayerMenu : MonoBehaviour
         hostButton.interactable = !busy;
         joinButton.interactable = !busy;
 
+        // The public rooms list refreshes itself every 15 seconds while you're looking at it
+        if (!inRoom && !busy && !browsing)
+        {
+            browseTimer -= Time.unscaledDeltaTime;
+            if (browseTimer <= 0f)
+                RefreshRooms();
+        }
+
         if (inRoom)
         {
             rosterTimer -= Time.unscaledDeltaTime;
@@ -238,6 +258,10 @@ public class MultiplayerMenu : MonoBehaviour
         if (mainMenu != null && mainMenu.playScreen != null)
             mainMenu.playScreen.SetActive(false);
         nameField.text = MultiplayerSession.PlayerName;
+        roomNameField.text = PlayerPrefs.GetString(RoomNameKey, "");
+        hostPublic = PlayerPrefs.GetInt(PublicKey, 0) == 1;
+        RefreshVisibility();
+        browseTimer = 0f; // load the public rooms now
         SetStatus("");
     }
 
@@ -488,7 +512,65 @@ public class MultiplayerMenu : MonoBehaviour
     private async void Host()
     {
         SaveName();
-        await MultiplayerSession.Instance.HostAsync();
+        PlayerPrefs.SetString(RoomNameKey, roomNameField.text.Trim());
+        PlayerPrefs.SetInt(PublicKey, hostPublic ? 1 : 0);
+        PlayerPrefs.Save();
+        await MultiplayerSession.Instance.HostAsync(roomNameField.text, hostPublic);
+    }
+
+    private void ToggleVisibility()
+    {
+        hostPublic = !hostPublic;
+        RefreshVisibility();
+    }
+
+    private void RefreshVisibility()
+    {
+        if (visibilityText != null)
+            visibilityText.text = hostPublic ? "PUBLIC  <size=70%>anyone can find and join</size>" : "PRIVATE  <size=70%>join with the code only</size>";
+    }
+
+    private async void RefreshRooms()
+    {
+        if (browsing || MultiplayerSession.Instance.IsBusy || MultiplayerSession.IsOnline)
+            return;
+        browsing = true;
+        browseTimer = 15f;
+        roomListNote.text = "Looking for rooms...";
+        var rooms = await MultiplayerSession.Instance.QueryPublicAsync();
+        browsing = false;
+        if (roomList == null)
+            return;
+
+        foreach (Transform old in roomList)
+            Destroy(old.gameObject);
+        const float rowStep = 78f;
+        Vector2 top = new Vector2(0.5f, 1f), center = new Vector2(0.5f, 0.5f);
+        for (int i = 0; i < rooms.Count; i++)
+        {
+            var info = rooms[i];
+            string id = info.Id;
+            string name = string.IsNullOrEmpty(info.Name) ? "Patrol" : info.Name;
+            Image row = RuntimeUI.Panel("Room" + i, roomList, top, new Vector2(0f, -40f - i * rowStep), new Vector2(600f, 70f), new Color(0.05f, 0.07f, 0.12f, 0.88f));
+            RuntimeUI.Panel("Stripe", row.transform, new Vector2(0f, 0.5f), new Vector2(3f, 0f), new Vector2(6f, 70f), MultiplayerUIStyle.Current.accentColor).raycastTarget = false;
+            TextMeshProUGUI n = RuntimeUI.Text("Name", row.transform, name, 28, new Vector2(0f, 0.5f), new Vector2(185f, 0f), new Vector2(330f, 40f), TextAlignmentOptions.Left);
+            n.fontStyle = FontStyles.Bold;
+            n.textWrappingMode = TextWrappingModes.NoWrap;
+            n.overflowMode = TextOverflowModes.Ellipsis;
+            int players = info.MaxPlayers - info.AvailableSlots;
+            TextMeshProUGUI count = RuntimeUI.Text("Players", row.transform, players + "/" + info.MaxPlayers, 24, center, new Vector2(110f, 0f), new Vector2(90f, 40f));
+            count.color = new Color(1f, 1f, 1f, 0.6f);
+            Button join = RuntimeUI.Button("Join", row.transform, "JOIN", center, new Vector2(225f, 0f), new Vector2(130f, 54f), () => JoinPublic(id, name));
+            join.GetComponentInChildren<TextMeshProUGUI>().fontSize = 26;
+        }
+        roomList.sizeDelta = new Vector2(0f, Mathf.Max(1, rooms.Count) * rowStep + 10f);
+        roomListNote.text = rooms.Count == 0 ? "No public rooms right now.\nHost one and make it public!" : "";
+    }
+
+    private async void JoinPublic(string id, string name)
+    {
+        SaveName();
+        await MultiplayerSession.Instance.JoinByIdAsync(id, name);
     }
 
     private async void Join()
@@ -535,6 +617,9 @@ public class MultiplayerMenu : MonoBehaviour
     {
         string code = MultiplayerSession.Instance.JoinCode;
         codeText.text = string.IsNullOrEmpty(code) ? "Room code: ..." : "Room code: <b>" + code + "</b>";
+        string roomName = MultiplayerSession.RoomName;
+        roomNameText.text = string.IsNullOrEmpty(roomName) ? ""
+            : roomName.ToUpperInvariant() + (MultiplayerSession.IsHost ? (MultiplayerSession.RoomIsPublic ? "  <size=70%><color=#8f8>PUBLIC</color></size>" : "  <size=70%><color=#aaa>PRIVATE</color></size>") : "");
 
         StringBuilder sb = new StringBuilder();
         int count = 0;
@@ -565,38 +650,77 @@ public class MultiplayerMenu : MonoBehaviour
         Transform root = canvas.transform;
         Vector2 center = new Vector2(0.5f, 0.5f);
 
-        // Connect page: name, host, join
-        connectPanel = RuntimeUI.Panel("ConnectPanel", root, center, Vector2.zero, new Vector2(900, 780), RuntimeUI.PanelColor).gameObject;
+        // Connect page: host on the left (name, room name, public/private), public rooms on the right,
+        // join by code under the host button
+        connectPanel = RuntimeUI.Panel("ConnectPanel", root, center, Vector2.zero, new Vector2(1500, 840), RuntimeUI.PanelColor).gameObject;
         Transform c = connectPanel.transform;
-        TextMeshProUGUI title = RuntimeUI.Text("Title", c, "ONLINE CO-OP", 72, center, new Vector2(0, 305), new Vector2(840, 90));
+        TextMeshProUGUI title = RuntimeUI.Text("Title", c, "ONLINE CO-OP", 72, center, new Vector2(0, 345), new Vector2(1400, 90));
         if (MultiplayerUIStyle.Current.titleFont != null)
             title.font = MultiplayerUIStyle.Current.titleFont;
         title.color = MultiplayerUIStyle.Current.accentColor;
-        RuntimeUI.Text("Subtitle", c, "Patrol the city with up to 4 officers", 30, center, new Vector2(0, 240), new Vector2(840, 45));
+        RuntimeUI.Text("Subtitle", c, "Patrol the city with up to 4 officers", 30, center, new Vector2(0, 282), new Vector2(1400, 45));
 
-        RuntimeUI.Text("NameLabel", c, "Your name", 34, center, new Vector2(-280, 155), new Vector2(240, 70), TextAlignmentOptions.Left);
-        nameField = RuntimeUI.InputField("NameField", c, "Officer", center, new Vector2(110, 155), new Vector2(520, 72), MultiplayerSession.MaxNameLength);
+        const float L = -370f; // left column centre
+        RuntimeUI.Text("NameLabel", c, "Your name", 30, center, new Vector2(L - 220, 190), new Vector2(220, 64), TextAlignmentOptions.Left);
+        nameField = RuntimeUI.InputField("NameField", c, "Officer", center, new Vector2(L + 90, 190), new Vector2(400, 64), MultiplayerSession.MaxNameLength);
+        RuntimeUI.Text("RoomLabel", c, "Room name", 30, center, new Vector2(L - 220, 112), new Vector2(220, 64), TextAlignmentOptions.Left);
+        roomNameField = RuntimeUI.InputField("RoomNameField", c, "Your name's patrol", center, new Vector2(L + 90, 112), new Vector2(400, 64), MultiplayerSession.MaxRoomNameLength);
 
-        hostButton = RuntimeUI.Button("HostButton", c, "HOST A ROOM", center, new Vector2(0, 50), new Vector2(440, 110), Host);
+        Button visibility = RuntimeUI.Button("Visibility", c, "", center, new Vector2(L, 30), new Vector2(620, 66), ToggleVisibility);
+        visibilityText = visibility.GetComponentInChildren<TextMeshProUGUI>();
+        visibilityText.fontSize = 30;
+        RefreshVisibility();
 
-        RuntimeUI.Text("Or", c, "- or join a friend -", 28, center, new Vector2(0, -42), new Vector2(840, 40));
-        codeField = RuntimeUI.InputField("CodeField", c, "Room code", center, new Vector2(-120, -125), new Vector2(440, 80), 12);
+        hostButton = RuntimeUI.Button("HostButton", c, "HOST A ROOM", center, new Vector2(L, -68), new Vector2(440, 100), Host);
+
+        RuntimeUI.Text("Or", c, "- or join with a code -", 26, center, new Vector2(L, -146), new Vector2(620, 40));
+        codeField = RuntimeUI.InputField("CodeField", c, "Room code", center, new Vector2(L - 110, -214), new Vector2(400, 76), 12);
         codeField.onSubmit.AddListener(_ => Join());
         codeField.onValidateInput += (text, index, ch) => char.IsLetterOrDigit(ch) ? char.ToUpperInvariant(ch) : '\0';
-        joinButton = RuntimeUI.Button("JoinButton", c, "JOIN", center, new Vector2(235, -125), new Vector2(220, 100), Join);
+        joinButton = RuntimeUI.Button("JoinButton", c, "JOIN", center, new Vector2(L + 205, -214), new Vector2(200, 90), Join);
 
-        statusText = RuntimeUI.Text("Status", c, "", 28, center, new Vector2(0, -215), new Vector2(840, 70));
+        // Public rooms
+        const float R = 380f;
+        RuntimeUI.Text("RoomsTitle", c, "PUBLIC ROOMS", 34, center, new Vector2(R - 110, 190), new Vector2(420, 50), TextAlignmentOptions.Left)
+            .fontStyle = FontStyles.Bold;
+        Button refresh = RuntimeUI.Button("Refresh", c, "REFRESH", center, new Vector2(R + 230, 190), new Vector2(180, 58), () => { browseTimer = 0f; RefreshRooms(); });
+        refresh.GetComponentInChildren<TextMeshProUGUI>().fontSize = 24;
+
+        var scroll = new GameObject("RoomScroll", typeof(RectTransform), typeof(Image), typeof(RectMask2D), typeof(ScrollRect));
+        var view = (RectTransform)scroll.transform;
+        view.SetParent(c, false);
+        view.anchorMin = view.anchorMax = center;
+        view.anchoredPosition = new Vector2(R, -50);
+        view.sizeDelta = new Vector2(640, 400);
+        scroll.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.3f);
+        roomList = RuntimeUI.Rect("Rooms", view, new Vector2(0.5f, 1f), Vector2.zero, Vector2.zero);
+        roomList.anchorMin = new Vector2(0f, 1f);
+        roomList.anchorMax = new Vector2(1f, 1f);
+        roomList.pivot = new Vector2(0.5f, 1f);
+        ScrollRect sr = scroll.GetComponent<ScrollRect>();
+        sr.content = roomList;
+        sr.viewport = view;
+        sr.horizontal = false;
+        sr.movementType = ScrollRect.MovementType.Clamped;
+        sr.scrollSensitivity = 30f;
+        RuntimeUI.AddScrollbar(sr, 8f);
+        roomListNote = RuntimeUI.Text("Note", view, "", 26, center, Vector2.zero, new Vector2(600, 120));
+        roomListNote.color = new Color(1f, 1f, 1f, 0.5f);
+
+        statusText = RuntimeUI.Text("Status", c, "", 28, center, new Vector2(0, -300), new Vector2(1400, 50));
         statusText.color = new Color(1f, 0.85f, 0.4f);
 
-        RuntimeUI.Button("BackButton", c, "BACK", center, new Vector2(-170, -310), new Vector2(300, 90), ClosePanel);
-        RuntimeUI.Button("LookButton", c, "MY OFFICER", center, new Vector2(170, -310), new Vector2(300, 90), OpenLook);
+        RuntimeUI.Button("BackButton", c, "BACK", center, new Vector2(-170, -370), new Vector2(300, 80), ClosePanel);
+        RuntimeUI.Button("LookButton", c, "MY OFFICER", center, new Vector2(170, -370), new Vector2(300, 80), OpenLook);
 
         BuildLookPanel(root);
 
         // Room page: code, who's in, start / leave
         roomPanel = RuntimeUI.Panel("RoomPanel", root, center, Vector2.zero, new Vector2(900, 800), RuntimeUI.PanelColor).gameObject;
         Transform r = roomPanel.transform;
-        codeText = RuntimeUI.Text("Code", r, "Room code: ...", 56, center, new Vector2(-90, 310), new Vector2(640, 90));
+        roomNameText = RuntimeUI.Text("RoomName", r, "", 34, center, new Vector2(0, 362), new Vector2(840, 50));
+        roomNameText.color = MultiplayerUIStyle.Current.accentColor;
+        codeText = RuntimeUI.Text("Code", r, "Room code: ...", 56, center, new Vector2(-90, 300), new Vector2(640, 90));
         RuntimeUI.Button("CopyButton", r, "COPY", center, new Vector2(330, 310), new Vector2(190, 85), CopyCode);
         playersText = RuntimeUI.Text("Players", r, "", 36, center, new Vector2(0, 85), new Vector2(780, 320), TextAlignmentOptions.Top);
         roomStatusText = RuntimeUI.Text("RoomStatus", r, "", 28, center, new Vector2(0, -125), new Vector2(840, 50));

@@ -48,7 +48,6 @@ public static class Station
     public static string UpgradeBlocker(PlayerData data)
     {
         if (Level >= MaxLevel) return "Fully upgraded";
-        if (Precinct.UseRemote) return "Only the host can upgrade the station";
         int next = Level + 1;
         if (data == null) return "";
         if (data.level < PlayerLevelFor(next)) return "Needs player level " + PlayerLevelFor(next);
@@ -62,10 +61,40 @@ public static class Station
             return false;
         int next = Level + 1;
         data.SpendCredits(CostOf(next));
+
+        // A teammate: pay here, the host's game raises the squad's station (and refunds if someone
+        // else beat you to it)
+        if (Precinct.UseRemote)
+        {
+            NetworkPlayer me = NetworkPlayer.Local;
+            if (me == null || !me.IsSpawned)
+            {
+                data.AddCredits(CostOf(next));
+                return false;
+            }
+            me.StationUpgradeRpc(next, CostOf(next));
+            GameSave.Save();
+            return true;
+        }
+
         GameSave.SetInt("StationLevel", next);
         GameSave.Save();
         Precinct.PublishLocal();
-        MultiplayerToast.Show("Station upgraded to " + Names[next] + "!");
+        if (MultiplayerSession.IsOnline && NetworkPlayer.Local != null && NetworkPlayer.Local.IsSpawned)
+            NetworkPlayer.Local.StationUpgradedRpc(next, MultiplayerSession.PlayerName);
+        else
+            MultiplayerToast.Show("Station upgraded to " + Names[next] + "!");
+        return true;
+    }
+
+    /// <summary>Host: a teammate paid for the next level. False if it's no longer the next one.</summary>
+    public static bool ApplyRemoteUpgrade(int toLevel)
+    {
+        if (toLevel != Level + 1 || toLevel > MaxLevel)
+            return false;
+        GameSave.SetInt("StationLevel", toLevel);
+        GameSave.Save();
+        Precinct.PublishLocal();
         return true;
     }
 

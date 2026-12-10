@@ -520,7 +520,7 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
     a district above 50 Heat to you. Hiring needs a free station slot. Wages each in-game day (5 min)
     for officers on duty: $40 / $90 / $180; if you can't pay, they go off duty.
   - Online: the host's districts and station are the squad's (NetworkPlayer.PrecinctState); each
-    officer's district is shared with the squad. Only the host can upgrade the station.
+    officer's district is shared with the squad. Anyone can upgrade the station (see below).
   - Old saves: districts your level already reached are opened and the station is set to match, so
     nobody loses crimes they had. A new career starts in Hannara.
 - First 10 minutes and settings:
@@ -610,6 +610,17 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
   latest credits, and reloads money, upgrades, camo and car on the way out. While one is open in
   single player the city waits: no new crimes, no Heat drift, and enemies ignore you. Turn it off
   with OnlineOverlay.SinglePlayerOverlays = false. (Tutorial is unchanged.)
+- Anyone in the squad can upgrade the station online, not just the host. A teammate pays from
+  their own credits (their own player level must meet the requirement) and the host's game raises
+  the squad's station; everyone gets "NAME upgraded the station to Precinct!". If two people buy
+  the same level at the same moment, the second is refunded with a message.
+- Named, public or private co-op rooms: the ONLINE CO-OP screen is wider. Left: your name, a
+  ROOM NAME (default "Name's patrol", remembered), a PUBLIC / PRIVATE switch (remembered), HOST A
+  ROOM, and join with a code under it. Right: PUBLIC ROOMS, a list of open public rooms with space
+  (name, players 2/4, JOIN), newest first, refreshing every 15 s or with REFRESH. Private rooms
+  only work with the code, as before; public rooms work both ways (and still allow joining a game
+  in progress). The room screen shows the room's name (and PUBLIC / PRIVATE for the host).
+  Uses Multiplayer Services QuerySessionsAsync / JoinSessionByIdAsync.
 
 ---
 

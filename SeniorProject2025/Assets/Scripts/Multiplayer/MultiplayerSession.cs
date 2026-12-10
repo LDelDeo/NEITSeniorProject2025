@@ -105,7 +105,14 @@ public class MultiplayerSession : MonoBehaviour
 
     // ---------------------------------------------------------------- Host / Join / Leave
 
-    public async Task<bool> HostAsync()
+    public const int MaxRoomNameLength = 24;
+
+    /// <summary>Host with the default name, private (join by code only).</summary>
+    public Task<bool> HostAsync() => HostAsync(null, false);
+
+    /// <summary>Host a room. Public rooms show in everyone's PUBLIC ROOMS list; private ones are
+    /// code-only. Either way the room code works.</summary>
+    public async Task<bool> HostAsync(string roomName, bool isPublic)
     {
         if (IsBusy || IsOnline)
             return false;
@@ -117,12 +124,15 @@ public class MultiplayerSession : MonoBehaviour
             if (!await PrepareAsync())
                 return false;
 
-            // Private: the room can't be browsed, only joined with its code
+            roomName = CleanRoomName(roomName);
             SessionOptions options = new SessionOptions
             {
+                Name = roomName,
                 MaxPlayers = MaxPlayers,
-                IsPrivate = true
+                IsPrivate = !isPublic
             }.WithRelayNetwork();
+            RoomName = roomName;
+            RoomIsPublic = isPublic;
 
             Session = await MultiplayerService.Instance.CreateSessionAsync(options);
             SetStatus("");
@@ -161,6 +171,80 @@ public class MultiplayerSession : MonoBehaviour
                 return false;
 
             Session = await MultiplayerService.Instance.JoinSessionByCodeAsync(code);
+            RoomName = null;
+            RoomIsPublic = false;
+            SetStatus("Joined! Waiting for the host to start...");
+            return true;
+        }
+        catch (Exception e)
+        {
+            Debug.LogException(e);
+            SetStatus("Couldn't join: " + FriendlyError(e));
+            await CleanUpAfterFailure();
+            return false;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    /// <summary>Name and visibility of the room you're in (as host; joiners see the name they picked).</summary>
+    public static string RoomName { get; private set; }
+    public static bool RoomIsPublic { get; private set; }
+
+    public static string CleanRoomName(string raw)
+    {
+        string name = (raw ?? "").Trim();
+        if (name.Length == 0)
+            name = PlayerName + "'s patrol";
+        if (name.Length > MaxRoomNameLength)
+            name = name.Substring(0, MaxRoomNameLength);
+        return name;
+    }
+
+    /// <summary>Public rooms with space, newest first. Empty if the services can't be reached.</summary>
+    public async Task<System.Collections.Generic.IList<ISessionInfo>> QueryPublicAsync()
+    {
+        if (IsBusy || IsOnline)
+            return new System.Collections.Generic.List<ISessionInfo>();
+        try
+        {
+            if (!await PrepareAsync())
+                return new System.Collections.Generic.List<ISessionInfo>();
+            QuerySessionsResults results = await MultiplayerService.Instance.QuerySessionsAsync(new QuerySessionsOptions());
+            var list = new System.Collections.Generic.List<ISessionInfo>();
+            if (results != null && results.Sessions != null)
+                foreach (ISessionInfo info in results.Sessions)
+                    if (info != null && !info.IsLocked && !info.HasPassword && info.AvailableSlots > 0)
+                        list.Add(info);
+            list.Sort((a, b) => b.Created.CompareTo(a.Created));
+            return list;
+        }
+        catch (Exception e)
+        {
+            Debug.LogException(e);
+            SetStatus("Couldn't load public rooms: " + FriendlyError(e));
+            return new System.Collections.Generic.List<ISessionInfo>();
+        }
+    }
+
+    /// <summary>Join a room from the PUBLIC ROOMS list.</summary>
+    public async Task<bool> JoinByIdAsync(string sessionId, string roomName)
+    {
+        if (IsBusy || IsOnline || string.IsNullOrEmpty(sessionId))
+            return false;
+
+        IsBusy = true;
+        try
+        {
+            SetStatus("Joining " + roomName + "...");
+            if (!await PrepareAsync())
+                return false;
+
+            Session = await MultiplayerService.Instance.JoinSessionByIdAsync(sessionId);
+            RoomName = roomName;
+            RoomIsPublic = true;
             SetStatus("Joined! Waiting for the host to start...");
             return true;
         }
