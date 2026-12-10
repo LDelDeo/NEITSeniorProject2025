@@ -59,6 +59,7 @@ public class CrimesHud : MonoBehaviour
         public CanvasGroup group;
         public Image flash;
         public TextMeshProUGUI name, distance;
+        public string baseName;
         public float age, leaving = -1f;
         public int tier;
         public float y;
@@ -163,7 +164,7 @@ public class CrimesHud : MonoBehaviour
 
     private Row MakeRow(GameObject crime, string name, int tier)
     {
-        var row = new Row { crime = crime, tier = tier, y = -HeaderHeight - RowGap - rows.Count * (RowHeight + RowGap) };
+        var row = new Row { crime = crime, tier = tier, baseName = name, y = -HeaderHeight - RowGap - rows.Count * (RowHeight + RowGap) };
         Image bg = RuntimeUI.Panel("Row " + name, card, new Vector2(0f, 1f), Vector2.zero, new Vector2(Width, RowHeight), new Color(0.05f, 0.07f, 0.12f, 0.82f));
         row.rect = bg.rectTransform;
         row.rect.pivot = new Vector2(0f, 1f);
@@ -179,6 +180,9 @@ public class CrimesHud : MonoBehaviour
         row.name = RuntimeUI.Text("Name", row.rect, name, 22, new Vector2(0f, 0.5f), new Vector2(66f, 0f), new Vector2(Width - 170f, RowHeight), TextAlignmentOptions.Left);
         row.name.rectTransform.pivot = new Vector2(0f, 0.5f);
         row.name.textWrappingMode = TextWrappingModes.NoWrap;
+        row.name.enableAutoSizing = true; // room for a twist tag like RUSH JOB 1:45
+        row.name.fontSizeMin = 14f;
+        row.name.fontSizeMax = 22f;
         row.name.richText = true;
         row.distance = RuntimeUI.Text("Distance", row.rect, "", 20, new Vector2(1f, 0.5f), new Vector2(-12f, 0f), new Vector2(110f, RowHeight), TextAlignmentOptions.Right);
         row.distance.rectTransform.pivot = new Vector2(1f, 0.5f);
@@ -225,6 +229,8 @@ public class CrimesHud : MonoBehaviour
             r.rect.anchoredPosition = new Vector2(Mathf.Lerp(p.x, 0f, k), Mathf.Lerp(p.y, targetY, k));
             r.flash.color = new Color(r.flash.color.r, r.flash.color.g, r.flash.color.b, Mathf.Clamp01(0.6f - r.age * 1.2f));
 
+            string tagged = r.baseName + CrimeModifier.HudTag(r.crime);
+            if (r.name.text != tagged) r.name.text = tagged;
             float d = Distance(r);
             r.distance.text = d == float.MaxValue ? "" : d >= 1000f ? (d / 1000f).ToString("0.0") + " km" : Mathf.RoundToInt(d) + " m";
             if (r.crime != null && PoliceBotCar.IsAssigned(r.crime))

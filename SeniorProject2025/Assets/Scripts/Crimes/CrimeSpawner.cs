@@ -280,6 +280,7 @@ public class CrimeSpawner : MonoBehaviour
             location = PickLocation(chosen, tier);
             crime = Instantiate(chosen.prefab, chosen.locations[location].transform.position, Quaternion.identity);
         }
+        CrimeModifier.Roll(crime, chosen.key, chosen.key == CasinoHeist.Key ? 4 : tier, Random.Range(1, int.MaxValue));
         CrimeNet.HostSpawned(crime, chosen.key, location); // online: teammates get the same crime
         Districts.Track(crime, chosen.key == CasinoHeist.Key ? 4 : tier); // the heist is tier 4
 
@@ -328,6 +329,18 @@ public class CrimeSpawner : MonoBehaviour
     private int UnlockedLevel() => CrimeNet.Online ? CrimeNet.HighestLevel(playerData.level) : playerData.level;
 
     /// <summary>The level a crime needs (same numbers as in TrySpawnCrime).</summary>
+    /// <summary>The tier of a crime by its key (the heist is 4).</summary>
+    public static int TierOf(string key)
+    {
+        switch (key)
+        {
+            case "IllegalParking": case "Graffiti": return 1;
+            case "ArmedRobbery": case "BombPlant": return 3;
+            case CasinoHeist.Key: return 4;
+            default: return 2;
+        }
+    }
+
     public static int RequiredLevel(string key)
     {
         switch (key)

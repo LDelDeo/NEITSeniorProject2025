@@ -45,6 +45,44 @@ public class CasinoHeist : MonoBehaviour
         return sum / games.Length;
     }
 
+    // The casino building, roughly: the game machines plus a margin for the walls
+    private static Bounds CasinoFootprint()
+    {
+        EnterCasinoGame[] games = FindObjectsByType<EnterCasinoGame>(FindObjectsSortMode.None);
+        Bounds b = new Bounds(games[0].transform.position, Vector3.zero);
+        foreach (EnterCasinoGame g in games)
+            b.Encapsulate(g.transform.position);
+        b.Expand(new Vector3(24f, 0f, 24f));
+        return b;
+    }
+
+    // A spot on the street around the casino, never inside it: outside its footprint, on the NavMesh,
+    // with open sky above. Waves come from further out each time, from all sides
+    private static Vector3 OutsideSpot(Vector3 centre, Bounds building, int wave, System.Random rng)
+    {
+        Vector3 fallback = centre;
+        for (int tries = 0; tries < 16; tries++)
+        {
+            float angle = (float)rng.NextDouble() * Mathf.PI * 2f;
+            Vector3 dir = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+            // from the middle out to the footprint's edge in this direction, then a bit further
+            float toEdge = Mathf.Min(
+                Mathf.Abs(dir.x) > 0.001f ? building.extents.x / Mathf.Abs(dir.x) : float.MaxValue,
+                Mathf.Abs(dir.z) > 0.001f ? building.extents.z / Mathf.Abs(dir.z) : float.MaxValue);
+            float dist = toEdge + 4f + wave * 5f + (float)rng.NextDouble() * 8f;
+            Vector3 p = new Vector3(building.center.x, centre.y, building.center.z) + dir * dist;
+            if (!NavMesh.SamplePosition(p, out NavMeshHit hit, 8f, NavMesh.AllAreas))
+                continue;
+            p = hit.position;
+            fallback = p;
+            bool inFootprint = p.x > building.min.x && p.x < building.max.x && p.z > building.min.z && p.z < building.max.z;
+            bool roofed = Physics.Raycast(p + Vector3.up * 2.2f, Vector3.up, 40f, ~0, QueryTriggerInteraction.Ignore);
+            if (!inFootprint && !roofed)
+                return p;
+        }
+        return fallback;
+    }
+
     /// <summary>Builds the heist. The seed places the orcs the same way on every machine.</summary>
     public static GameObject Build(int seed, CrimeSpawner spawner)
     {
@@ -64,6 +102,7 @@ public class CasinoHeist : MonoBehaviour
         root.transform.position = at.Value;
         CasinoHeist heist = root.AddComponent<CasinoHeist>();
         System.Random rng = new System.Random(seed);
+        Bounds building = CasinoFootprint();
 
         for (int w = 0; w < WaveMakeup.GetLength(0); w++)
         {
@@ -76,14 +115,7 @@ public class CasinoHeist : MonoBehaviour
                 for (int i = 0; i < WaveMakeup[w, kind]; i++)
                 {
                     GameObject source = pool[(w * 3 + i) % pool.Count];
-                    // Waves come from further out each time, from all sides
-                    float angle = (float)rng.NextDouble() * Mathf.PI * 2f;
-                    float dist = 8f + w * 6f + (float)rng.NextDouble() * 8f;
-                    Vector3 p = at.Value + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * dist;
-                    if (NavMesh.SamplePosition(p, out NavMeshHit hit, 10f, NavMesh.AllAreas))
-                        p = hit.position;
-                    else if (NavMesh.SamplePosition(at.Value, out hit, 15f, NavMesh.AllAreas))
-                        p = hit.position;
+                    Vector3 p = OutsideSpot(at.Value, building, w, rng); // on the street, never inside
                     GameObject orc = Instantiate(source, p, Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f), group.transform);
                     orc.SetActive(true);
                     list.Add(orc);

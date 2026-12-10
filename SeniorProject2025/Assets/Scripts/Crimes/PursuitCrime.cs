@@ -24,6 +24,7 @@ public class PursuitCrime : MonoBehaviour
     private const float EscapeSeconds = 15f;
     private const float MaxChaseSeconds = 240f;
     private const float FleeSpeed = 15f;          // your car tops out at 18
+    [System.NonSerialized] public float SpeedMultiplier = 1f; // Getaway Pro twist
     private const float HelpDistance = 45f;
     private const float RewardMultiplier = 1.5f;  // harder than a normal tier 2
 
@@ -445,7 +446,7 @@ public class PursuitCrime : MonoBehaviour
         Vector3 dir = to.sqrMagnitude > 0.0001f ? to.normalized : transform.forward;
         Vector3 flatForward = transform.forward; flatForward.y = 0f;
         float angle = Vector3.Angle(flatForward, dir);
-        float speed = FleeSpeed * (angle > 70f ? 0.35f : angle > 30f ? 0.6f : 1f);
+        float speed = FleeSpeed * SpeedMultiplier * (angle > 70f ? 0.35f : angle > 30f ? 0.6f : 1f);
 
         Vector3 next = rb.position + flatForward.normalized * speed * Time.fixedDeltaTime;
         Vector3 roadUp = Vector3.up;

@@ -65,6 +65,9 @@ public class CrimeCompletion : MonoBehaviour
         {
             XP = Mathf.RoundToInt(XP * CityEvents.XPMultiplier);
             Credits = Mathf.RoundToInt(Credits * CityEvents.CreditMultiplier(tier) * Station.PayMultiplier); // holding cells
+            float twist = CrimeModifier.PayMultiplier(crime); // Rush Job, Armored, Clean Sweep...
+            XP = Mathf.RoundToInt(XP * twist);
+            Credits = Mathf.RoundToInt(Credits * twist);
         }
         if (Incorrect)
             Districts.MarkIncorrect(crime); // only cools the district half as much
@@ -179,7 +182,7 @@ public class CrimeCompletion : MonoBehaviour
         // The results, as a card in the HUD style
         CrimeStoppedCard.Show(new CrimeStoppedCard.Info
         {
-            crime = CrimeName(crime, tier),
+            crime = CrimeName(crime, tier) + (Incorrect ? "" : CrimeModifier.Suffix(crime)),
             tier = tier,
             xp = XP,
             credits = Credits,
@@ -234,7 +237,7 @@ public class CrimeCompletion : MonoBehaviour
         what = ("AEIOU".IndexOf(char.ToUpperInvariant(what[0])) >= 0 ? "an " : "a ") + what;
         string line = incorrect
             ? who + " botched " + what + " (wrong force)"
-            : who + " cleared " + what + "  +$" + credits + "  +" + xp + " XP";
+            : who + " cleared " + what + CrimeModifier.Suffix(crime) + "  +$" + credits + "  +" + xp + " XP";
         ChatBox.AnnounceToAll(line);
     }
 

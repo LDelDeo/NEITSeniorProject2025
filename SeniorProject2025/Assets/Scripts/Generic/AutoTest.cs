@@ -21,6 +21,7 @@ public class AutoTest : MonoBehaviour
     private readonly Dictionary<string, int> errorCounts = new Dictionary<string, int>();
     private readonly StringBuilder log = new StringBuilder();
     private bool quitAfter;
+    private bool fresh; // a brand-new career instead of the full screen tour
     private string step = "start";
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -32,7 +33,9 @@ public class AutoTest : MonoBehaviour
         File.Delete(FlagFile);
         var go = new GameObject("AutoTest");
         DontDestroyOnLoad(go);
-        go.AddComponent<AutoTest>().quitAfter = flag.Contains("quit");
+        AutoTest at = go.AddComponent<AutoTest>();
+        at.quitAfter = flag.Contains("quit");
+        at.fresh = flag.Contains("fresh");
     }
 
     private void Awake()
@@ -62,6 +65,24 @@ public class AutoTest : MonoBehaviour
 
     private IEnumerator Start()
     {
+        if (fresh)
+        {
+            // New Game from the menu (no tutorial): wipes the save, straight into the city
+            yield return Wait(3f);
+            step = "load city";
+            GameSave.DeleteAll();
+            FirstShift.ForgetSave();
+            LoadingScreenManager.Load(MultiplayerSession.GameScene);
+            float ft = 0f;
+            while (SceneManager.GetActiveScene().name != MultiplayerSession.GameScene && ft < 90f) { ft += Time.unscaledDeltaTime; yield return null; }
+            yield return Wait(12f);
+            yield return FreshRun();
+            step = "world check";
+            WorldCheck();
+            Finish();
+            yield break;
+        }
+
         yield return Wait(4f);
         yield return Shot("01_menu");
         Note("menu flyover running: " + (FindFirstObjectByType<MenuFlyover>() != null) + ", camera at " + (Camera.main != null ? Camera.main.transform.position.ToString() : "no main camera"));
@@ -194,7 +215,19 @@ public class AutoTest : MonoBehaviour
         GameObject heist = spawner != null ? CasinoHeist.Build(12345, spawner) : null;
         if (heist != null)
         {
+            CrimeModifier twist = heist.AddComponent<CrimeModifier>(); // check the Armored twist
+            twist.kind = CrimeModifier.Kind.Armored; twist.tier = 4;
             yield return Wait(2.5f);
+            int roofed = 0, orcs = 0; float hp = 0f;
+            foreach (MeleeOrcEnemy o in heist.GetComponentsInChildren<MeleeOrcEnemy>())
+            {
+                orcs++;
+                if (Physics.Raycast(o.transform.position + Vector3.up * 2.2f, Vector3.up, 40f, ~0, QueryTriggerInteraction.Ignore)) roofed++;
+                var f = typeof(MeleeOrcEnemy).GetField("health", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                if (f != null) hp = Mathf.Max(hp, (float)f.GetValue(o));
+            }
+            Note("heist: " + orcs + " melee orcs, " + roofed + " under a roof, armored hp " + hp + ", tag" + CrimeModifier.HudTag(heist) + ", pay x" + CrimeModifier.PayMultiplier(heist));
+            yield return Shot("20b_heist_hud");
             yield return WorldShot("20_heist_orcs", heist.transform);
             Destroy(heist);
         }
@@ -211,6 +244,32 @@ public class AutoTest : MonoBehaviour
             car.SendMessage("EnterCar", SendMessageOptions.DontRequireReceiver);
             yield return Wait(2f);
             yield return Shot("22_in_car");
+            int pinkMats = 0; string pinkNames = "";
+            foreach (Renderer r in car.GetComponentsInChildren<Renderer>())
+                foreach (Material m in r.sharedMaterials)
+                {
+                    if (m == null) continue;
+                    Color c = m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor") : m.HasProperty("_Color") ? m.GetColor("_Color") : Color.black;
+                    Color.RGBToHSV(c, out float h, out float s, out float v);
+                    if (!m.shader.isSupported || (s > 0.35f && v > 0.3f && (h > 0.75f || h < 0.02f) && c.b > c.g + 0.15f)) { pinkMats++; pinkNames += " " + r.name + "/" + m.name + (m.mainTexture != null ? "(tex " + m.mainTexture.name + ")" : ""); }
+                }
+            Note("car pink materials: " + pinkMats + pinkNames);
+            CarBodies bodies = FindFirstObjectByType<CarBodies>();
+            if (bodies != null && Camera.main != null)
+            {
+                // From the side, low, so the wheels show
+                Transform ct = bodies.transform;
+                var sideGo = new GameObject("WheelCam");
+                Camera side = sideGo.AddComponent<Camera>();
+                side.depth = 100f;
+                side.cullingMask = Camera.main.cullingMask;
+                side.fieldOfView = 45f;
+                sideGo.transform.position = ct.position + ct.right * 6f + ct.forward * 1.5f + Vector3.up * 1.2f;
+                sideGo.transform.LookAt(ct.position + Vector3.up * 0.6f);
+                yield return Wait(0.3f);
+                yield return Shot("22b_car_wheels");
+                Destroy(sideGo);
+            }
             if (car.isInCar) car.ExitCar();
             yield return Wait(1f);
         }
@@ -223,6 +282,85 @@ public class AutoTest : MonoBehaviour
         WorldCheck();
         Finish();
     }
+
+
+    // ---------------------------------------------------------------- Fresh save
+    // A brand-new career, played by a stand-in rookie for 15 game minutes (at 3x speed): every crime
+    // that shows up gets "answered" after the time it would take to get there (walking, then driving
+    // from level 2) plus time to deal with it, then paid the normal way. Logs a timeline.
+    private IEnumerator FreshRun()
+    {
+        step = "fresh";
+        PlayerData data = LocalPlayer.Data;
+        CrimeCompletion completion = FindFirstObjectByType<CrimeCompletion>();
+        Transform me = LocalPlayer.Transform;
+        if (data == null || completion == null || me == null) { Note("fresh: no player/completion"); yield break; }
+        Note($"fresh: level {data.level}, xp {data.xp}/{data.xpToNextLevel}, credits {data.credits}, first shift step {GameSave.GetInt("FirstShiftStep", 0)}");
+        yield return Shot("50_fresh_start");
+
+        // Walk a little, open and close the map (the first two briefing steps)
+        me.position += me.forward * 14f; Physics.SyncTransforms();
+        yield return Wait(1.5f);
+        if (LocalPlayer.Map != null) { LocalPlayer.Map.OpenMap(); yield return Wait(1.5f); yield return Shot("51_fresh_map"); LocalPlayer.Map.OpenMap(); }
+        yield return Wait(1f);
+        yield return Shot("52_fresh_briefing");
+
+        Time.timeScale = 3f;
+        float start = Time.time, gameLength = 15f * 60f;
+        var due = new Dictionary<GameObject, float>();
+        var seen = new HashSet<GameObject>();
+        float idle = 0f, earliestCrime = -1f;
+        int lastLevel = data.level, cleared = 0, shots = 0;
+        string Clock() { int s = Mathf.RoundToInt(Time.time - start); return s / 60 + ":" + (s % 60).ToString("00"); }
+
+        while (Time.time - start < gameLength)
+        {
+            foreach (CrimeStoppedCard card in FindObjectsByType<CrimeStoppedCard>(FindObjectsSortMode.None))
+                if (card.GetComponentInParent<Canvas>() != null && Time.time - start > 0f) card.SendMessage("Close", SendMessageOptions.DontRequireReceiver);
+
+            var found = CrimesHud.Found;
+            if (found.Count == 0) idle += Time.deltaTime;
+            foreach (var (crime, name, tier) in found)
+            {
+                if (crime == null || seen.Contains(crime)) continue;
+                seen.Add(crime);
+                if (earliestCrime < 0f) earliestCrime = Time.time - start;
+                float dist = Vector3.Distance(me.position, crime.transform.position);
+                float speed = data.level >= 2 ? 14f : 6f; // on foot until the briefing hands you a car
+                float handle = tier == 1 ? 20f : tier == 2 ? 35f : 60f;
+                due[crime] = Time.time + dist / speed + handle;
+                Note($"{Clock()} {name} (tier {tier}){CrimeModifier.HudTag(crime).Replace("<size=70%>", " ").Replace("</size>", "")} reported {Mathf.RoundToInt(dist)} m away, ~{Mathf.RoundToInt(dist / speed + handle)} s to clear");
+            }
+
+            foreach (var pair in new List<KeyValuePair<GameObject, float>>(due))
+            {
+                GameObject crime = pair.Key;
+                if (crime == null) { due.Remove(crime); continue; }
+                if (Time.time < pair.Value) continue;
+                due.Remove(crime);
+                int tier = 1; string name = crime.name;
+                foreach (var f in found) if (f.crime == crime) { tier = f.tier; name = f.name; }
+                me.position = crime.transform.position + Vector3.right * 3f + Vector3.up; Physics.SyncTransforms();
+                int xp = tier == 1 ? completion.tierOneXP : tier == 2 ? completion.tierTwoXP : completion.tierThreeXP;
+                int credits = tier == 1 ? completion.tierOneCredits : tier == 2 ? completion.tierTwoCredits : completion.tierThreeCredits;
+                int xpBefore = data.xp, credBefore = data.credits;
+                completion.CrimeStopped(xp, credits, false, tier, crime);
+                cleared++;
+                yield return null;
+                Note($"{Clock()} cleared {name}: +{data.credits - credBefore} credits, xp now {data.xp}/{data.xpToNextLevel}, level {data.level}");
+                if (shots < 2) { shots++; yield return Shot("53_fresh_results_" + shots); }
+                Destroy(crime);
+                if (data.level != lastLevel) { Note($"{Clock()} LEVEL {data.level} ({Ranks.Name(Ranks.For(data.level))}), first shift step {GameSave.GetInt("FirstShiftStep", 0)}"); lastLevel = data.level; }
+            }
+            yield return null;
+        }
+        Time.timeScale = 1f;
+        foreach (CrimeStoppedCard card in FindObjectsByType<CrimeStoppedCard>(FindObjectsSortMode.None)) card.SendMessage("Close", SendMessageOptions.DontRequireReceiver);
+        yield return Wait(1.5f);
+        Note($"fresh after 15 game min: level {data.level}, xp {data.xp}/{data.xpToNextLevel}, credits {data.credits}, crimes cleared {cleared}, first crime at {Mathf.RoundToInt(earliestCrime)} s, {Mathf.RoundToInt(idle)} s with nothing on the board, first shift step {GameSave.GetInt("FirstShiftStep", 0)}");
+        yield return Shot("54_fresh_end");
+    }
+
 
     // Things standing wrong after the city has run a while: cars on their side or roof, cars or
     // people with no ground under them (fell through), walkers off the NavMesh

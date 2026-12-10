@@ -54,7 +54,7 @@ public class RangedHumanEnemy : MonoBehaviour
         EnemyLook.Apply(gameObject); // random shirt and pants colours
         animator = GetComponentInChildren<Animator>();
         agent = GetComponent<NavMeshAgent>();
-        pistol.SetActive(false);
+        if (pistol != null) pistol.SetActive(false);
         CacheReferences();
     }
 
@@ -84,7 +84,7 @@ public class RangedHumanEnemy : MonoBehaviour
     public void BecomeHostile()
     {
         isHostile = true;
-        pistol.SetActive(true);
+        if (pistol != null) pistol.SetActive(true);
 
         if (alertIconInstance == null)
             alertIconInstance = EnemyUtils.SpawnAlertIcon(alertIconPrefab, transform);

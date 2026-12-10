@@ -135,6 +135,7 @@ public static class CrimeNet
 
     private static void Attach(GameObject crime, int id, string prefabName, int location)
     {
+        CrimeModifier.Roll(crime, prefabName, CrimeSpawner.TierOf(prefabName), id * 7919 + location); // same twist for everyone
         CrimeInstance instance = crime.AddComponent<CrimeInstance>();
         instance.Init(id, prefabName, location);
         active[id] = instance;
