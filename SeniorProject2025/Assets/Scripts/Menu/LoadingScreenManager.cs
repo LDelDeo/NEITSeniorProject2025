@@ -167,8 +167,8 @@ public class LoadingScreenManager : MonoBehaviour
 
     public void LoadSceneWithLoadingScreen(string sceneName)
     {
-        // Online, the shops' "back to the city" just closes the shop on top of the city
-        if (MultiplayerSession.IsOnline && sceneName == MultiplayerSession.GameScene && OnlineOverlay.TryClose())
+        // A shop open on top of the city (online, or single player): "back to the city" just closes it
+        if (sceneName == MultiplayerSession.GameScene && OnlineOverlay.IsOpen && OnlineOverlay.TryClose())
             return;
 
         // A second request while already loading would load the scene twice

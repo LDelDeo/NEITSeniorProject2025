@@ -103,6 +103,10 @@ public class CrimeSpawner : MonoBehaviour
 
     void Update()
     {
+        // Single player, in a shop or casino game: no new crimes and no Heat drift until you're back
+        if (OnlineOverlay.CityOnHold)
+            return;
+
         if (CrimeNet.IsClient)
             return;
 

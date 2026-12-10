@@ -34,6 +34,15 @@ public static class OnlineOverlay
 
     public static bool IsOpen => openScene != null || busy;
 
+    /// <summary>Single player, in the city: shops and casino games open on top of it too (no loading
+    /// screen). While one is open in single player the city's crime clock and Heat stand still.</summary>
+    public static bool SinglePlayerOverlays = true;
+    public static bool InSinglePlayerCity =>
+        SinglePlayerOverlays && !MultiplayerSession.IsOnline && (openScene != null || SceneManager.GetActiveScene().name == MultiplayerSession.GameScene);
+
+    /// <summary>Single player with a shop or game open: the city waits for you.</summary>
+    public static bool CityOnHold => IsOpen && !MultiplayerSession.IsOnline;
+
     /// <summary>Scenes that open as overlays online (everything except the city and the menu).</summary>
     public static bool IsOverlayScene(string sceneName) =>
         sceneName != MultiplayerSession.GameScene && sceneName != MultiplayerSession.MenuScene

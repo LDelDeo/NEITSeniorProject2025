@@ -10,7 +10,7 @@ using UnityEngine.UI;
 /// big letters over its area, with its Heat (or LOCKED / CLEANED UP) under it, coloured like the
 /// district tint. Shown only while the big map is open, so the minimap stays clean.
 ///
-/// On screen, down the left while the map is open: a CITY MAP card listing the four districts
+/// On screen, down the left while the map is open (under the HUD's CITY MAP card): a DISTRICTS card listing the four districts
 /// (name, what kind of place it is, a Heat bar, and its status) and a key for the tint colours.
 /// </summary>
 public class MapOverlay : MonoBehaviour
@@ -110,11 +110,11 @@ public class MapOverlay : MonoBehaviour
 
         const float rowH = 84f, rowStep = 92f;
         float height = 150f + Districts.Count * rowStep + 170f;
-        Image panel = RuntimeUI.Panel("CityMap", canvas.transform, new Vector2(0f, 0.5f), new Vector2(250f, 0f), new Vector2(440f, height), RuntimeUI.PanelColor);
+        Image panel = RuntimeUI.Panel("Districts", canvas.transform, new Vector2(0f, 0.5f), new Vector2(250f, 0f), new Vector2(440f, height), RuntimeUI.PanelColor);
         card = panel.rectTransform;
         RuntimeUI.Panel("Stripe", card, new Vector2(0f, 0.5f), new Vector2(3f, 0f), new Vector2(6f, height), Gold).raycastTarget = false;
 
-        TextMeshProUGUI head = RuntimeUI.Text("Head", card, "CITY MAP", 36, new Vector2(0f, 1f), new Vector2(220f, -44f), new Vector2(380f, 44f), TextAlignmentOptions.Left);
+        TextMeshProUGUI head = RuntimeUI.Text("Head", card, "DISTRICTS", 36, new Vector2(0f, 1f), new Vector2(220f, -44f), new Vector2(380f, 44f), TextAlignmentOptions.Left);
         head.fontStyle = FontStyles.Bold;
         hereText = RuntimeUI.Text("Here", card, "", 20, new Vector2(0f, 1f), new Vector2(220f, -82f), new Vector2(380f, 28f), TextAlignmentOptions.Left);
         hereText.color = Dim;

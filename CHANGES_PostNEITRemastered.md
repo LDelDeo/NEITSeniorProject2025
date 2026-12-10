@@ -592,8 +592,8 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
   prefab's bill is invisible and PAY calls MedicalBill.PayFee. MedicalBill.Fee exposes the price.
 - Big map (MapOverlay.cs): while the big map is open, each district's name is written in big
   letters across its area with its Heat (or LOCKED / CLEANED UP) under it in the Heat colour
-  (MapMarker layer, so only the map cameras see it; hidden on the minimap). Down the left a CITY
-  MAP card: where you are, the four districts with their type, a Heat bar and status, and a key
+  (MapMarker layer, so only the map cameras see it; hidden on the minimap). Down the left, under
+  the HUD's CITY MAP card, a DISTRICTS card: where you are, the four districts with their type, a Heat bar and status, and a key
   for the map tint colours (calm / busy / hot / not on your beat yet). Slides in with the map.
 - Casino games (CasinoSkin.cs): Blackjack, Roulette, Slots and Ride the Bus share one look. A HUD
   header across the top with the game's name in its colour (green / red / gold / purple) and a
@@ -604,6 +604,12 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
   the scenes' own credits counters and exit buttons are hidden. Rules, payouts, cards, the wheel
   and the reels are untouched. The header is 80 px tall at the top: anything the scenes had right
   at the top edge may need nudging down in the editor.
+- Shops and casino in single player open on top of the city too, like online (no loading screen
+  either way). Walking up to the camo shop, garage, upgrade store or a casino table loads it over
+  the city; leaving drops you back where you were. The game saves first so the scene sees your
+  latest credits, and reloads money, upgrades, camo and car on the way out. While one is open in
+  single player the city waits: no new crimes, no Heat drift, and enemies ignore you. Turn it off
+  with OnlineOverlay.SinglePlayerOverlays = false. (Tutorial is unchanged.)
 
 ---
 
