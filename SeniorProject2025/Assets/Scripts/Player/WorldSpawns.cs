@@ -20,6 +20,21 @@ public static class WorldSpawns
 
     public static bool SavedPositionsValid => GameSave.GetInt(PositionVersionKey, 1) >= PositionVersion;
 
+    /// <summary>A saved spot that's now under the city's ground (the terrain was reshaped after it was
+    /// saved) would leave the player walking under the map, so use the spawn instead.</summary>
+    public static Vector3 NotUnderground(Vector3 saved, Vector3 spawn)
+    {
+        Terrain terrain = Terrain.activeTerrain;
+        if (terrain == null)
+            return saved;
+        Vector3 local = saved - terrain.transform.position;
+        Vector3 size = terrain.terrainData.size;
+        if (local.x < 0f || local.z < 0f || local.x > size.x || local.z > size.z)
+            return saved;
+        float ground = terrain.SampleHeight(saved) + terrain.transform.position.y;
+        return saved.y < ground - 1.5f ? spawn : saved;
+    }
+
     private static Vector3 Find(string name, Vector3 fallback)
     {
         GameObject go = GameObject.Find(name);

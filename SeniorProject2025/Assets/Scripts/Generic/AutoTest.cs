@@ -71,6 +71,7 @@ public class AutoTest : MonoBehaviour
         while (SceneManager.GetActiveScene().name != MultiplayerSession.GameScene && t < 90f) { t += Time.unscaledDeltaTime; yield return null; }
         yield return Wait(12f);
         step = "city";
+        if (LocalPlayer.Transform != null) { Note($"player starts at {LocalPlayer.Transform.position}"); BelowCityCheck("player at start", LocalPlayer.Transform.position); }
         yield return Shot("02_city_hud");
 
         // Look around a bit
@@ -191,7 +192,18 @@ public class AutoTest : MonoBehaviour
         }
         Transform me = LocalPlayer.Transform;
         if (me != null && !HasGround(me.position)) Note($"player has no ground under them at {me.position}");
+        if (me != null) BelowCityCheck("player", me.position);
         Note($"traffic {cars} cars, {tipped} tipped, {falling} falling; walkers {agents}, {offMesh} off the NavMesh");
+    }
+
+    // Under the city's terrain (fell through it, or spawned below it)
+    private void BelowCityCheck(string who, Vector3 p)
+    {
+        Terrain terrain = Terrain.activeTerrain;
+        if (terrain == null) return;
+        float ground = terrain.SampleHeight(p) + terrain.transform.position.y;
+        string standing = Physics.Raycast(p + Vector3.up, Vector3.down, out RaycastHit hit, 20f, ~0, QueryTriggerInteraction.Ignore) ? hit.collider.name : "nothing";
+        if (p.y < ground - 1.5f) Note($"{who} is {ground - p.y:0.0} m under the terrain at {p}, standing on {standing}");
     }
 
     private static bool HasGround(Vector3 p)

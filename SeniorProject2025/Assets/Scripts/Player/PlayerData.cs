@@ -254,7 +254,7 @@ public class PlayerData : MonoBehaviour
             float posX = valid ? GameSave.GetFloat("PlayerPosX", spawn.x) : spawn.x;
             float posY = valid ? GameSave.GetFloat("PlayerPosY", spawn.y) : spawn.y;
             float posZ = valid ? GameSave.GetFloat("PlayerPosZ", spawn.z) : spawn.z;
-            Vector3 loadedPos = new Vector3(posX, posY, posZ);
+            Vector3 loadedPos = WorldSpawns.NotUnderground(new Vector3(posX, posY, posZ), spawn);
             playerTransform.position = loadedPos;
         }
     }
@@ -303,7 +303,7 @@ public class PlayerData : MonoBehaviour
             float posX1 = valid ? GameSave.GetFloat("CarPosX", carSpawn.x) : carSpawn.x;
             float posY1 = valid ? GameSave.GetFloat("CarPosY", carSpawn.y) : carSpawn.y;
             float posZ1 = valid ? GameSave.GetFloat("CarPosZ", carSpawn.z) : carSpawn.z;
-            Vector3 loadedPosCar = new Vector3(posX1, posY1, posZ1);
+            Vector3 loadedPosCar = WorldSpawns.NotUnderground(new Vector3(posX1, posY1, posZ1), carSpawn);
             carTransform.position = loadedPosCar;
 
             float rotX = valid ? GameSave.GetFloat("CarRotX", 0f) : 0f;
