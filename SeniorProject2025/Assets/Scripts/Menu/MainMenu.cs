@@ -74,10 +74,25 @@ public class Menu : MonoBehaviour
         LoadingScreenManager.Load("MainScene");
     }
 
+    // Straight to the full settings screen (the same one the pause menu opens). The old Options
+    // panel is switched on but invisible underneath, so its sliders stay hooked up.
     public void Options()
     {
+        OptionsMenuManager manager = options.GetComponentInChildren<OptionsMenuManager>(true);
+        if (manager == null)
+        {
+            options.SetActive(true);
+            mainMenu.SetActive(false);
+            return;
+        }
+        CanvasGroup g = options.GetComponent<CanvasGroup>();
+        if (g == null) g = options.AddComponent<CanvasGroup>();
+        g.alpha = 0f;
+        g.blocksRaycasts = false;
+        g.interactable = false;
         options.SetActive(true);
-        mainMenu.SetActive(false);
+        manager.Init();
+        SettingsScreen.Open(manager);
     }
 
     public void Credits()

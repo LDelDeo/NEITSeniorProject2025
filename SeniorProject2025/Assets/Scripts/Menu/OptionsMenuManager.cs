@@ -19,8 +19,18 @@ public class OptionsMenuManager : MonoBehaviour
 
     private float fpControllerSearchTimer;
 
-    void Start()
+    private bool started;
+
+    void Start() => Init();
+
+    /// <summary>Sets the sliders from the save and hooks them up (once). The pause menu calls it
+    /// before opening the settings screen, in case this panel was never shown.</summary>
+    public void Init()
     {
+        if (started)
+            return;
+        started = true;
+
         float sensitivity = GameSave.GetFloat("Sensitivity", 1f);
         float musicVolume = GameSave.GetFloat("MusicVolume", 1f);
         float sfxVolume = GameSave.GetFloat("SFXVolume", 1f);

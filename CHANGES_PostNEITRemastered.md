@@ -561,6 +561,20 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
   picking. Q/E or the shoulder buttons switch tabs, Esc or pad B leaves. The garage has CARS and
   PAINT tabs (paint has colour swatches; replaces CarPaintShop.cs, removed). Same save keys,
   prices, level/goal locks and Steam achievements as before; the scenes' old canvases are hidden.
+- Pause menu overhaul (PauseScreen.cs): PAUSED with a gold stripe (subtitle says the city keeps
+  running when online), then RESUME / SETTINGS / MAIN MENU (LEAVE ROOM online) / QUIT GAME as HUD
+  rows that slide in one after another and nudge right with a coloured outline when picked.
+  Quit asks once more ("CLICK AGAIN TO QUIT"). On the right an ON DUTY card: level and XP bar,
+  credits, station, the district you're in with its Heat bar (or LOCKED / CLEANED UP), open
+  crimes and hired officers. Up/Down + Enter, stick + A work. PauseMenu still does the pausing;
+  the prefab's old menu is kept but invisible.
+- Options: SETTINGS (pause) and Options (main menu) now go straight to the full settings screen.
+  The old sliders panel is switched on invisibly underneath so the volume and sensitivity rows
+  stay hooked to it (OptionsMenuManager.Init makes sure it's set up even if it was never shown).
+- Main menu look (MainMenuStyle.cs): every menu button (the scene's and the co-op ones) becomes a
+  dark HUD row with an orange stripe on the left that widens on hover. Positions, text, sounds and
+  the slide-in animations are untouched. A YOUR SAVE card (level, credits, station) fades in at the
+  top right when there's a game to continue.
 
 ---
 

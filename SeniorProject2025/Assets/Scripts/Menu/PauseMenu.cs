@@ -52,6 +52,40 @@ public class PauseMenu : MonoBehaviour
     {
         if (driver != null)
             Destroy(driver);
+        if (screen != null)
+            Destroy(screen.gameObject);
+    }
+
+    // What you see when paused (built in code); the prefab's own menu stays switched on underneath
+    // while paused, but invisible, so anything that relies on it still works
+    private PauseScreen screen;
+
+    private static void Hide(GameObject go)
+    {
+        if (go == null)
+            return;
+        CanvasGroup g = go.GetComponent<CanvasGroup>();
+        if (g == null) g = go.AddComponent<CanvasGroup>();
+        g.alpha = 0f;
+        g.blocksRaycasts = false;
+        g.interactable = false;
+    }
+
+    /// <summary>The options panel's manager, switched on (hidden) so its sliders are set up, for the settings screen.</summary>
+    public OptionsMenuManager PrepareOptions()
+    {
+        OptionsMenuManager options = null;
+        if (optionSliders != null)
+        {
+            if (pauseButtonsGroup != null) pauseButtonsGroup.SetActive(false);
+            optionSliders.SetActive(true);
+            options = optionSliders.GetComponentInChildren<OptionsMenuManager>(true);
+        }
+        if (options == null)
+            options = FindFirstObjectByType<OptionsMenuManager>(FindObjectsInactive.Include);
+        if (options != null)
+            options.Init();
+        return options;
     }
 
     void Start() => SetUp();
@@ -62,11 +96,14 @@ public class PauseMenu : MonoBehaviour
             return;
         setUp = true;
         pauseMenu.SetActive(false);
+        Hide(pauseMenu);
+        Hide(optionSliders);
+        screen = PauseScreen.Create(this);
 
-        resumeButton.onClick.AddListener(Resume);
-        optionsButton.onClick.AddListener(Options);
-        backButton.onClick.AddListener(BackToPauseMenu);
-        quitButton.onClick.AddListener(Quit);
+        if (resumeButton != null) resumeButton.onClick.AddListener(Resume);
+        if (optionsButton != null) optionsButton.onClick.AddListener(Options);
+        if (backButton != null) backButton.onClick.AddListener(BackToPauseMenu);
+        if (quitButton != null) quitButton.onClick.AddListener(Quit);
 
         inputModule = FindFirstObjectByType<InputSystemUIInputModule>();
 
@@ -110,6 +147,9 @@ public class PauseMenu : MonoBehaviour
             return;
 
         pauseMenu.SetActive(false);
+        BackToPauseMenu();
+        SettingsScreen.Close();
+        if (screen != null) screen.Hide();
         Time.timeScale = 1f;
         isPaused = false;
         FPController.InputBlocked = false;
@@ -146,6 +186,7 @@ public class PauseMenu : MonoBehaviour
         previousCursorVisible = Cursor.visible;
 
         pauseMenu.SetActive(true);
+        if (screen != null) screen.Show();
         // Online, the world keeps running for everyone else, so pausing only opens the menu
         if (!MultiplayerSession.IsOnline)
             Time.timeScale = 0f;
@@ -171,14 +212,13 @@ public class PauseMenu : MonoBehaviour
 
     void Options()
     {
-        pauseButtonsGroup.SetActive(false);
-        optionSliders.SetActive(true);
+        SettingsScreen.Open(PrepareOptions());
     }
 
     public void BackToPauseMenu()
     {
-        optionSliders.SetActive(false);
-        pauseButtonsGroup.SetActive(true);
+        if (optionSliders != null) optionSliders.SetActive(false);
+        if (pauseButtonsGroup != null) pauseButtonsGroup.SetActive(true);
     }
 
     public void Quit()
