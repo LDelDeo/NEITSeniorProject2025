@@ -1,4 +1,4 @@
-#if UNITY_EDITOR
+﻿#if UNITY_EDITOR
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
@@ -252,6 +252,18 @@ public class AutoTest : MonoBehaviour
         foreach (Vector3 p in points) c += p;
         c /= points.Count;
 
+        // Stand the player where the picture is taken from, so things that turn to face the player
+        // (casino machine names) face this camera too
+        Transform me = LocalPlayer.Transform;
+        Vector3 back = me != null ? me.position : Vector3.zero;
+        if (me != null)
+        {
+            me.position = c + new Vector3(0f, 2f, -12f);
+            Physics.SyncTransforms();
+            yield return null;
+            yield return null;
+        }
+
         var go = new GameObject("AutoTestCam");
         Camera cam = go.AddComponent<Camera>();
         cam.fieldOfView = 60f;
@@ -271,6 +283,11 @@ public class AutoTest : MonoBehaviour
         cam.targetTexture = null;
         Destroy(rt);
         Destroy(go);
+        if (me != null)
+        {
+            me.position = back;
+            Physics.SyncTransforms();
+        }
     }
 }
 #endif

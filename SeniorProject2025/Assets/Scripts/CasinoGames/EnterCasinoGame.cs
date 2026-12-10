@@ -18,7 +18,23 @@ public class EnterCasinoGame : MonoBehaviour
     void Start()
     {
         gameName.text = nameOfGame;
-        pressEToPlay.SetActive(false);
+        // The name read backwards from the front of some machines, and "Slots" lost its last letter
+        // to wrapping: keep it on one line and turn it to whoever is looking
+        gameName.textWrappingMode = TextWrappingModes.NoWrap;
+        gameName.overflowMode = TextOverflowModes.Overflow;
+        if (pressEToPlay != null)
+            pressEToPlay.SetActive(false);
+    }
+
+    void LateUpdate()
+    {
+        Camera cam = Camera.main;
+        if (cam == null || gameName == null)
+            return;
+        Vector3 away = gameName.transform.position - cam.transform.position;
+        away.y = 0f;
+        if (away.sqrMagnitude > 0.01f && away.sqrMagnitude < 2500f)
+            gameName.transform.rotation = Quaternion.LookRotation(away, Vector3.up);
     }
 
     void Update()
@@ -35,7 +51,7 @@ public class EnterCasinoGame : MonoBehaviour
     {
         if (other.CompareTag("Player"))
         {
-            pressEToPlay.SetActive(true);
+            if (pressEToPlay != null) pressEToPlay.SetActive(true);
             isInGameTrigger = true;
         }
     }
@@ -44,7 +60,7 @@ public class EnterCasinoGame : MonoBehaviour
     {
         if (other.CompareTag("Player"))
         {
-            pressEToPlay.SetActive(false);
+            if (pressEToPlay != null) pressEToPlay.SetActive(false);
             isInGameTrigger = false;
         }
     }
