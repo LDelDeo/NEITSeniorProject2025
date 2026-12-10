@@ -176,7 +176,7 @@ public class CrimeSpawner : MonoBehaviour
     public int MaxActiveCrimes()
     {
         int level = UnlockedLevel();
-        int cap = level < 3 ? 1 : level < 6 ? 2 : 3;
+        int cap = level < 2 ? 1 : level < 6 ? 2 : 3; // less waiting around early on
         if (CrimeNet.Online)
             cap += Mathf.Max(0, NetworkPlayer.All.Count - 1);
         if (CityEvents.SpawnRate > 1f)

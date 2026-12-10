@@ -141,11 +141,11 @@ public class PlayerData : MonoBehaviour
     {
         switch (level)
         {
-            case 1: return 95;
-            case 2: return 195;
-            case 3: return 500;
-            case 4: return 600;
-            case 5: return 700;
+            case 1: return 150;  // two tickets: the start lasts a little longer
+            case 2: return 320;
+            case 3: return 700;
+            case 4: return 950;
+            case 5: return 1200;
             case 6: return 1400;
             default: return 1400 + (level - 6) * 50;
         }
