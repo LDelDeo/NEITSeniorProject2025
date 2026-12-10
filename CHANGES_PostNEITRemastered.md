@@ -640,6 +640,9 @@ Made in the cloud without Unity, so not compiled or run yet.
   NPC cars keep it) over the old thud. Stopping a crime plays a "case closed" sting the moment
   it's over (a flat two-note drop for a wrong-force stop), before the results card's jingle. The
   results and button sounds preload so their first play isn't late.
+- First-person pistol pointed back at the player: the pistol model inside the first-person gun is
+  turned 180 degrees around its own centre (same spot on screen), in the player prefab, the
+  PlayerStats copy and the reload animation's keys.
 - First-shift briefing: bigger card with a gold outline that slides in and pulses for a few
   seconds on each new step, a big "NEW ORDERS" call-out across the screen with a chime, a TIP line
   under each step, and a new step 2 "Know your gear" (pistol vs baton, shield, reload, stim, and
@@ -653,7 +656,8 @@ Made in the cloud without Unity, so not compiled or run yet.
 0. **Playtest fixes**: the project compiles; shoot an elf, a human and a goblin enemy and a
    pedestrian just past the shoulder (miss), in the chest (hit) and in the head (yellow marker);
    baton still lands on a near-miss; walk into each district (no hitch); crash a car (crunch);
-   stop a crime right and wrong (sting / drop); start a new career and watch the briefing card and
+   stop a crime right and wrong (sting / drop); the pistol points away from you, also while
+   reloading and sprinting; start a new career and watch the briefing card and
    call-outs.
 
 Highest risk first.
