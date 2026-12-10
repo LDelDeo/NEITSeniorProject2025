@@ -213,7 +213,7 @@ public class StationScreen : MonoBehaviour
         else
         {
             int next = level + 1;
-            nextPerk.text = Station.Names[next] + ": " + Station.Perks[next];
+            nextPerk.text = Station.Names[next] + ": " + Station.Perks[next] + " New annex room: " + Station.Rooms[next] + ".";
             upgrade.gameObject.SetActive(true);
             upgradeLabel.text = "UPGRADE  $" + Station.CostOf(next).ToString("N0");
             string blocker = Station.UpgradeBlocker(data);

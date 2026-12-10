@@ -23,6 +23,9 @@ public static class Station
         "6 officer slots. Officers work twice as fast.",
     };
 
+    /// <summary>The station annex room each level opens (see StationAnnex).</summary>
+    public static readonly string[] Rooms = { "", "", "Briefing Room", "Armory", "Holding Cells", "Command Center" };
+
     /// <summary>Extra pay for crimes you stop yourself (holding cells, level 4).</summary>
     public static float PayMultiplier => Level >= 4 ? 1.2f : 1f;
     /// <summary>How quickly officers finish a scene (level 5 halves it).</summary>
