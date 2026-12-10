@@ -474663,6 +474663,8 @@ MonoBehaviour:
   tierOneInterval: 40
   tierTwoInterval: 70
   tierThreeInterval: 110
+  minGapBetweenCrimes: 25
+  breatherAfterClear: 15
   crimeSpawnerAudioSource: {fileID: 1525314678}
   spawnCrimeSound: {fileID: 8300000, guid: f4c5d0d3972fa5145bfa26cecee6e9c7, type: 3}
 --- !u!114 &1532029137
@@ -474703,6 +474705,8 @@ MonoBehaviour:
   TimeOfDay: 0.289133
   DayDuration: 300
   streetLightCullDistance: 90
+  skyLook: 1
+  noonSunHeight: 58
 --- !u!114 &1532029139
 MonoBehaviour:
   m_ObjectHideFlags: 0
