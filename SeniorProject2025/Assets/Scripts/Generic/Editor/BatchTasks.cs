@@ -107,6 +107,9 @@ public static class BatchTasks
     /// <summary>Captures the ten loading screen backgrounds into Assets/Resources/LoadingScreens.</summary>
     public static void LoadingShotsAndQuit() => StartAutoTest(true, extra: " loadshots");
 
+    /// <summary>Pictures of the crosshair in each state (pistol, fired, reload, baton, on target).</summary>
+    public static void CrosshairShotsAndQuit() => StartAutoTest(true, extra: " xhair");
+
     /// <summary>Builds a Windows player to Builds/CoopTest for the two-player test (see CoopAutoTest).</summary>
     public static void BuildCoopTest()
     {

@@ -27,6 +27,7 @@ public class FPShooting : MonoBehaviour
     public ParticleSystem muzzleFlash;
     private bool isReloading = false;
     public Image reticle;
+    private Crosshair crosshair; // drawn in the reticle's place (see Crosshair)
     public AudioSource gunAudio;
     public AudioClip gunShot;
     public AudioClip reloadSound;
@@ -92,6 +93,8 @@ public class FPShooting : MonoBehaviour
 
     private void Start()
     {
+        if (reticle != null)
+            crosshair = Crosshair.Create(reticle);
         SwitchWeapon(WeaponType.Melee);
         BatonCamos.Apply(melee, BatonCamos.Selected); // same camo as the pistol (camo shop)
 
@@ -193,24 +196,9 @@ public class FPShooting : MonoBehaviour
                            : IsBatonTarget(hit.collider));
         }
 
-        reticle.color = onTarget ? Color.red : Color.white;
-        ApplyCrosshairSettings();
-    }
-
-    // Settings > Gameplay: crosshair on/off and size
-    private Vector3 reticleBaseScale = Vector3.zero;
-
-    private void ApplyCrosshairSettings()
-    {
-        bool show = GameSettings.On(GameSettings.Crosshair);
-        if (reticle.enabled != show)
-            reticle.enabled = show;
-        if (reticleBaseScale == Vector3.zero)
-            reticleBaseScale = reticle.rectTransform.localScale; // as built in the prefab
-        Vector3 scale = reticleBaseScale * GameSettings.Get(GameSettings.CrosshairSize);
-        scale.z = reticleBaseScale.z;
-        if ((reticle.rectTransform.localScale - scale).sqrMagnitude > 0.000001f)
-            reticle.rectTransform.localScale = scale;
+        if (crosshair != null)
+            crosshair.Tick(currentWeapon, onTarget, isReloading, fpController.isSprinting, playerStats.isBlocking,
+                currentWeapon == WeaponType.Gun && playerStats.bullets <= LowAmmoWarning);
     }
 
     private static bool IsBatonTarget(Collider col)
@@ -244,6 +232,7 @@ public class FPShooting : MonoBehaviour
         }
 
         playerStats.bullets--;
+        if (crosshair != null) crosshair.Kick();
         ShiftStats.ShotsFired++;
         muzzleFlash.Play();
         StartCoroutine(ShakeCamera());
@@ -299,6 +288,7 @@ public class FPShooting : MonoBehaviour
             return;
 
         meleeAnim.SetTrigger("Melee");
+        if (crosshair != null) crosshair.Swing();
         NetworkPlayer.ReportLocalMelee();
 
         // A swing is a little forgiving: if the exact centre misses, anything just beside it counts

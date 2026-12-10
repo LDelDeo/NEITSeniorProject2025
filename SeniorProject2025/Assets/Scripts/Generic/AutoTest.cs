@@ -24,6 +24,7 @@ public class AutoTest : MonoBehaviour
     private bool quitAfter;
     private bool fresh; // a brand-new career instead of the full screen tour
     private bool loadingShots; // just capture the loading screen backgrounds
+    private bool crosshairShots; // just capture the crosshair in each state
     private string step = "start";
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -39,6 +40,7 @@ public class AutoTest : MonoBehaviour
         at.quitAfter = flag.Contains("quit");
         at.fresh = flag.Contains("fresh");
         at.loadingShots = flag.Contains("loadshots");
+        at.crosshairShots = flag.Contains("xhair");
     }
 
     private void Awake()
@@ -68,7 +70,7 @@ public class AutoTest : MonoBehaviour
 
     private IEnumerator Start()
     {
-        if (loadingShots)
+        if (loadingShots || crosshairShots)
         {
             yield return Wait(3f);
             step = "load city";
@@ -78,6 +80,7 @@ public class AutoTest : MonoBehaviour
             float lt = 0f;
             while (SceneManager.GetActiveScene().name != MultiplayerSession.GameScene && lt < 90f) { lt += Time.unscaledDeltaTime; yield return null; }
             yield return Wait(12f);
+            if (crosshairShots) yield return CrosshairShots(); else
             yield return LoadingShots();
             Finish();
             yield break;
@@ -695,6 +698,102 @@ public class AutoTest : MonoBehaviour
     {
         float t = 0f;
         while (t < seconds) { t += Time.unscaledDeltaTime; yield return null; }
+    }
+
+    // The crosshair in each state: full shots plus a zoomed crop of the centre
+    private IEnumerator CrosshairShots()
+    {
+        step = "crosshair";
+        FPShooting gun = FindFirstObjectByType<FPShooting>();
+        if (gun == null) { Note("crosshair: no FPShooting"); yield break; }
+        CrimeSpawner spawner = CrimeSpawner.Instance;
+        if (spawner != null) spawner.enabled = false;
+
+        FindFirstObjectByType<PlayerStats>().bullets = 12;
+        gun.SendMessage("SwitchWeapon", FPShooting.WeaponType.Gun);
+        yield return Wait(1.5f);
+        yield return Shot("80_xhair_pistol");
+        yield return Crop("80_xhair_pistol");
+
+        int before = FindFirstObjectByType<PlayerStats>().bullets;
+        gun.SendMessage("Shoot");
+        yield return Wait(0.03f);
+        yield return Crop("81_xhair_pistol_fired");
+        Note("crosshair: shot fired " + (FindFirstObjectByType<PlayerStats>().bullets < before));
+        gun.SendMessage("Shoot");
+        yield return Wait(0.03f);
+        gun.SendMessage("Shoot");
+        yield return Wait(0.03f);
+        yield return Crop("82_xhair_pistol_3shots");
+        yield return Wait(0.8f);
+
+        FindFirstObjectByType<PlayerStats>().bullets = 2;
+        yield return Wait(0.5f);
+        yield return Crop("83_xhair_pistol_lowammo");
+        gun.SendMessage("Reload");
+        yield return Wait(0.4f);
+        yield return Crop("84_xhair_pistol_reload");
+        yield return Wait(3f);
+
+        gun.SendMessage("SwitchWeapon", FPShooting.WeaponType.Melee);
+        yield return Wait(1.5f);
+        yield return Shot("85_xhair_baton");
+        yield return Crop("85_xhair_baton");
+        gun.SendMessage("MeleeAttack");
+        yield return Wait(0.05f);
+        yield return Crop("86_xhair_baton_swing");
+        yield return Wait(1f);
+
+        // On a target: stand right in front of a pedestrian
+        GameObject npc = null; float best = float.MaxValue;
+        Transform me = LocalPlayer.Transform;
+        foreach (GameObject g in GameObject.FindGameObjectsWithTag("Npc"))
+        {
+            float d = (g.transform.position - me.position).sqrMagnitude;
+            if (d < best) { best = d; npc = g; }
+        }
+        if (npc != null)
+        {
+            foreach (MonoBehaviour m in npc.GetComponents<MonoBehaviour>()) if (m is NPCWaypoints) m.enabled = false;
+            var agent = npc.GetComponent<UnityEngine.AI.NavMeshAgent>();
+            if (agent != null) agent.enabled = false;
+            Vector3 front = npc.transform.position + npc.transform.forward * 1.4f;
+            me.position = new Vector3(front.x, npc.transform.position.y + 0.1f, front.z);
+            me.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(npc.transform.position - me.position, Vector3.up));
+            Physics.SyncTransforms();
+            yield return Wait(0.5f);
+            Camera eye = Camera.main;
+            if (eye != null)
+            {
+                Vector3 chest = npc.transform.position + Vector3.up * 1.1f;
+                Vector3 flat = Vector3.ProjectOnPlane(chest - eye.transform.position, Vector3.up);
+                me.rotation = Quaternion.LookRotation(flat);
+                Note("crosshair: pedestrian " + flat.magnitude.ToString("0.0") + " m away, eye height diff " + (chest.y - eye.transform.position.y).ToString("0.00"));
+            }
+            yield return Wait(0.5f);
+            yield return Shot("87_xhair_baton_target");
+            yield return Crop("87_xhair_baton_target");
+            gun.SendMessage("SwitchWeapon", FPShooting.WeaponType.Gun);
+            yield return Wait(1.2f);
+            yield return Crop("88_xhair_pistol_target");
+        }
+        else Note("crosshair: no pedestrian for the on-target shots");
+    }
+
+    private IEnumerator Crop(string name)
+    {
+        yield return new WaitForEndOfFrame();
+        Texture2D full = ScreenCapture.CaptureScreenshotAsTexture();
+        const int size = 160, zoom = 3;
+        int x0 = full.width / 2 - size / 2, y0 = full.height / 2 - size / 2;
+        var crop = new Texture2D(size * zoom, size * zoom, TextureFormat.RGB24, false);
+        for (int y = 0; y < size * zoom; y++)
+            for (int x = 0; x < size * zoom; x++)
+                crop.SetPixel(x, y, full.GetPixel(x0 + x / zoom, y0 + y / zoom));
+        crop.Apply();
+        File.WriteAllBytes(Path.Combine(OutDir, name + "_zoom.png"), crop.EncodeToPNG());
+        Destroy(full);
+        Destroy(crop);
     }
 
     private IEnumerator Shot(string name)
