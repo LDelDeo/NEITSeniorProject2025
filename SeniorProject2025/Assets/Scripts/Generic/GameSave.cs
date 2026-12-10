@@ -61,6 +61,35 @@ public static class GameSave
         Application.quitting += Save;
     }
 
+    // ---------------------------------------------------------------- Save reset for 2.0
+    // Raise this to start every player over: the first launch of a build with a higher number wipes
+    // the single-player save and the co-op save (settings stay). 2 = the 2.0 "Precinct Update".
+    private const int SaveEpoch = 2;
+    private const string EpochKey = "SaveEpoch";
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    private static void WipeOldSaves()
+    {
+        if (PlayerPrefs.GetInt(EpochKey, 0) >= SaveEpoch)
+            return;
+        DeleteAllPrefsButSettings();
+        try
+        {
+            string path = Path.Combine(Application.persistentDataPath, FileName);
+            if (File.Exists(path))
+                File.Delete(path);
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning("Couldn't clear the old co-op save: " + e.Message);
+        }
+        ints.Clear(); floats.Clear(); strings.Clear();
+        loaded = false;
+        PlayerPrefs.SetInt(EpochKey, SaveEpoch);
+        PlayerPrefs.Save();
+        Debug.Log("[GameSave] new save epoch " + SaveEpoch + ": old progress cleared");
+    }
+
     private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
         if (mode == LoadSceneMode.Additive)
@@ -143,6 +172,7 @@ public static class GameSave
         var keepStrings = new Dictionary<string, string>();
         var keep = new List<string>(SharedKeys);
         keep.AddRange(GameSettings.AllKeys); // the Settings screen's options
+        keep.Add(EpochKey); // or the next launch would wipe the new game too
         foreach (string key in keep)
         {
             if (!PlayerPrefs.HasKey(key))

@@ -110,19 +110,24 @@ public static class BatchTasks
     /// <summary>Pictures of the crosshair in each state (pistol, fired, reload, baton, on target).</summary>
     public static void CrosshairShotsAndQuit() => StartAutoTest(true, extra: " xhair");
 
+    /// <summary>A Windows build to play, in Builds/ClockedIn (zip that folder to share it).</summary>
+    public static void BuildRelease() => BuildTo("Builds/ClockedIn/cLocked In.exe");
+
     /// <summary>Builds a Windows player to Builds/CoopTest for the two-player test (see CoopAutoTest).</summary>
-    public static void BuildCoopTest()
+    public static void BuildCoopTest() => BuildTo("Builds/CoopTest/ClockedIn.exe");
+
+    private static void BuildTo(string exe)
     {
         var scenes = new System.Collections.Generic.List<string>();
         foreach (var s in EditorBuildSettings.scenes) if (s.enabled) scenes.Add(s.path);
         var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
         {
             scenes = scenes.ToArray(),
-            locationPathName = "Builds/CoopTest/ClockedIn.exe",
+            locationPathName = exe,
             target = BuildTarget.StandaloneWindows64,
             options = BuildOptions.None
         });
-        Debug.Log("[BatchTasks] coop build: " + report.summary.result + ", " + report.summary.totalErrors + " errors");
+        Debug.Log("[BatchTasks] build: " + report.summary.result + ", " + report.summary.totalErrors + " errors");
         EditorApplication.Exit(report.summary.result == UnityEditor.Build.Reporting.BuildResult.Succeeded ? 0 : 1);
     }
 
