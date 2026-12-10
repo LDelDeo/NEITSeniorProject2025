@@ -24,6 +24,8 @@ public class OverlaySceneLook : MonoBehaviour
 
     // The city's look, while an overlay is open
     private static bool saved;
+    /// <summary>A shop or casino look is in use (the city's day/night must leave the sky and ambient alone).</summary>
+    public static bool InUse => saved;
     private static Material cSkybox;
     private static AmbientMode cMode;
     private static Color cLight, cSky, cEquator, cGround, cFogColor;

@@ -113,6 +113,10 @@ public class LightingManager : MonoBehaviour
             return;
         }
 
+        // A shop or casino on top of the city has its own sky and light until it closes
+        if (Application.isPlaying && OverlaySceneLook.InUse)
+            return;
+
         // Cloudy/rainy weather eases in over a few seconds
         float overcastTarget = Application.isPlaying ? Weather.OvercastTarget : 0f;
         overcast = Application.isPlaying
@@ -143,7 +147,18 @@ public class LightingManager : MonoBehaviour
         float grey = ambient.grayscale;
         ambient = Color.Lerp(ambient, new Color(grey, grey, grey), overcast * 0.4f);
         ambient.a = 1f;
-        RenderSettings.ambientLight = ambient;
+
+        // Three-colour ambient instead of one flat colour: tops of things catch the sky, sides get the
+        // plain ambient, and undersides/overhangs go a warm dark, so shapes read even in shadow
+        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+        Color top = Color.Lerp(ambient, sky, 0.45f) * 1.18f;
+        Color ground = new Color(ambient.r * 0.62f, ambient.g * 0.55f, ambient.b * 0.48f);
+        top.a = ground.a = 1f;
+        RenderSettings.ambientSkyColor = top;
+        RenderSettings.ambientEquatorColor = ambient;
+        RenderSettings.ambientGroundColor = ground;
+
+        TintSky(sky, day, overcast);
 
         if (DirectionalLight != null)
         {
@@ -156,6 +171,29 @@ public class LightingManager : MonoBehaviour
             DirectionalLight.shadowStrength = Mathf.Lerp(0.82f, 0.45f, overcast);
             DirectionalLight.transform.rotation = Quaternion.LookRotation(-sunPos, Vector3.up);
         }
+    }
+
+    private Material skyMaterial;
+
+    // The scene uses Unity's default procedural sky, which is a pale washed-out blue by day and
+    // nearly black at night. A copy of it is tinted to match the fog: a deeper clean blue in the day,
+    // a horizon that melts into the fog, greyer when it's cloudy
+    private void TintSky(Color sky, float day, float overcastAmount)
+    {
+        if (!Application.isPlaying)
+            return;
+        if (skyMaterial == null)
+        {
+            Material current = RenderSettings.skybox;
+            if (current == null || current.shader == null || current.shader.name != "Skybox/Procedural")
+                return;
+            skyMaterial = new Material(current) { name = "City Sky (tinted)" };
+            RenderSettings.skybox = skyMaterial;
+        }
+        skyMaterial.SetColor("_SkyTint", Color.Lerp(new Color(0.42f, 0.55f, 0.78f), new Color(0.5f, 0.5f, 0.5f), overcastAmount * 0.8f));
+        skyMaterial.SetFloat("_AtmosphereThickness", Mathf.Lerp(0.85f, 1.15f, overcastAmount));
+        skyMaterial.SetColor("_GroundColor", sky * 0.8f);
+        skyMaterial.SetFloat("_Exposure", Mathf.Lerp(1.1f, 1.3f, day));
     }
 
     private void UpdateStreetLights(float timePercent)
