@@ -595,6 +595,15 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
   (MapMarker layer, so only the map cameras see it; hidden on the minimap). Down the left a CITY
   MAP card: where you are, the four districts with their type, a Heat bar and status, and a key
   for the map tint colours (calm / busy / hot / not on your beat yet). Slides in with the map.
+- Casino games (CasinoSkin.cs): Blackjack, Roulette, Slots and Ride the Bus share one look. A HUD
+  header across the top with the game's name in its colour (green / red / gold / purple) and a
+  one-line pitch, your credits in gold with a +$ / -$ pop whenever they change, a SESSION total
+  (won or lost since you sat down) and an EXIT button (Esc too). Every text button becomes a flat
+  dark HUD button with the game's colour stripe (red/hearts/diamonds bets get a red stripe,
+  black/spades/clubs a white one), bet boxes become dark fields outlined in the game's colour, and
+  the scenes' own credits counters and exit buttons are hidden. Rules, payouts, cards, the wheel
+  and the reels are untouched. The header is 80 px tall at the top: anything the scenes had right
+  at the top edge may need nudging down in the editor.
 
 ---
 
