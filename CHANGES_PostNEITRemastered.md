@@ -590,6 +590,11 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
   when you have it, the TOTAL in gold, what you'll have left, and one PAY button (Enter / pad A
   works too, and it can't charge twice). PlayerHealth and MedicalBill still do the work; the
   prefab's bill is invisible and PAY calls MedicalBill.PayFee. MedicalBill.Fee exposes the price.
+- Big map (MapOverlay.cs): while the big map is open, each district's name is written in big
+  letters across its area with its Heat (or LOCKED / CLEANED UP) under it in the Heat colour
+  (MapMarker layer, so only the map cameras see it; hidden on the minimap). Down the left a CITY
+  MAP card: where you are, the four districts with their type, a Heat bar and status, and a key
+  for the map tint colours (calm / busy / hot / not on your beat yet). Slides in with the map.
 
 ---
 
