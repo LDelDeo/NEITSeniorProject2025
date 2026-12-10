@@ -1,0 +1,226 @@
+#if UNITY_EDITOR
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+/// <summary>
+/// Editor-only auto-play check (Tools > Clocked In > Auto Test, or BatchTasks.AutoTest from the
+/// command line): starts the game from the menu, walks through the screens (HUD, pause, map,
+/// station, officers, progress, every shop and casino game, a casino heist) and saves a screenshot
+/// of each to Logs/AutoTest, with every error and exception logged to Logs/AutoTest/log.txt. Then
+/// it stops play mode and, if started from the command line, quits the editor.
+/// </summary>
+public class AutoTest : MonoBehaviour
+{
+    public const string FlagFile = "Library/autotest.flag";
+    private const string OutDir = "Logs/AutoTest"; // Unity empties Temp when it quits
+
+    private readonly Dictionary<string, int> errorCounts = new Dictionary<string, int>();
+    private readonly StringBuilder log = new StringBuilder();
+    private bool quitAfter;
+    private string step = "start";
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    private static void Init()
+    {
+        if (!File.Exists(FlagFile))
+            return;
+        string flag = File.ReadAllText(FlagFile);
+        File.Delete(FlagFile);
+        var go = new GameObject("AutoTest");
+        DontDestroyOnLoad(go);
+        go.AddComponent<AutoTest>().quitAfter = flag.Contains("quit");
+    }
+
+    private void Awake()
+    {
+        if (Directory.Exists(OutDir)) Directory.Delete(OutDir, true);
+        Directory.CreateDirectory(OutDir);
+        Application.logMessageReceived += OnLog;
+    }
+
+    private void OnDestroy() => Application.logMessageReceived -= OnLog;
+
+    private void OnLog(string message, string stack, LogType type)
+    {
+        if (type != LogType.Error && type != LogType.Exception && type != LogType.Assert)
+            return;
+        string key = type + ": " + message;
+        if (errorCounts.TryGetValue(key, out int n)) { errorCounts[key] = n + 1; return; }
+        errorCounts[key] = 1;
+        log.AppendLine($"[{step}] {key}\n{stack}");
+    }
+
+    private void Note(string s)
+    {
+        log.AppendLine($"[{step}] NOTE {s}");
+        Debug.Log("[AutoTest] " + s);
+    }
+
+    private IEnumerator Start()
+    {
+        yield return Wait(4f);
+        yield return Shot("01_menu");
+
+        step = "load city";
+        LoadingScreenManager.Load(MultiplayerSession.GameScene);
+        float t = 0f;
+        while (SceneManager.GetActiveScene().name != MultiplayerSession.GameScene && t < 90f) { t += Time.unscaledDeltaTime; yield return null; }
+        yield return Wait(12f);
+        step = "city";
+        yield return Shot("02_city_hud");
+
+        // Look around a bit
+        Transform me = LocalPlayer.Transform;
+        if (me != null)
+            for (int i = 0; i < 3; i++)
+            {
+                me.Rotate(0f, 120f, 0f);
+                yield return Wait(1.5f);
+                yield return Shot("03_look_" + i);
+            }
+
+        step = "pause";
+        PauseMenu pause = FindFirstObjectByType<PauseMenu>();
+        if (pause != null)
+        {
+            pause.SendMessage("Pause", SendMessageOptions.DontRequireReceiver);
+            yield return Wait(1f);
+            yield return Shot("04_pause");
+            pause.Resume();
+            yield return Wait(0.5f);
+        }
+        else Note("no PauseMenu");
+
+        step = "map";
+        PlayerMap map = LocalPlayer.Map;
+        if (map != null)
+        {
+            map.isMapOpen = true;
+            yield return Wait(1.5f);
+            yield return Shot("05_map");
+            map.isMapOpen = false;
+            yield return Wait(0.5f);
+        }
+        else Note("no PlayerMap");
+
+        step = "station";
+        StationScreen.Open();
+        yield return Wait(1f);
+        yield return Shot("06_station");
+        StationScreen.Close();
+        yield return Wait(0.5f);
+
+        step = "officers";
+        OfficersScreen.Open();
+        yield return Wait(1f);
+        yield return Shot("07_officers");
+        OfficersScreen.Close();
+        yield return Wait(0.5f);
+
+        step = "progress";
+        ProgressScreen.Open();
+        yield return Wait(1f);
+        yield return Shot("08_progress");
+        ProgressScreen.Close();
+        yield return Wait(0.5f);
+
+        string[] overlays = { "CamoShop", "CarShop", "UpgradeStoreScene", "BlackJackScene", "RouletteScene", "SlotMachineScene", "RideTheBusScene" };
+        for (int i = 0; i < overlays.Length; i++)
+        {
+            step = overlays[i];
+            OnlineOverlay.Open(overlays[i]);
+            t = 0f;
+            while (OnlineOverlay.IsOpen && !SceneManager.GetSceneByName(overlays[i]).isLoaded && t < 30f) { t += Time.unscaledDeltaTime; yield return null; }
+            yield return Wait(3f);
+            yield return Shot($"{10 + i}_{overlays[i]}");
+            OnlineOverlay.TryClose();
+            t = 0f;
+            while (OnlineOverlay.IsOpen && t < 30f) { t += Time.unscaledDeltaTime; yield return null; }
+            yield return Wait(1f);
+        }
+        step = "back in city";
+        yield return Shot("19_city_after_shops");
+
+        step = "heist";
+        CrimeSpawner spawner = CrimeSpawner.Instance;
+        GameObject heist = spawner != null ? CasinoHeist.Build(12345, spawner) : null;
+        if (heist != null)
+        {
+            yield return Wait(2.5f);
+            yield return WorldShot("20_heist_orcs", heist.transform);
+            Destroy(heist);
+        }
+        else Note("couldn't build a heist");
+
+        step = "idle";
+        yield return Wait(20f); // let the city run: crimes, traffic, NPCs
+        yield return Shot("21_city_later");
+
+        Finish();
+    }
+
+    private void Finish()
+    {
+        step = "end";
+        var sb = new StringBuilder();
+        sb.AppendLine("Distinct errors: " + errorCounts.Count);
+        foreach (var kv in errorCounts) sb.AppendLine($"  x{kv.Value}  {kv.Key}");
+        sb.AppendLine();
+        sb.Append(log);
+        File.WriteAllText(Path.Combine(OutDir, "log.txt"), sb.ToString());
+        UnityEditor.EditorApplication.isPlaying = false;
+        if (quitAfter)
+            UnityEditor.EditorApplication.delayCall += () => UnityEditor.EditorApplication.Exit(0);
+    }
+
+    private static IEnumerator Wait(float seconds)
+    {
+        float t = 0f;
+        while (t < seconds) { t += Time.unscaledDeltaTime; yield return null; }
+    }
+
+    private IEnumerator Shot(string name)
+    {
+        yield return new WaitForEndOfFrame();
+        Texture2D tex = ScreenCapture.CaptureScreenshotAsTexture();
+        File.WriteAllBytes(Path.Combine(OutDir, name + ".png"), tex.EncodeToPNG());
+        Destroy(tex);
+    }
+
+    // A camera of our own looking at the first wave of a crime, rendered off screen
+    private IEnumerator WorldShot(string name, Transform crime)
+    {
+        var points = new List<Vector3>();
+        foreach (MonoBehaviour m in crime.GetComponentsInChildren<MonoBehaviour>())
+            if ((m is MeleeOrcEnemy || m is RangedOrcEnemy) && m.gameObject.activeInHierarchy) points.Add(m.transform.position + Vector3.up);
+        if (points.Count == 0) { Note("nothing visible in " + crime.name); yield break; }
+        Vector3 c = Vector3.zero;
+        foreach (Vector3 p in points) c += p;
+        c /= points.Count;
+
+        var go = new GameObject("AutoTestCam");
+        Camera cam = go.AddComponent<Camera>();
+        cam.fieldOfView = 60f;
+        go.transform.position = c + new Vector3(0f, 3f, -12f);
+        go.transform.LookAt(c + Vector3.up);
+        var rt = new RenderTexture(1600, 900, 24);
+        cam.targetTexture = rt;
+        yield return new WaitForEndOfFrame();
+        cam.Render();
+        RenderTexture.active = rt;
+        var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+        tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+        tex.Apply();
+        RenderTexture.active = null;
+        File.WriteAllBytes(Path.Combine(OutDir, name + ".png"), tex.EncodeToPNG());
+        Destroy(tex);
+        cam.targetTexture = null;
+        Destroy(rt);
+        Destroy(go);
+    }
+}
+#endif

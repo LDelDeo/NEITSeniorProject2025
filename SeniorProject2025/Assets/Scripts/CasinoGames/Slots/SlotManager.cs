@@ -51,6 +51,10 @@ public class SlotMachineManager : MonoBehaviour
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
 
+        // PlayerData reads the save in its own Start, which can run after this one: the machine
+        // then showed CREDITS: 0 until the first bet
+        if (playerData != null)
+            playerData.credits = GameSave.GetInt("Credits", playerData.credits);
         UpdateUI();
     }
 

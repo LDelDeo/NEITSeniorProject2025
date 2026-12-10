@@ -185,7 +185,7 @@ public class FPShooting : MonoBehaviour
 
         bool onTarget = false;
         if (currentWeapon != WeaponType.None &&
-            Physics.Raycast(CenterRay, out RaycastHit hit, range, WeaponRaycastMask))
+            (currentWeapon == WeaponType.Gun ? GunRaycast(CenterRay, range, out RaycastHit hit) : Physics.Raycast(CenterRay, out hit, range, WeaponRaycastMask)))
         {
             onTarget = NetworkPlayer.IsTeammate(hit.collider) ||
                        (currentWeapon == WeaponType.Gun
@@ -251,7 +251,8 @@ public class FPShooting : MonoBehaviour
         gunAudio.PlayOneShot(gunShot);
         Juice.GunTail(gunAudio); // deeper tail under the shot
 
-        bool hitSomething = Physics.Raycast(CenterRay, out RaycastHit hit, playerStats.playerRangedRange, WeaponRaycastMask);
+        Ray shot = CenterRay;
+        bool hitSomething = GunRaycast(shot, playerStats.playerRangedRange, out RaycastHit hit);
 
         // Online: everyone else sees and hears the shot
         NetworkPlayer.ReportLocalShot(hitSomething, hit.point, hit.normal,
@@ -263,7 +264,7 @@ public class FPShooting : MonoBehaviour
         Collider col = hit.collider;
 
         // Headshots do double damage and flash a yellow hit marker
-        markerHeadshot = IsHeadshot(hit);
+        markerHeadshot = IsHeadshot(hit, shot);
         float damage = playerStats.playerRangedDamage * (markerHeadshot ? HeadshotGunMultiplier : 1f);
         try { ShootTarget(hit, col, damage); }
         finally { markerHeadshot = false; }
@@ -584,6 +585,87 @@ public class FPShooting : MonoBehaviour
             ShiftStats.ShotsHit++;
         if (markerHeadshot)
             ShiftStats.Headshots++;
+    }
+
+    // ---------------------------------------------------------------- Orc hitboxes
+    // The orcs' body capsule is much wider than the orc (radius ~0.8 m on the melee orc), so shots
+    // that only passed near one counted as hits, and a shot at the head stopped on the capsule's
+    // surface well in front of the face (too far from the head bone to count as a headshot).
+    // Gun shots now pass through that capsule unless they come within a body's width of the orc's
+    // spine, and headshots are judged by how close the shot's line passes to the head.
+
+    private const float OrcBodyRadius = 0.5f;
+    private static readonly RaycastHit[] gunHits = new RaycastHit[16];
+
+    private static bool IsOrcBody(Collider c) =>
+        c is CapsuleCollider && (c.CompareTag("MeleeOrcEnemy") || c.CompareTag("RangedOrcEnemy"));
+
+    private static bool GunRaycast(Ray ray, float range, out RaycastHit best)
+    {
+        best = default;
+        int n = Physics.RaycastNonAlloc(ray, gunHits, range, WeaponRaycastMask);
+        if (n == 0)
+            return false;
+        System.Array.Sort(gunHits, 0, n, HitDistanceOrder.Instance);
+        Transform skipped = null;
+        for (int i = 0; i < n; i++)
+        {
+            RaycastHit h = gunHits[i];
+            if (h.collider == null)
+                continue;
+            if (skipped != null && h.collider.transform.IsChildOf(skipped))
+                continue; // the same orc's arm or leg, after missing its body
+            if (IsOrcBody(h.collider) && !RayNearSpine(ray, h.collider.transform))
+            {
+                skipped = h.collider.transform;
+                continue;
+            }
+            best = h;
+            return true;
+        }
+        return false;
+    }
+
+    private sealed class HitDistanceOrder : System.Collections.Generic.IComparer<RaycastHit>
+    {
+        public static readonly HitDistanceOrder Instance = new HitDistanceOrder();
+        public int Compare(RaycastHit a, RaycastHit b) => a.distance.CompareTo(b.distance);
+    }
+
+    // Does the shot pass within a body's width of the line from the orc's feet to its head?
+    private static bool RayNearSpine(Ray ray, Transform orc)
+    {
+        Vector3 feet = orc.position;
+        Vector3 top = FindBone(orc, "Head", out Transform head) ? head.position : feet + orc.up * 2.2f;
+        for (int s = 0; s <= 10; s++)
+            if (DistanceToRay(ray, Vector3.Lerp(feet, top, s / 10f)) < OrcBodyRadius)
+                return true;
+        return false;
+    }
+
+    private static float DistanceToRay(Ray ray, Vector3 p)
+    {
+        Vector3 d = p - ray.origin;
+        if (Vector3.Dot(d, ray.direction) < 0f)
+            return d.magnitude;
+        return Vector3.Cross(d, ray.direction).magnitude;
+    }
+
+    /// <summary>Gun shots: also a headshot when the shot's line passes through the orc's head, even
+    /// if it stopped on the outside of the body capsule first.</summary>
+    private static bool IsHeadshot(RaycastHit hit, Ray ray)
+    {
+        if (IsHeadshot(hit))
+            return true;
+        if (hit.collider == null || !IsOrcBody(hit.collider))
+            return false;
+        Transform orc = hit.collider.transform;
+        if (!FindBone(orc, "Head", out Transform h) || !FindBone(orc, "Neck", out Transform neck))
+            return false;
+        float neckToHead = Vector3.Distance(h.position, neck.position);
+        Vector3 centre = h.position + (h.position - neck.position).normalized * neckToHead * 0.6f;
+        float radius = Mathf.Max(0.22f, 1.4f * neckToHead);
+        return DistanceToRay(ray, centre) < radius;
     }
 
     private static bool IsHeadshot(RaycastHit hit)

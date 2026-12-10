@@ -52,10 +52,12 @@ public class CasinoHeist : MonoBehaviour
         if (at == null || spawner == null || spawner.armedRobberyPrefab == null)
             return null;
 
-        GameObject melee = null, ranged = null;
-        foreach (MeleeOrcEnemy m in spawner.armedRobberyPrefab.GetComponentsInChildren<MeleeOrcEnemy>(true)) { melee = m.gameObject; break; }
-        foreach (RangedOrcEnemy r in spawner.armedRobberyPrefab.GetComponentsInChildren<RangedOrcEnemy>(true)) { ranged = r.gameObject; break; }
-        if (melee == null && ranged == null)
+        // Every orc variant the robbery has (different builds and outfits), not just the first one
+        var melees = new List<GameObject>();
+        var rangeds = new List<GameObject>();
+        foreach (MeleeOrcEnemy m in spawner.armedRobberyPrefab.GetComponentsInChildren<MeleeOrcEnemy>(true)) melees.Add(m.gameObject);
+        foreach (RangedOrcEnemy r in spawner.armedRobberyPrefab.GetComponentsInChildren<RangedOrcEnemy>(true)) rangeds.Add(r.gameObject);
+        if (melees.Count == 0 && rangeds.Count == 0)
             return null;
 
         GameObject root = new GameObject("CasinoHeist");
@@ -70,9 +72,10 @@ public class CasinoHeist : MonoBehaviour
             List<GameObject> list = new List<GameObject>();
             for (int kind = 0; kind < 2; kind++)
             {
-                GameObject source = kind == 0 ? (melee != null ? melee : ranged) : (ranged != null ? ranged : melee);
+                List<GameObject> pool = kind == 0 ? (melees.Count > 0 ? melees : rangeds) : (rangeds.Count > 0 ? rangeds : melees);
                 for (int i = 0; i < WaveMakeup[w, kind]; i++)
                 {
+                    GameObject source = pool[(w * 3 + i) % pool.Count];
                     // Waves come from further out each time, from all sides
                     float angle = (float)rng.NextDouble() * Mathf.PI * 2f;
                     float dist = 8f + w * 6f + (float)rng.NextDouble() * 8f;
@@ -142,7 +145,7 @@ public class CasinoHeist : MonoBehaviour
         done = true;
         if (completion != null)
             completion.CrimeStopped(Mathf.RoundToInt(completion.tierThreeXP * XPMultiplier),
-                Mathf.RoundToInt(completion.tierThreeCredits * CreditMultiplier), false, 3, gameObject);
+                Mathf.RoundToInt(completion.tierThreeCredits * CreditMultiplier), false, 4, gameObject);
         Destroy(gameObject);
     }
 

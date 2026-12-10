@@ -32,6 +32,43 @@ public static class BatchTasks
         AssetDatabase.SaveAssets();
     }
 
+    /// <summary>Saves each shop / casino scene's own sky and ambient light into it (OverlaySceneLook),
+    /// so it still looks right when it opens on top of the city.</summary>
+    [MenuItem("Tools/Clocked In/Save Overlay Scene Looks")]
+    public static void SaveOverlayLooks()
+    {
+        foreach (EditorBuildSettingsScene s in EditorBuildSettings.scenes)
+        {
+            string name = System.IO.Path.GetFileNameWithoutExtension(s.path);
+            if (!s.enabled || name == "MainScene" || name == "MainMenu" || name == "TutorialScene")
+                continue;
+            var scene = EditorSceneManager.OpenScene(s.path, OpenSceneMode.Single);
+            OverlaySceneLook look = Object.FindFirstObjectByType<OverlaySceneLook>(FindObjectsInactive.Include);
+            if (look == null)
+                look = new GameObject("OverlaySceneLook").AddComponent<OverlaySceneLook>();
+            look.Capture();
+            EditorUtility.SetDirty(look);
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            Debug.Log($"[BatchTasks] Saved look of {name}: skybox={(look.skybox ? look.skybox.name : "none")} ambient={look.ambientMode} fog={look.fog}");
+        }
+    }
+
+    /// <summary>Plays the game by itself from the menu and saves screenshots and an error log to
+    /// Logs/AutoTest (see AutoTest). From the command line (no -batchmode, it needs a Game view):
+    ///   Unity.exe -projectPath . -executeMethod BatchTasks.AutoTestAndQuit</summary>
+    [MenuItem("Tools/Clocked In/Auto Test (screenshots + error log)")]
+    public static void AutoTestInEditor() => StartAutoTest(false);
+
+    public static void AutoTestAndQuit() => StartAutoTest(true);
+
+    private static void StartAutoTest(bool quit)
+    {
+        System.IO.File.WriteAllText(AutoTest.FlagFile, quit ? "quit" : "stay");
+        EditorSceneManager.OpenScene("Assets/Scenes/Menus/MainMenu.unity", OpenSceneMode.Single);
+        EditorApplication.delayCall += () => EditorApplication.EnterPlaymode();
+    }
+
     private static void BakeAllSurfaces()
     {
         foreach (NavMeshSurface s in Object.FindObjectsByType<NavMeshSurface>(FindObjectsInactive.Include, FindObjectsSortMode.None))

@@ -140,6 +140,14 @@ public class HudButtonLook : MonoBehaviour, UnityEngine.EventSystems.IPointerEnt
         {
             t.color = Color.white;
             t.fontStyle |= FontStyles.Bold;
+            // Bold is wider: shrink to fit (never grow) instead of spilling out of the button
+            if (!t.enableAutoSizing)
+            {
+                t.fontSizeMax = t.fontSize;
+                t.fontSizeMin = t.fontSize * 0.4f;
+                t.enableAutoSizing = true;
+            }
+            t.textWrappingMode = TextWrappingModes.NoWrap;
         }
         foreach (Text t in b.GetComponentsInChildren<Text>(true))
             t.color = Color.white;

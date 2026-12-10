@@ -32,6 +32,7 @@ public class CasinoSkin : MonoBehaviour
     private RectTransform pop;
     private float popAge = 99f;
     private int startCredits, lastCredits;
+    private float warmup;
     private bool leaving;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -54,6 +55,9 @@ public class CasinoSkin : MonoBehaviour
             return;
 
         CasinoSkin skin = new GameObject("CasinoSkin").AddComponent<CasinoSkin>();
+        // Lives in the casino scene, so it goes when the table closes. Opened on top of the city it
+        // landed in the city scene instead and stayed, so the next table got no header at all.
+        SceneManager.MoveGameObjectToScene(skin.gameObject, scene);
         if (bj != null)
             skin.Setup("BLACKJACK", "Beat the dealer to 21.", new Color(0.35f, 0.90f, 0.45f),
                 () => bj.playerData != null ? bj.playerData.credits : GameSave.GetInt("Credits", 0), bj.OnExit,
@@ -70,6 +74,12 @@ public class CasinoSkin : MonoBehaviour
             skin.Setup("RIDE THE BUS", "Four guesses. Cash out any time.", new Color(0.55f, 0.45f, 1f),
                 () => GameSave.GetInt("Credits", 0), bus.OnExit,
                 bus.creditsText, null);
+
+        // Scene UI the header now covers
+        if (bj != null)
+            skin.StartCoroutine(FixLayoutSoon(() => MoveToScreenPoint(bj.resultText != null ? bj.resultText.rectTransform : null, new Vector2(0.7f, 0.5f))));
+        if (slots != null)
+            skin.StartCoroutine(FixLayoutSoon(() => PushBelowHeader(PanelWithText("MATCH ALL"))));
     }
 
     private void Setup(string title, string pitch, Color color, Func<int> credits, Action exit, TMP_Text oldCredits, GameObject oldExit)
@@ -82,13 +92,72 @@ public class CasinoSkin : MonoBehaviour
 
         // The header has these now
         if (oldCredits != null)
+        {
             oldCredits.enabled = false;
+            // and the empty box it sat in (the slot machine's CREDITS panel)
+            Transform box = oldCredits.transform.parent;
+            if (box != null && box.childCount == 1 && box.GetComponent<Image>() != null && box.GetComponent<Canvas>() == null)
+                box.gameObject.SetActive(false);
+        }
         if (oldExit != null)
             oldExit.SetActive(false);
 
         RestyleScene(oldExit);
         BuildHeader();
-        startCredits = lastCredits = SafeCredits();
+        // From the save: the table's own PlayerData may not have loaded yet (the session showed
+        // your whole balance as winnings)
+        startCredits = lastCredits = GameSave.GetInt("Credits", SafeCredits());
+    }
+
+    // Once the canvas has its final size and scale
+    private static System.Collections.IEnumerator FixLayoutSoon(Action fix)
+    {
+        yield return null;
+        yield return null;
+        fix();
+    }
+
+    private static bool OnOverlay(RectTransform rt)
+    {
+        Canvas c = rt != null ? rt.GetComponentInParent<Canvas>() : null;
+        return c != null && c.rootCanvas.renderMode == RenderMode.ScreenSpaceOverlay && rt.lossyScale.y > 0f;
+    }
+
+    // Something in the top strip the header now covers: move it down until it clears it
+    private static void PushBelowHeader(RectTransform rt)
+    {
+        if (!OnOverlay(rt)) return;
+        // The highest point of it and everything in it (the slots "Key" is a small
+        // empty rect whose pictures stick out far past it), in screen pixels
+        var corners = new Vector3[4];
+        float top = float.MinValue, clear = Screen.height * 0.88f;
+        foreach (RectTransform r in rt.GetComponentsInChildren<RectTransform>())
+        {
+            r.GetWorldCorners(corners);
+            top = Mathf.Max(top, corners[1].y);
+        }
+        if (top > clear)
+            rt.anchoredPosition -= new Vector2(0f, (top - clear) / rt.lossyScale.y);
+    }
+
+    // Centre it on a point of the screen (0-1 on each axis)
+    private static void MoveToScreenPoint(RectTransform rt, Vector2 point)
+    {
+        if (!OnOverlay(rt)) return;
+        var corners = new Vector3[4];
+        rt.GetWorldCorners(corners);
+        Vector2 centre = (corners[0] + corners[2]) * 0.5f;
+        Vector2 target = new Vector2(point.x * Screen.width, point.y * Screen.height);
+        rt.anchoredPosition += (target - centre) / rt.lossyScale.y;
+    }
+
+    // The panel holding a text that starts with these words
+    private static RectTransform PanelWithText(string start)
+    {
+        foreach (TMP_Text t in FindObjectsByType<TMP_Text>(FindObjectsSortMode.None))
+            if (t.text != null && t.text.Trim().StartsWith(start, StringComparison.OrdinalIgnoreCase))
+                return t.transform.parent as RectTransform;
+        return null;
     }
 
     private int SafeCredits()
@@ -214,6 +283,9 @@ public class CasinoSkin : MonoBehaviour
         }
 
         int now = SafeCredits();
+        warmup += Time.unscaledDeltaTime;
+        if (warmup < 0.3f)
+            now = lastCredits; // the table's PlayerData reads the save a frame or two late
         if (now != lastCredits)
         {
             int delta = now - lastCredits;

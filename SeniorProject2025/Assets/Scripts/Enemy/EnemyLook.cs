@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Crime enemies get a random shirt and pants colour each (from the customiser's colours), so a
+/// Crime enemies get a random shirt and pants colour each, so a
 /// crew doesn't look like clones. The colours are picked from where the enemy stands, so every
 /// player in co-op sees the same ones. The shirt and pants are found from the skeleton, the same way
 /// as the playable races' clothes (<see cref="ClothesSplitter"/>; needs Read/Write on the model).
@@ -29,8 +29,9 @@ public class EnemyLook : MonoBehaviour
         Vector3 p = transform.position;
         int seed = Mathf.RoundToInt(p.x * 3f) * 73856093 ^ Mathf.RoundToInt(p.z * 3f) * 19349663 ^ name.Length;
         var rng = new System.Random(seed);
-        Color shirt = OfficerLook.Shirts[1 + rng.Next(OfficerLook.Shirts.Length - 1)];
-        Color pants = OfficerLook.Pants[1 + rng.Next(OfficerLook.Pants.Length - 1)];
+        // Any colour, not a short list, so no two in a crew match
+        Color shirt = Color.HSVToRGB((float)rng.NextDouble(), 0.35f + 0.5f * (float)rng.NextDouble(), 0.3f + 0.6f * (float)rng.NextDouble());
+        Color pants = Color.HSVToRGB((float)rng.NextDouble(), 0.15f + 0.4f * (float)rng.NextDouble(), 0.12f + 0.45f * (float)rng.NextDouble());
 
         foreach (SkinnedMeshRenderer r in GetComponentsInChildren<SkinnedMeshRenderer>(true))
         {
@@ -60,8 +61,17 @@ public class EnemyLook : MonoBehaviour
         return n.Contains("HumanBody") || n.Contains("SexyBoot_standardSurface") || n.Contains("SkinTone");
     }
 
+    private static Shader lit;
+
     private static void Tint(Material m, Color c)
     {
+        // Some outfits use an effect shader (the ranged orcs' galaxy shirts) that has no colour to
+        // set, so every one of them looked the same: make those plain lit cloth
+        if (!m.HasProperty("_BaseColor") && !m.HasProperty("_Color"))
+        {
+            if (lit == null) lit = Shader.Find("Universal Render Pipeline/Lit");
+            if (lit != null) m.shader = lit;
+        }
         if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
         if (m.HasProperty("_Color")) m.SetColor("_Color", c);
     }

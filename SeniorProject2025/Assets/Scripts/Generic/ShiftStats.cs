@@ -74,7 +74,8 @@ public class ShiftReportCard : MonoBehaviour
         group = canvas.gameObject.AddComponent<CanvasGroup>();
         group.blocksRaycasts = true; // for the CAREER button
 
-        Image bg = RuntimeUI.Panel("Card", canvas.transform, new Vector2(0f, 0.5f), new Vector2(250f, 90f),
+        // In the gap between the pause buttons (left) and the ON DUTY card (right); on the left it covered the buttons
+        Image bg = RuntimeUI.Panel("Card", canvas.transform, new Vector2(0.5f, 0.5f), new Vector2(30f, 90f),
             new Vector2(380f, 430f), RuntimeUI.PanelColor);
         RuntimeUI.Text("Title", bg.transform, "THIS SHIFT", 34, new Vector2(0.5f, 1f), new Vector2(0f, -36f), new Vector2(340f, 50f));
         body = RuntimeUI.Text("Stats", bg.transform, "", 24, new Vector2(0.5f, 1f), new Vector2(0f, -232f), new Vector2(330f, 330f),
@@ -112,12 +113,12 @@ public class ShiftReportCard : MonoBehaviour
         if (!show)
             return;
 
-        // Slides in from the left
+        // Slides in a little from the left
         shownFor += Time.unscaledDeltaTime;
         float k = 1f - Mathf.Pow(1f - Mathf.Clamp01(shownFor / 0.35f), 3f);
         group.alpha = k;
         RectTransform card = (RectTransform)canvas.transform.Find("Card");
-        card.anchoredPosition = new Vector2(Mathf.Lerp(-200f, 250f, k), 90f);
+        card.anchoredPosition = new Vector2(Mathf.Lerp(-60f, 30f, k), 90f);
         body.text = ShiftStats.Summary();
         rank.text = Ranks.Summary();
     }

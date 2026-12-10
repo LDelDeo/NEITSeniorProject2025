@@ -79,7 +79,8 @@ public class HudTheme : MonoBehaviour
             if (fps != null && fps.fpsDisplayText != null)
                 Hide(fps.fpsDisplayText.transform);
         }
-        bool show = fps != null && fps.fpsDisplayText != null && fps.isActiveAndEnabled && fps.fpsDisplayText.enabled;
+        bool show = fps != null && fps.fpsDisplayText != null && fps.isActiveAndEnabled && fps.fpsDisplayText.enabled
+            && !OnlineOverlay.IsOpen; // it sat on top of the shop and casino headers
         if (show && fpsCanvas == null)
         {
             fpsCanvas = RuntimeUI.CreateOverlayCanvas("FpsCanvas", 15);
@@ -171,7 +172,8 @@ public class HudTheme : MonoBehaviour
                 action = Action(t.text);
                 break;
             }
-        if (PauseMenu.IsPausedNow || CrimeStoppedCard.AnyOpen || ProgressScreen.IsOpen || (OfficersScreen.IsOpen || StationScreen.IsOpen))
+        if (PauseMenu.IsPausedNow || CrimeStoppedCard.AnyOpen || ProgressScreen.IsOpen || (OfficersScreen.IsOpen || StationScreen.IsOpen)
+            || OnlineOverlay.IsOpen) // inside a shop: the city prompt you walked in through stays on behind it
             action = null;
 
         if (action != null && promptCanvas == null)

@@ -281,7 +281,7 @@ public class CrimeSpawner : MonoBehaviour
             crime = Instantiate(chosen.prefab, chosen.locations[location].transform.position, Quaternion.identity);
         }
         CrimeNet.HostSpawned(crime, chosen.key, location); // online: teammates get the same crime
-        Districts.Track(crime, tier);
+        Districts.Track(crime, chosen.key == CasinoHeist.Key ? 4 : tier); // the heist is tier 4
 
         if (playSound && crimeSpawnerAudioSource != null)
             crimeSpawnerAudioSource.PlayOneShot(spawnCrimeSound, 1.5f);

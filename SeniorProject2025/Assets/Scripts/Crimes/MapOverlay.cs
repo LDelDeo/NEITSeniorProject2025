@@ -6,9 +6,8 @@ using UnityEngine.UI;
 /// <summary>
 /// The big map's extras, in the HUD style.
 ///
-/// On the map itself (MapMarker layer, so only the map cameras see it): each district's name in
-/// big letters over its area, with its Heat (or LOCKED / CLEANED UP) under it, coloured like the
-/// district tint. Shown only while the big map is open, so the minimap stays clean.
+/// The district names on the map itself are the scene's own MapNames labels (not added here, or
+/// they show twice).
 ///
 /// On screen, down the left while the map is open (under the HUD's CITY MAP card): a DISTRICTS card listing the four districts
 /// (name, what kind of place it is, a Heat bar, and its status) and a key for the tint colours.
@@ -19,11 +18,6 @@ public class MapOverlay : MonoBehaviour
     private static readonly Color Dim = new Color(1f, 1f, 1f, 0.5f);
     private static readonly Color RowColor = new Color(0.05f, 0.07f, 0.12f, 0.88f);
 
-    private const float LabelHeight = 32f; // over the tint, under the crime icons
-
-    private GameObject labelsRoot;
-    private readonly TextMeshPro[] names = new TextMeshPro[Districts.Count];
-    private readonly TextMeshPro[] heats = new TextMeshPro[Districts.Count];
 
     private Canvas canvas;
     private CanvasGroup group;
@@ -52,51 +46,9 @@ public class MapOverlay : MonoBehaviour
 
     private void Start()
     {
-        BuildLabels();
         BuildCard();
-        labelsRoot.SetActive(false);
         canvas.gameObject.SetActive(false);
         Refresh();
-    }
-
-    // ---------------------------------------------------------------- On the map
-
-    private void BuildLabels()
-    {
-        labelsRoot = new GameObject("DistrictLabels");
-        labelsRoot.transform.SetParent(transform, false);
-        int layer = LayerMask.NameToLayer("MapMarker");
-        TMP_FontAsset font = MultiplayerUIStyle.Current.mainFont;
-
-        for (int d = 0; d < Districts.Count; d++)
-        {
-            Bounds b = Districts.BoundsOf(d);
-            if (b.size == Vector3.zero)
-                continue;
-            float size = Mathf.Clamp(Mathf.Min(b.size.x, b.size.z) * 0.9f, 60f, 400f);
-            names[d] = WorldText("Name " + Districts.Names[d], new Vector3(b.center.x, LabelHeight, b.center.z + size * 0.08f), size * 1.5f, size * 1.2f, font, layer);
-            names[d].fontStyle = FontStyles.Bold;
-            names[d].characterSpacing = 6f;
-            heats[d] = WorldText("Heat " + Districts.Names[d], new Vector3(b.center.x, LabelHeight, b.center.z - size * 0.1f), size * 1.5f, size * 0.55f, font, layer);
-        }
-    }
-
-    private TextMeshPro WorldText(string name, Vector3 pos, float width, float fontSize, TMP_FontAsset font, int layer)
-    {
-        var go = new GameObject(name);
-        if (layer >= 0) go.layer = layer;
-        go.transform.SetParent(labelsRoot.transform, false);
-        go.transform.position = pos;
-        go.transform.rotation = Quaternion.Euler(90f, 0f, 0f); // flat, read from above like the tint
-        TextMeshPro t = go.AddComponent<TextMeshPro>();
-        if (font != null) t.font = font;
-        t.rectTransform.sizeDelta = new Vector2(width, fontSize * 0.15f); // TMP 3D: about 10 font size per world unit
-        t.fontSize = fontSize;
-        t.alignment = TextAlignmentOptions.Center;
-        t.textWrappingMode = TextWrappingModes.NoWrap;
-        t.overflowMode = TextOverflowModes.Overflow;
-        t.sortingOrder = -40;
-        return t;
     }
 
     // ---------------------------------------------------------------- On screen
@@ -167,7 +119,6 @@ public class MapOverlay : MonoBehaviour
         if (open != shown)
         {
             shown = open;
-            labelsRoot.SetActive(open);
             canvas.gameObject.SetActive(open);
             shownFor = 0f;
             if (open) Refresh();
@@ -196,15 +147,6 @@ public class MapOverlay : MonoBehaviour
             bool clean = unlocked && Districts.IsCleanedUp(d);
             Color heatColor = StationScreen.HeatColor(heat);
             string status = !unlocked ? "LOCKED" : clean ? "CLEANED UP" : "HEAT " + Mathf.RoundToInt(heat);
-
-            if (names[d] != null)
-            {
-                Color c = unlocked ? Color.white : new Color(1f, 1f, 1f, 0.45f);
-                names[d].text = Districts.Names[d].ToUpperInvariant();
-                names[d].color = c;
-                heats[d].text = status;
-                heats[d].color = unlocked ? heatColor : new Color(1f, 1f, 1f, 0.4f);
-            }
 
             if (rowStatus[d] != null)
             {

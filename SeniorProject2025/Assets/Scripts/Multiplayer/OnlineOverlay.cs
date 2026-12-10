@@ -24,6 +24,7 @@ public static class OnlineOverlay
         typeof(FPController), typeof(FPShooting), typeof(PauseMenu), typeof(EnterCarScript),
         typeof(PlayerMap), typeof(CarController), typeof(DebugConsole),
         typeof(EnterCasinoGame), typeof(EnterUpgradeScene),
+        typeof(LightingManager), // day/night would keep repainting the ambient light over the scene's own
     };
 
     private static string openScene;
@@ -85,6 +86,10 @@ public static class OnlineOverlay
                 foreach (AudioSource a in root.GetComponentsInChildren<AudioSource>(true))
                     a.priority = 0;
             }
+            // Its own sky and ambient light (a scene loaded on top otherwise gets the city's)
+            foreach (GameObject root in scene.GetRootGameObjects())
+                foreach (OverlaySceneLook look in root.GetComponentsInChildren<OverlaySceneLook>(true))
+                    look.Use();
             openScene = sceneName;
             busy = false;
 
@@ -157,6 +162,7 @@ public static class OnlineOverlay
     private static void Finish()
     {
         busy = false;
+        OverlaySceneLook.RestoreCity();
         SwitchCityOn();
         ReloadFromSave();
 
@@ -212,6 +218,7 @@ public static class OnlineOverlay
     {
         openScene = null;
         busy = false;
+        OverlaySceneLook.RestoreCity();
         switchedOff.Clear();
         pausedAudio.Clear();
         onClose.Clear();
