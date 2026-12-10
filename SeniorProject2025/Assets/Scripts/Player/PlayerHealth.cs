@@ -88,6 +88,9 @@ public class PlayerHealth : MonoBehaviour
         //Stim
         stimObject.SetActive(false);
         originalTextColor = stimStatus.color;
+
+        // The death fade and hospital bill, in the HUD style
+        DeathSkin.Ensure(this);
     }
 
     void Update()

@@ -584,6 +584,12 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
   Hovered wires thicken and glow; a cut wire snaps in two and the ends droop. Right wire: the card
   turns green (DEFUSED). Wrong wire: red screen flash and shake. Clicking presses WireCut's own
   wire buttons, so the outcome logic is unchanged.
+- Death and hospital bill (DeathSkin.cs): while the screen fades to black, OFFICER DOWN in red
+  with "Taking you to the hospital. Open crimes are cleared." and a thin bar that fills through
+  the fade. Then a HOSPITAL BILL card: ambulance ride and treatment lines, the Sergeant discount
+  when you have it, the TOTAL in gold, what you'll have left, and one PAY button (Enter / pad A
+  works too, and it can't charge twice). PlayerHealth and MedicalBill still do the work; the
+  prefab's bill is invisible and PAY calls MedicalBill.PayFee. MedicalBill.Fee exposes the price.
 
 ---
 

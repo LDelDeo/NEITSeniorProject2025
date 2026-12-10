@@ -9,7 +9,10 @@ public class MedicalBill : MonoBehaviour
     public Animator anim;
     public FPShooting fPShooting;
     public FPController fPController;
-    private const int BaseFee = 150;
+    public const int BaseFee = 150;
+
+    /// <summary>What the bill costs you right now (Sergeants pay half).</summary>
+    public static int Fee => Ranks.MedicalBillCost(BaseFee);
 
     // Sergeant perk: half price. The bill's "$150" text is updated to match.
     void OnEnable() => RefreshFee();
