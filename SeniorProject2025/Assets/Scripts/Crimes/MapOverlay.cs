@@ -110,6 +110,74 @@ public class MapOverlay : MonoBehaviour
         t.color = new Color(1f, 1f, 1f, 0.8f);
     }
 
+
+    // ---------------------------------------------------------------- KEY (right side)
+    // The scene's own KEY panel (KeyBG) is replaced by a card in the same style as DISTRICTS: one row
+    // per entry with the same icon and label
+
+    private RectTransform keyCard;
+    private bool keyBuilt;
+
+    private void BuildKeyCard()
+    {
+        keyBuilt = true;
+        PlayerMap map = LocalPlayer.Map;
+        if (map == null) return;
+        // The scene's key is a world-space object ("Key") the map camera draws: a 3D label per entry
+        // with its sprite icon(s) as children
+        Transform keyRoot = null;
+        foreach (Transform t in Resources.FindObjectsOfTypeAll<Transform>())
+            if (t.name == "Key" && t.gameObject.scene.IsValid() && t.Find("KeyBG") != null) { keyRoot = t; break; }
+        if (keyRoot == null) return;
+
+        var entries = new System.Collections.Generic.List<(string label, SpriteRenderer icon, float y)>();
+        foreach (Transform child in keyRoot)
+        {
+            if (child.name == "KeyBG") continue;
+            TMP_Text label = child.GetComponent<TMP_Text>();
+            if (label == null) continue;
+            SpriteRenderer icon = null;
+            foreach (SpriteRenderer sr in child.GetComponentsInChildren<SpriteRenderer>(true))
+                if (sr.sprite != null) icon = sr; // the last one is the icon on top (the garage over its sign)
+            string text = System.Text.RegularExpressions.Regex.Replace(label.text, @"\s+", " ").Trim().ToUpperInvariant();
+            entries.Add((text, icon, child.position.z));
+        }
+        if (entries.Count == 0) return;
+        entries.Sort((a, b) => b.y.CompareTo(a.y)); // top of the map first
+        keyRoot.gameObject.SetActive(false);
+
+        const float rowH = 56f, rowStep = 62f;
+        float height = 96f + entries.Count * rowStep + 10f;
+        Image panel = RuntimeUI.Panel("Key", canvas.transform, new Vector2(1f, 0.5f), new Vector2(-180f, 0f), new Vector2(300f, height), RuntimeUI.PanelColor);
+        keyCard = panel.rectTransform;
+        RuntimeUI.Panel("Stripe", keyCard, new Vector2(0f, 0.5f), new Vector2(3f, 0f), new Vector2(6f, height), Gold).raycastTarget = false;
+        TextMeshProUGUI head = RuntimeUI.Text("Head", keyCard, "KEY", 36, new Vector2(0f, 1f), new Vector2(160f, -44f), new Vector2(260f, 44f), TextAlignmentOptions.Left);
+        head.fontStyle = FontStyles.Bold;
+
+        for (int i = 0; i < entries.Count; i++)
+        {
+            float y = -96f - i * rowStep - rowH / 2f + 4f;
+            Image row = RuntimeUI.Panel("Row " + entries[i].label, keyCard, new Vector2(0.5f, 1f), new Vector2(0f, y), new Vector2(264f, rowH), RowColor);
+            row.raycastTarget = false;
+            RuntimeUI.Panel("Stripe", row.transform, new Vector2(0f, 0.5f), new Vector2(2f, 0f), new Vector2(4f, rowH), new Color(1f, 1f, 1f, 0.25f)).raycastTarget = false;
+            if (entries[i].icon != null)
+            {
+                // A light chip behind it, so dark icons (the car, the garage) still read on the dark row
+                RuntimeUI.Panel("Chip", row.transform, new Vector2(0f, 0.5f), new Vector2(36f, 0f), new Vector2(46f, 46f), new Color(0.86f, 0.88f, 0.92f, 0.95f)).raycastTarget = false;
+                Image icon = RuntimeUI.Panel("Icon", row.transform, new Vector2(0f, 0.5f), new Vector2(36f, 0f), new Vector2(42f, 42f), entries[i].icon.color);
+                icon.sprite = entries[i].icon.sprite;
+                icon.preserveAspect = true;
+                icon.raycastTarget = false;
+            }
+            TextMeshProUGUI n = RuntimeUI.Text("Label", row.transform, entries[i].label, 20, new Vector2(0f, 0.5f), new Vector2(172f, 0f), new Vector2(180f, rowH), TextAlignmentOptions.Left);
+            n.fontStyle = FontStyles.Bold;
+            n.textWrappingMode = TextWrappingModes.NoWrap;
+            n.enableAutoSizing = true;
+            n.fontSizeMin = 13f;
+            n.fontSizeMax = 20f;
+        }
+    }
+
     // ---------------------------------------------------------------- Every frame
 
     private void Update()
@@ -121,6 +189,7 @@ public class MapOverlay : MonoBehaviour
             shown = open;
             canvas.gameObject.SetActive(open);
             shownFor = 0f;
+            if (open && !keyBuilt) BuildKeyCard();
             if (open) Refresh();
         }
         if (!shown)
@@ -130,6 +199,7 @@ public class MapOverlay : MonoBehaviour
         float e = 1f - Mathf.Pow(1f - Mathf.Clamp01(shownFor / 0.25f), 3f);
         group.alpha = e;
         card.anchoredPosition = new Vector2(250f - 60f * (1f - e), 0f);
+        if (keyCard != null) keyCard.anchoredPosition = new Vector2(-180f + 60f * (1f - e), 0f);
 
         if ((timer -= Time.unscaledDeltaTime) <= 0f)
         {
