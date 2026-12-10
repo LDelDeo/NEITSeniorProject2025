@@ -24,6 +24,16 @@ public static class BatchTasks
         Debug.Log("[BatchTasks] Hills raised and NavMesh re-baked.");
     }
 
+    public static void RollCityAndBake()
+    {
+        RollingCity.ApplyBatch();
+        Physics.SyncTransforms();
+        BakeAllSurfaces();
+        EditorSceneManager.SaveOpenScenes();
+        AssetDatabase.SaveAssets();
+        Debug.Log("[BatchTasks] City rolled and NavMesh re-baked.");
+    }
+
     public static void BakeNavMesh()
     {
         EditorSceneManager.OpenScene(MainScene, OpenSceneMode.Single);

@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -23,7 +23,9 @@ public static class MergeCityProps
     private const string MeshFolder = "Assets/Generated/MergedCityProps";
 
     [MenuItem("Tools/Clocked In/Merge Sidewalks and Fences")]
-    public static void Merge()
+    public static void Merge() => Merge(true);
+
+    public static void Merge(bool tell)
     {
         var scene = EditorSceneManager.GetActiveScene();
         Unmerge(false);
@@ -55,7 +57,7 @@ public static class MergeCityProps
 
         if (mergedRenderers.Count == 0)
         {
-            EditorUtility.DisplayDialog("Merge City Props", "Found nothing to merge in this scene.", "OK");
+            if (tell) EditorUtility.DisplayDialog("Merge City Props", "Found nothing to merge in this scene.", "OK");
             return;
         }
 
@@ -97,14 +99,14 @@ public static class MergeCityProps
 
         AssetDatabase.SaveAssets();
         EditorSceneManager.MarkSceneDirty(scene);
-        EditorUtility.DisplayDialog("Merge City Props",
+        if (tell) EditorUtility.DisplayDialog("Merge City Props",
             "Merged " + mergedRenderers.Count + " renderers into " + index + " meshes.\nSave the scene to keep it.", "OK");
     }
 
     [MenuItem("Tools/Clocked In/Unmerge City Props")]
     public static void UnmergeMenu() => Unmerge(true);
 
-    private static void Unmerge(bool tell)
+    public static void Unmerge(bool tell)
     {
         var scene = EditorSceneManager.GetActiveScene();
         int restored = 0;

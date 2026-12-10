@@ -15,8 +15,8 @@ using UnityEngine.SceneManagement;
 public static class CoopSpawns
 {
     // Built-in spots: the single-player spawn and car spot, repeated along the street
-    private static readonly Vector3 FirstPlayer = new Vector3(-0.53f, 0.13f, -11.45f);
-    private static readonly Vector3 FirstCar = new Vector3(2.5f, -1f, -3f);
+    private static Vector3 FirstPlayer => WorldSpawns.Player;
+    private static Vector3 FirstCar => WorldSpawns.Car;
     private static readonly Vector3 Step = new Vector3(7f, 0f, 0f);
 
     /// <summary>

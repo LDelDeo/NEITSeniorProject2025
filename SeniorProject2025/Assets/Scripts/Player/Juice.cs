@@ -7,7 +7,7 @@ using UnityEngine.UI;
 /// <summary>
 /// Game feel, all in one place, all local to this player (nothing here is sent online):
 ///   - Hit markers: a small X at the crosshair (white body shot, yellow headshot, big red kill) and a
-///     short ARREST / DOWN tag under it
+///     short ARREST / DOWN killTag under it
 ///   - Damage direction: a red arc at the edge of the screen pointing at whoever hit you
 ///   - Hit-stop: a few frames' freeze on baton hits and headshots (single player only, so time
 ///     never runs differently for teammates)
@@ -47,17 +47,17 @@ public class Juice : MonoBehaviour
 
     public static void Combat() => LastCombatTime = Time.unscaledTime;
 
-    /// <summary>A hit landed. kill: it went down; tag: ARREST, DOWN, or null.</summary>
-    public static void Hit(bool headshot, bool kill, string tag)
+    /// <summary>A hit landed. kill: it went down; killTag: ARREST, DOWN, or null.</summary>
+    public static void Hit(bool headshot, bool kill, string killTag)
     {
         Combat();
         // White body shot, yellow headshot, red kill (a headshot kill is red too)
         Ensure().ShowX(kill ? Red : headshot ? HeadshotYellow : Color.white, kill ? 1.35f : headshot ? 1.15f : 1f);
-        if (!string.IsNullOrEmpty(tag))
-            instance.ShowTag(tag, tag == "ARREST" ? ArrestBlue : Red);
+        if (!string.IsNullOrEmpty(killTag))
+            instance.ShowTag(killTag, killTag == "ARREST" ? ArrestBlue : Red);
     }
 
-    public static void Tag(string tag) => Ensure().ShowTag(tag, tag == "ARREST" ? ArrestBlue : Red);
+    public static void Tag(string killTag) => Ensure().ShowTag(killTag, killTag == "ARREST" ? ArrestBlue : Red);
 
     /// <summary>Freeze for a couple of frames. Single player only.</summary>
     public static void HitStop(float seconds = 0.045f)
@@ -130,7 +130,7 @@ public class Juice : MonoBehaviour
     private RectTransform xRoot;
     private Image[] xBars = new Image[4];
     private float xAge = 99f, xScale = 1f;
-    private TextMeshProUGUI tag;
+    private TextMeshProUGUI killTag;
     private float tagAge = 99f;
     private readonly List<(Image img, float age, float angle)> arcs = new List<(Image, float, float)>();
     private AudioSource source;
@@ -158,12 +158,12 @@ public class Juice : MonoBehaviour
         }
         xRoot.gameObject.SetActive(false);
 
-        tag = RuntimeUI.Text("Tag", canvas.transform, "", 26, new Vector2(0.5f, 0.5f), new Vector2(0f, -56f), new Vector2(300f, 40f));
-        tag.fontStyle = FontStyles.Bold;
-        tag.characterSpacing = 8f;
-        tag.outlineWidth = 0.25f;
-        tag.outlineColor = new Color32(0, 0, 0, 200);
-        tag.gameObject.SetActive(false);
+        killTag = RuntimeUI.Text("Tag", canvas.transform, "", 26, new Vector2(0.5f, 0.5f), new Vector2(0f, -56f), new Vector2(300f, 40f));
+        killTag.fontStyle = FontStyles.Bold;
+        killTag.characterSpacing = 8f;
+        killTag.outlineWidth = 0.25f;
+        killTag.outlineColor = new Color32(0, 0, 0, 200);
+        killTag.gameObject.SetActive(false);
 
         source = gameObject.AddComponent<AudioSource>();
         source.playOnAwake = false;
@@ -206,10 +206,10 @@ public class Juice : MonoBehaviour
 
     private void ShowTag(string text, Color c)
     {
-        tag.text = text;
-        tag.color = c;
+        killTag.text = text;
+        killTag.color = c;
         tagAge = 0f;
-        tag.gameObject.SetActive(true);
+        killTag.gameObject.SetActive(true);
     }
 
     private void ShowArc(Vector3 from)
@@ -270,16 +270,16 @@ public class Juice : MonoBehaviour
                 xRoot.gameObject.SetActive(false);
         }
 
-        if (tag.gameObject.activeSelf)
+        if (killTag.gameObject.activeSelf)
         {
             tagAge += dt;
             const float life = 0.9f;
             float k = tagAge / life;
-            tag.rectTransform.localScale = Vector3.one * (tagAge < 0.1f ? Mathf.Lerp(1.4f, 1f, tagAge / 0.1f) : 1f);
-            tag.rectTransform.anchoredPosition = new Vector2(0f, -56f + 10f * k);
-            tag.alpha = k < 0.6f ? 1f : Mathf.Clamp01(1f - (k - 0.6f) / 0.4f);
+            killTag.rectTransform.localScale = Vector3.one * (tagAge < 0.1f ? Mathf.Lerp(1.4f, 1f, tagAge / 0.1f) : 1f);
+            killTag.rectTransform.anchoredPosition = new Vector2(0f, -56f + 10f * k);
+            killTag.alpha = k < 0.6f ? 1f : Mathf.Clamp01(1f - (k - 0.6f) / 0.4f);
             if (tagAge >= life)
-                tag.gameObject.SetActive(false);
+                killTag.gameObject.SetActive(false);
         }
 
         for (int i = 0; i < arcs.Count; i++)

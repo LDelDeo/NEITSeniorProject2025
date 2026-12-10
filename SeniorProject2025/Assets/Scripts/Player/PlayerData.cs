@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using TMPro;
 using UnityEngine.UI;
 using System.Collections;
@@ -29,8 +29,7 @@ public class PlayerData : MonoBehaviour
     private const int MillionaireCredits = 1000000;
 
     // New-game spawn outside the station; online co-op spreads players out from here
-    private static readonly Vector3 DefaultSpawn = new Vector3(-0.53f, 0.13f, -11.45f);
-    private static readonly Vector3 DefaultCarSpawn = new Vector3(2.5f, -1f, -3f);
+    // (the PlayerSpawn / CarSpawn objects in the scene, see WorldSpawns)
 
     void Awake()
     {
@@ -232,6 +231,7 @@ public class PlayerData : MonoBehaviour
             GameSave.SetFloat("PlayerPosX", playerTransform.position.x);
             GameSave.SetFloat("PlayerPosY", playerTransform.position.y);
             GameSave.SetFloat("PlayerPosZ", playerTransform.position.z);
+            GameSave.SetInt(WorldSpawns.PositionVersionKey, WorldSpawns.PositionVersion);
 
             GameSave.Save();
         }
@@ -248,9 +248,12 @@ public class PlayerData : MonoBehaviour
 
         if (playerTransform != null)
         {
-            float posX = GameSave.GetFloat("PlayerPosX", DefaultSpawn.x);
-            float posY = GameSave.GetFloat("PlayerPosY", DefaultSpawn.y);
-            float posZ = GameSave.GetFloat("PlayerPosZ", DefaultSpawn.z);
+            // A spot saved in the old flat city may be under the hills now: start at the station then
+            Vector3 spawn = WorldSpawns.Player;
+            bool valid = WorldSpawns.SavedPositionsValid;
+            float posX = valid ? GameSave.GetFloat("PlayerPosX", spawn.x) : spawn.x;
+            float posY = valid ? GameSave.GetFloat("PlayerPosY", spawn.y) : spawn.y;
+            float posZ = valid ? GameSave.GetFloat("PlayerPosZ", spawn.z) : spawn.z;
             Vector3 loadedPos = new Vector3(posX, posY, posZ);
             playerTransform.position = loadedPos;
         }
@@ -264,6 +267,7 @@ public class PlayerData : MonoBehaviour
             GameSave.SetFloat("CarPosX", carTransform.position.x);
             GameSave.SetFloat("CarPosY", carTransform.position.y);
             GameSave.SetFloat("CarPosZ", carTransform.position.z);
+            GameSave.SetInt(WorldSpawns.PositionVersionKey, WorldSpawns.PositionVersion);
 
             GameSave.SetFloat("CarRotX", carTransform.rotation.x);
             GameSave.SetFloat("CarRotY", carTransform.rotation.y);
@@ -294,16 +298,18 @@ public class PlayerData : MonoBehaviour
 
         if (carTransform != null)
         {
-            float posX1 = GameSave.GetFloat("CarPosX", DefaultCarSpawn.x);
-            float posY1 = GameSave.GetFloat("CarPosY", DefaultCarSpawn.y);
-            float posZ1 = GameSave.GetFloat("CarPosZ", DefaultCarSpawn.z);
+            Vector3 carSpawn = WorldSpawns.Car;
+            bool valid = WorldSpawns.SavedPositionsValid;
+            float posX1 = valid ? GameSave.GetFloat("CarPosX", carSpawn.x) : carSpawn.x;
+            float posY1 = valid ? GameSave.GetFloat("CarPosY", carSpawn.y) : carSpawn.y;
+            float posZ1 = valid ? GameSave.GetFloat("CarPosZ", carSpawn.z) : carSpawn.z;
             Vector3 loadedPosCar = new Vector3(posX1, posY1, posZ1);
             carTransform.position = loadedPosCar;
 
-            float rotX = GameSave.GetFloat("CarRotX", 0f);
-            float rotY = GameSave.GetFloat("CarRotY", 0f);
-            float rotZ = GameSave.GetFloat("CarRotZ", 0f);
-            float rotW = GameSave.GetFloat("CarRotW", 1f);
+            float rotX = valid ? GameSave.GetFloat("CarRotX", 0f) : 0f;
+            float rotY = valid ? GameSave.GetFloat("CarRotY", 0f) : 0f;
+            float rotZ = valid ? GameSave.GetFloat("CarRotZ", 0f) : 0f;
+            float rotW = valid ? GameSave.GetFloat("CarRotW", 1f) : 1f;
             Quaternion loadedRot = new Quaternion(rotX, rotY, rotZ, rotW);
             carTransform.rotation = loadedRot;
         }

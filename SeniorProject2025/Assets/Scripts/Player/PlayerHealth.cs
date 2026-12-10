@@ -61,7 +61,6 @@ public class PlayerHealth : MonoBehaviour
         "crimeFive", "crimeSix", "crimeSeven", "crimeEight"
     };
 
-    private static readonly Vector3 CarRespawnPosition = new Vector3(2.5f, 1f, -3f);
     private const float OnlineRespawnSpacing = 1.5f;
 
     void Awake()
@@ -373,8 +372,8 @@ public class PlayerHealth : MonoBehaviour
         controller.enabled = false;
         // Online, respawn side by side instead of everyone on the same spot
         transform.position = MultiplayerSession.IsOnline
-            ? new Vector3(MultiplayerSession.LocalSlot * OnlineRespawnSpacing, 0f, 0f)
-            : Vector3.zero;
+            ? WorldSpawns.Player + new Vector3(MultiplayerSession.LocalSlot * OnlineRespawnSpacing, 0f, 0f)
+            : WorldSpawns.Player;
         controller.enabled = true;
 
         // Stop any heal in progress so it can't push health past max after the reset
@@ -401,7 +400,7 @@ public class PlayerHealth : MonoBehaviour
 
 
         // Reset Car Position
-        car.transform.position = CarRespawnPosition;
+        car.transform.position = WorldSpawns.Car + Vector3.up * 2f; // dropped onto the road
 
         // Destroy Current Crimes
         DestroyAllCrimes();

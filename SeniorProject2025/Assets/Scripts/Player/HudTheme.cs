@@ -167,7 +167,7 @@ public class HudTheme : MonoBehaviour
 
         string action = null;
         foreach (TMP_Text t in prompts)
-            if (t.isActiveAndEnabled && IsPrompt(t.text))
+            if (t != null && t.isActiveAndEnabled && IsPrompt(t.text)) // a shop's prompt is gone once the shop closes
             {
                 action = Action(t.text);
                 break;

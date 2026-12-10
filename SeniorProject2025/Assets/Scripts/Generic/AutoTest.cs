@@ -160,7 +160,41 @@ public class AutoTest : MonoBehaviour
         yield return Wait(20f); // let the city run: crimes, traffic, NPCs
         yield return Shot("21_city_later");
 
+        step = "world check";
+        WorldCheck();
         Finish();
+    }
+
+    // Things standing wrong after the city has run a while: cars on their side or roof, cars or
+    // people with no ground under them (fell through), walkers off the NavMesh
+    private void WorldCheck()
+    {
+        int cars = 0, tipped = 0, falling = 0;
+        foreach (NPCCarRoute car in NPCCarRoute.All)
+        {
+            if (car == null || !car.isActiveAndEnabled) continue;
+            cars++;
+            if (car.transform.up.y < 0.6f) { tipped++; Note($"car {car.name} tipped over at {car.transform.position} (up {car.transform.up})"); }
+            if (!HasGround(car.transform.position)) { falling++; Note($"car {car.name} has no ground under it at {car.transform.position}"); }
+        }
+        int agents = 0, offMesh = 0;
+        foreach (UnityEngine.AI.NavMeshAgent a in FindObjectsByType<UnityEngine.AI.NavMeshAgent>(FindObjectsSortMode.None))
+        {
+            if (!a.isActiveAndEnabled) continue;
+            agents++;
+            if (!a.isOnNavMesh) { offMesh++; if (offMesh <= 8) Note($"walker {a.name} off the NavMesh at {a.transform.position}"); }
+            if (!HasGround(a.transform.position)) Note($"walker {a.name} has no ground under it at {a.transform.position}");
+        }
+        Transform me = LocalPlayer.Transform;
+        if (me != null && !HasGround(me.position)) Note($"player has no ground under them at {me.position}");
+        Note($"traffic {cars} cars, {tipped} tipped, {falling} falling; walkers {agents}, {offMesh} off the NavMesh");
+    }
+
+    private static bool HasGround(Vector3 p)
+    {
+        foreach (RaycastHit h in Physics.RaycastAll(p + Vector3.up * 2f, Vector3.down, 12f, ~0, QueryTriggerInteraction.Ignore))
+            if (h.rigidbody == null) return true;
+        return false;
     }
 
     private void Finish()
