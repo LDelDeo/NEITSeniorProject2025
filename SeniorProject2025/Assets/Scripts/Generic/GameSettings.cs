@@ -56,7 +56,7 @@ public static class GameSettings
     {
         { WindowMode, 1 }, { ResWidth, 0 }, { ResHeight, 0 }, { VSync, 0 }, { FrameCap, 7 },
         { FieldOfView, BaseFov }, { Brightness, 0 }, { ShowFps, 1 },
-        { Preset, 4 }, { RenderScale, 1 }, { AntiAliasing, 0 }, { Shadows, 2 }, { ShadowDistance, 50 },
+        { Preset, 4 }, { RenderScale, 1 }, { AntiAliasing, 0 }, { Shadows, 2 }, { ShadowDistance, 70 },
         { DrawDistance, 450 }, { Textures, 0 }, { Anisotropic, 1 }, { PostProcessing, 1 }, { MotionBlur, 1 },
         { MuteInBackground, 0 },
         { InvertY, 0 }, { CameraShake, 1 }, { HeadBob, 1 },
@@ -87,8 +87,8 @@ public static class GameSettings
     {
         new float[] { 0.7f,  0, 1, 25, 300,  1, 0 }, // Low
         new float[] { 0.85f, 1, 2, 40, 400,  0, 1 }, // Medium
-        new float[] { 1f,    2, 2, 50, 450,  0, 1 }, // High
-        new float[] { 1f,    4, 3, 80, 700,  0, 2 }, // Ultra
+        new float[] { 1f,    2, 2, 70, 450,  0, 1 }, // High
+        new float[] { 1f,    4, 3, 110, 700, 0, 2 }, // Ultra
     };
     private static readonly string[] PresetKeys = { RenderScale, AntiAliasing, Shadows, ShadowDistance, DrawDistance, Textures, Anisotropic };
 
@@ -252,6 +252,9 @@ public static class GameSettings
     // at runtime would otherwise save into the project file
     private static bool savedOriginal;
     private static float originalScale, originalShadowDistance;
+    private static int originalCascades = 2;
+    private static Vector3 originalSplit4;
+    private static Vector2 originalSplit3;
     private static int originalMsaa, originalShadowRes;
 
     public static void ApplyQuality()
@@ -269,6 +272,9 @@ public static class GameSettings
             originalShadowDistance = asset.shadowDistance;
             originalMsaa = asset.msaaSampleCount;
             originalShadowRes = asset.mainLightShadowmapResolution;
+            originalCascades = asset.shadowCascadeCount;
+            originalSplit4 = asset.cascade4Split;
+            originalSplit3 = asset.cascade3Split;
         }
 
         asset.renderScale = Mathf.Clamp(Get(RenderScale), 0.5f, 1f);
@@ -277,6 +283,13 @@ public static class GameSettings
         int shadows = Mathf.Clamp(GetInt(Shadows), 0, ShadowResolutions.Length - 1);
         asset.mainLightShadowmapResolution = ShadowResolutions[shadows];
         asset.shadowDistance = Mathf.Clamp(Get(ShadowDistance), 10f, 150f);
+        // Past 45 m, more cascades with most of the detail packed close to the camera, so nearby
+        // shadows stay crisp while far ones still reach the distance: three on Medium, four on High
+        // (each cascade draws the shadow casters again, so the cheaper settings keep two)
+        int cascades = asset.shadowDistance <= 45f || shadows < 2 ? 2 : shadows >= 3 ? 4 : 3;
+        asset.shadowCascadeCount = cascades;
+        if (cascades == 3) asset.cascade3Split = new Vector2(0.12f, 0.35f);
+        if (cascades == 4) asset.cascade4Split = new Vector3(0.07f, 0.18f, 0.42f);
     }
 
     private static void RestorePipelineAsset()
@@ -289,6 +302,9 @@ public static class GameSettings
         asset.shadowDistance = originalShadowDistance;
         asset.msaaSampleCount = originalMsaa;
         asset.mainLightShadowmapResolution = originalShadowRes;
+        asset.shadowCascadeCount = originalCascades;
+        asset.cascade4Split = originalSplit4;
+        asset.cascade3Split = originalSplit3;
 #endif
     }
 
