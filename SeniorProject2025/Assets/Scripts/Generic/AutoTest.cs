@@ -216,6 +216,9 @@ public class AutoTest : MonoBehaviour
         }
         else Note("no car");
 
+        step = "showcase";
+        yield return Showcase();
+
         step = "world check";
         WorldCheck();
         Finish();
@@ -276,6 +279,75 @@ public class AutoTest : MonoBehaviour
         UnityEditor.EditorApplication.isPlaying = false;
         if (quitAfter)
             UnityEditor.EditorApplication.delayCall += () => UnityEditor.EditorApplication.Exit(0);
+    }
+
+    // Nice-looking pictures of the city with the game's own lighting and post-processing, no HUD:
+    // clear weather, a few spots at golden hour, morning and night. Saved as 40_*.png
+    private IEnumerator Showcase()
+    {
+        LightingManager lighting = FindFirstObjectByType<LightingManager>();
+        Weather weather = FindFirstObjectByType<Weather>();
+        if (lighting == null) { Note("showcase: no lighting"); yield break; }
+        if (weather != null) weather.SendMessage("Clear", SendMessageOptions.DontRequireReceiver);
+        float was = lighting.TimeOfDay;
+        lighting.TimeOfDay = 0.66f;
+        yield return Wait(9f); // clouds clear over ~8 s
+
+        var go = new GameObject("ShowcaseCam");
+        Camera cam = go.AddComponent<Camera>();
+        cam.fieldOfView = 55f;
+        cam.farClipPlane = 1200f;
+        var data = go.AddComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
+        data.renderPostProcessing = true;
+        data.antialiasing = UnityEngine.Rendering.Universal.AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+        data.renderShadows = true;
+        // Drawn to the screen over the player camera (a render texture would skip the fog), with the
+        // HUD hidden
+        cam.depth = 100f;
+        if (Camera.main != null) cam.cullingMask = Camera.main.cullingMask; // not the map-only labels and tints
+        var hidden = new List<Canvas>();
+        foreach (Canvas c in FindObjectsByType<Canvas>(FindObjectsSortMode.None))
+            if (c.enabled && c.isRootCanvas && c.renderMode == RenderMode.ScreenSpaceOverlay) { c.enabled = false; hidden.Add(c); }
+        Transform me = LocalPlayer.Transform;
+        Vector3 back = me != null ? me.position : Vector3.zero;
+
+        // (name, time of day, camera spot, height above ground, look at, height above ground)
+        var spots = new (string, float, Vector3, float, Vector3, float)[]
+        {
+            ("golden_ramp_down", 0.70f, new Vector3(-0.5f, 0f, -270f), 2.2f, new Vector3(-0.5f, 0f, -130f), 1.5f),
+            ("golden_ramp", 0.70f, new Vector3(-0.5f, 0f, -120f), 2.2f, new Vector3(-0.5f, 0f, -270f), 4f),
+            ("golden_aerial", 0.68f, new Vector3(-60f, 0f, -110f), 55f, new Vector3(-60f, 0f, -300f), 0f),
+            ("morning_uptown", 0.33f, new Vector3(70f, 0f, -170f), 5f, new Vector3(-40f, 0f, -250f), 8f),
+            ("noon_industrial", 0.5f, new Vector3(300f, 0f, 0f), 30f, new Vector3(380f, 0f, 140f), 0f),
+            ("night_ramp", 0.95f, new Vector3(-0.5f, 0f, -120f), 2.2f, new Vector3(-0.5f, 0f, -270f), 4f),
+            ("night_aerial", 0.97f, new Vector3(-60f, 0f, -110f), 55f, new Vector3(-60f, 0f, -300f), 0f),
+        };
+        foreach (var s in spots)
+        {
+            lighting.TimeOfDay = s.Item2;
+            Vector3 from = s.Item3, at = s.Item5;
+            from.y = ShowcaseGround(from) + s.Item4;
+            at.y = ShowcaseGround(at) + s.Item6;
+            go.transform.position = from;
+            go.transform.LookAt(at);
+            // Street lights only switch on near the player, so stand the player just behind the camera
+            if (me != null) { Vector3 stand = from - go.transform.forward * 6f; stand.y = ShowcaseGround(stand) + 1f; me.position = stand; Physics.SyncTransforms(); }
+            yield return Wait(2f); // lighting settles, street lights switch
+            yield return Shot("40_" + s.Item1);
+        }
+        foreach (Canvas c in hidden) if (c != null) c.enabled = true;
+        if (me != null) { me.position = back; Physics.SyncTransforms(); }
+        Destroy(go);
+        lighting.TimeOfDay = was;
+    }
+
+    private static float ShowcaseGround(Vector3 p)
+    {
+        float best = float.MinValue;
+        foreach (RaycastHit h in Physics.RaycastAll(new Vector3(p.x, 300f, p.z), Vector3.down, 400f, ~0, QueryTriggerInteraction.Ignore))
+            if (h.collider is TerrainCollider || h.collider.bounds.size.y < 1f)
+                best = Mathf.Max(best, h.point.y);
+        return best == float.MinValue ? 0f : best;
     }
 
     private static IEnumerator Wait(float seconds)
