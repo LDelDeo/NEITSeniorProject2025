@@ -10,7 +10,7 @@ using UnityEngine.UI;
 /// dark HUD row with a coloured stripe on the left that grows when you hover it. Buttons keep their
 /// place, size, text, sounds and animations, so they still slide in like before.
 ///
-/// Also adds a small "YOUR SAVE" card in the top right when there's a game to continue (level,
+/// Also adds a small "YOUR SAVE" card in the bottom right (the studio logo is in the top right) when there's a game to continue (level,
 /// credits, station).
 /// </summary>
 public class MainMenuStyle : MonoBehaviour
@@ -64,7 +64,7 @@ public class MainMenuStyle : MonoBehaviour
 
         Canvas canvas = RuntimeUI.CreateOverlayCanvas("SaveCardCanvas", 40);
         canvas.transform.SetParent(transform, false);
-        Image card = RuntimeUI.Panel("SaveCard", canvas.transform, new Vector2(1f, 1f), new Vector2(-230f, -90f), new Vector2(400f, 120f), RuntimeUI.PanelColor);
+        Image card = RuntimeUI.Panel("SaveCard", canvas.transform, new Vector2(1f, 0f), new Vector2(-230f, 90f), new Vector2(400f, 120f), RuntimeUI.PanelColor);
         card.raycastTarget = false;
         RuntimeUI.Panel("Stripe", card.transform, new Vector2(0f, 0.5f), new Vector2(3f, 0f), new Vector2(6f, 120f), Gold).raycastTarget = false;
 
@@ -92,7 +92,7 @@ public class MainMenuStyle : MonoBehaviour
             t += Time.unscaledDeltaTime / 0.4f;
             float e = 1f - Mathf.Pow(1f - Mathf.Clamp01(t), 3f);
             g.alpha = e;
-            card.anchoredPosition = new Vector2(-230f + 40f * (1f - e), -90f);
+            card.anchoredPosition = new Vector2(-230f + 40f * (1f - e), 90f);
             yield return null;
         }
     }

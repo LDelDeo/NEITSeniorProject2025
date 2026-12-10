@@ -59,7 +59,9 @@ public class PlayerMap : MonoBehaviour
         else
         {
             map.SetActive(false);
-            miniMap.SetActive(true);
+            // The pause menu and the full-screen cards cover where the minimap is, so hide it under them
+            bool covered = PauseMenu.IsPausedNow || ProgressScreen.IsOpen || OfficersScreen.IsOpen || StationScreen.IsOpen;
+            miniMap.SetActive(!covered);
             mapToggleText.SetActive(false);
 
             markerAnimator.enabled = false;

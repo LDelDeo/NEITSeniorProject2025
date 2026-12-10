@@ -134,6 +134,18 @@ public static class RuntimeUI
         TextMeshProUGUI text = Text("Label", img.transform, label, 40, new Vector2(0.5f, 0.5f), Vector2.zero, size);
         Stretch(text.rectTransform);
         text.color = style.buttonTextColor;
+
+        // The HUD look (dark row, coloured stripe on the left) instead of the old red splatter sprite,
+        // so code-built buttons in the game match the HUD and the main menu
+        if (style.buttonSprite != null)
+        {
+            HudButtonLook.Apply(button, style.accentColor);
+            // The splatter sprite hid how big the label was; on a plain row it should sit inside with room to spare
+            text.fontSizeMax = Mathf.Min(text.fontSizeMax, Mathf.Max(18f, size.y * 0.42f));
+            text.fontSize = text.fontSizeMax;
+            text.fontSizeMin = Mathf.Min(text.fontSizeMin, text.fontSizeMax * 0.5f);
+            text.margin = new Vector4(Mathf.Min(16f, size.x * 0.15f), 0f, Mathf.Min(10f, size.x * 0.1f), 0f);
+        }
         return button;
     }
 
