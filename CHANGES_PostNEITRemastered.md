@@ -622,9 +622,39 @@ $80-120, Tier 3 $600-900; editable as min/max on CrimeCompletion). XP stays fixe
   in progress). The room screen shows the room's name (and PUBLIC / PRIVATE for the host).
   Uses Multiplayer Services QuerySessionsAsync / JoinSessionByIdAsync.
 
+### Playtest fixes (first shift, 2.0 test build)
+
+Made in the cloud without Unity, so not compiled or run yet.
+
+- Hitboxes: gun and baton hits on humans, elves, goblins and pedestrians now have to touch the
+  body itself. The body capsule is still the first check, then the shot is tested against the
+  skeleton as it's posed right now (a fat line along each limb and the spine, a ball for the
+  head), so shots past the shoulder or between the legs miss, and headshots are judged by the
+  head itself. Weapon rays also ignore trigger colliders (crime zones, the goblin's catch radius),
+  which used to swallow shots because Physics "Queries Hit Triggers" is on. Orcs keep their own
+  check. (BodyFit.Test, FPShooting.GunRaycast / MeleeRaycast)
+- District music hiccup: the four district ambiance loops and the rain were "Decompress On Load"
+  with no preload, so the first time you entered a district the whole MP3 (up to 7 MB) was
+  decoded on the main thread. They now stream and load in the background, like the music.
+- Sounds: car crashes play the recorded crash (moved to Resources/SFX/CarCrash, same GUID, so the
+  NPC cars keep it) over the old thud. Stopping a crime plays a "case closed" sting the moment
+  it's over (a flat two-note drop for a wrong-force stop), before the results card's jingle. The
+  results and button sounds preload so their first play isn't late.
+- First-shift briefing: bigger card with a gold outline that slides in and pulses for a few
+  seconds on each new step, a big "NEW ORDERS" call-out across the screen with a chime, a TIP line
+  under each step, and a new step 2 "Know your gear" (pistol vs baton, shield, reload, stim, and
+  which force each tier wants). It ticks off once you've held both weapons (or after 30 s). A
+  player partway through the old briefing lands one step earlier than before.
+
 ---
 
 ## 2. Still to test or check (needs Unity)
+
+0. **Playtest fixes**: the project compiles; shoot an elf, a human and a goblin enemy and a
+   pedestrian just past the shoulder (miss), in the chest (hit) and in the head (yellow marker);
+   baton still lands on a near-miss; walk into each district (no hitch); crash a car (crunch);
+   stop a crime right and wrong (sting / drop); start a new career and watch the briefing card and
+   call-outs.
 
 Highest risk first.
 

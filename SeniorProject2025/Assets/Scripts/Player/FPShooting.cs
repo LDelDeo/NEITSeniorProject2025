@@ -188,7 +188,7 @@ public class FPShooting : MonoBehaviour
 
         bool onTarget = false;
         if (currentWeapon != WeaponType.None &&
-            (currentWeapon == WeaponType.Gun ? GunRaycast(CenterRay, range, out RaycastHit hit) : Physics.Raycast(CenterRay, out hit, range, WeaponRaycastMask)))
+            (currentWeapon == WeaponType.Gun ? GunRaycast(CenterRay, range, out RaycastHit hit) : MeleeRaycast(CenterRay, range, out hit)))
         {
             onTarget = NetworkPlayer.IsTeammate(hit.collider) ||
                        (currentWeapon == WeaponType.Gun
@@ -253,7 +253,7 @@ public class FPShooting : MonoBehaviour
         Collider col = hit.collider;
 
         // Headshots do double damage and flash a yellow hit marker
-        markerHeadshot = IsHeadshot(hit, shot);
+        markerHeadshot = IsHeadshot(hit, shot, playerStats.playerRangedRange, GunSlack);
         float damage = playerStats.playerRangedDamage * (markerHeadshot ? HeadshotGunMultiplier : 1f);
         try { ShootTarget(hit, col, damage); }
         finally { markerHeadshot = false; }
@@ -291,15 +291,12 @@ public class FPShooting : MonoBehaviour
         if (crosshair != null) crosshair.Swing();
         NetworkPlayer.ReportLocalMelee();
 
-        // A swing is a little forgiving: if the exact centre misses, anything just beside it counts
-        // (the body hit boxes now fit the models closely; see BodyFit)
-        if (!Physics.Raycast(CenterRay, out RaycastHit hit, playerStats.playerMeleeRange, WeaponRaycastMask)
-            && !Physics.SphereCast(CenterRay, 0.2f, out hit, playerStats.playerMeleeRange, WeaponRaycastMask))
+        if (!MeleeRaycast(CenterRay, playerStats.playerMeleeRange, out RaycastHit hit))
             return;
 
         // Baton can't damage orcs, but can damage humans, elves & other species
         Collider col = hit.collider;
-        markerHeadshot = IsHeadshot(hit);
+        markerHeadshot = IsHeadshot(hit, CenterRay, playerStats.playerMeleeRange, MeleeSlack);
         float damage = playerStats.playerMeleeDamage * (markerHeadshot ? HeadshotBatonMultiplier : 1f) * Races.BatonDamageMultiplier;
         try { BatonTarget(col, damage); }
         finally { markerHeadshot = false; }
@@ -593,7 +590,8 @@ public class FPShooting : MonoBehaviour
     private static bool GunRaycast(Ray ray, float range, out RaycastHit best)
     {
         best = default;
-        int n = Physics.RaycastNonAlloc(ray, gunHits, range, WeaponRaycastMask);
+        // Triggers (crime zones, catch radiuses, district volumes) aren't bodies: shots pass through
+        int n = Physics.RaycastNonAlloc(ray, gunHits, range, WeaponRaycastMask, QueryTriggerInteraction.Ignore);
         if (n == 0)
             return false;
         System.Array.Sort(gunHits, 0, n, HitDistanceOrder.Instance);
@@ -610,10 +608,38 @@ public class FPShooting : MonoBehaviour
                 skipped = h.collider.transform;
                 continue;
             }
+            // Humans, elves, goblins and pedestrians: the shot has to touch the body itself, not
+            // just the capsule around it (see BodyFit.Test)
+            BodyFit body = IsOrcBody(h.collider) ? null : BodyFit.Of(h.collider);
+            if (body != null && body.Test(ray, range, GunSlack) == BodyFit.Hit.Miss)
+            {
+                skipped = h.collider.transform;
+                continue;
+            }
             best = h;
             return true;
         }
         return false;
+    }
+
+    private const float GunSlack = 0.03f;
+    private const float MeleeSlack = 0.2f;
+
+    /// <summary>
+    /// The baton: the first thing on the centre line, or if that misses, anything just beside it (a
+    /// swing is a little forgiving). Body capsules only count where the swing reaches the body.
+    /// </summary>
+    private static bool MeleeRaycast(Ray ray, float range, out RaycastHit hit)
+    {
+        if (Physics.Raycast(ray, out hit, range, WeaponRaycastMask, QueryTriggerInteraction.Ignore) && MeleeTouches(ray, range, hit))
+            return true;
+        return Physics.SphereCast(ray, 0.2f, out hit, range, WeaponRaycastMask, QueryTriggerInteraction.Ignore) && MeleeTouches(ray, range, hit);
+    }
+
+    private static bool MeleeTouches(Ray ray, float range, RaycastHit hit)
+    {
+        BodyFit body = IsOrcBody(hit.collider) ? null : BodyFit.Of(hit.collider);
+        return body == null || body.Test(ray, range, MeleeSlack) != BodyFit.Hit.Miss;
     }
 
     private sealed class HitDistanceOrder : System.Collections.Generic.IComparer<RaycastHit>
@@ -643,8 +669,16 @@ public class FPShooting : MonoBehaviour
 
     /// <summary>Gun shots: also a headshot when the shot's line passes through the orc's head, even
     /// if it stopped on the outside of the body capsule first.</summary>
-    private static bool IsHeadshot(RaycastHit hit, Ray ray)
+    private static bool IsHeadshot(RaycastHit hit, Ray ray, float range, float slack)
     {
+        // Fitted bodies: did the line pass through the head itself?
+        BodyFit body = hit.collider != null && !IsOrcBody(hit.collider) ? BodyFit.Of(hit.collider) : null;
+        if (body != null)
+        {
+            BodyFit.Hit part = body.Test(ray, range, slack * 0.5f);
+            if (part != BodyFit.Hit.Unknown)
+                return part == BodyFit.Hit.Head;
+        }
         if (IsHeadshot(hit))
             return true;
         if (hit.collider == null || !IsOrcBody(hit.collider))

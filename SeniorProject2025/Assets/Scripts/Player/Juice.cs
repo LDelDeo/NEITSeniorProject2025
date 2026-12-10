@@ -117,6 +117,29 @@ public class Juice : MonoBehaviour
     /// <summary>A short low thud (car crashes).</summary>
     public static void Thud(float volume) => Ensure().Play(instance.thudClip, Mathf.Clamp01(volume), Random.Range(0.85f, 1.05f));
 
+    /// <summary>A car crash: the crunch of metal over the low thud, louder for harder hits.</summary>
+    public static void Crash(float strength)
+    {
+        Juice j = Ensure();
+        strength = Mathf.Clamp01(strength);
+        j.Play(j.thudClip, Mathf.Lerp(0.5f, 1f, strength), Random.Range(0.85f, 1.05f));
+        j.Play(j.crashClip, Mathf.Lerp(0.35f, 1f, strength), Random.Range(0.9f, 1.1f));
+    }
+
+    /// <summary>A new briefing step: a soft two-note radio chime.</summary>
+    public static void Objective()
+    {
+        Juice j = Ensure();
+        j.Play(j.chimeClip, 0.4f, 0.75f);
+    }
+
+    /// <summary>A crime is over: a bright "case closed" sting, or a flat two-note drop if it went wrong.</summary>
+    public static void CrimeCleared(bool incorrect)
+    {
+        Juice j = Ensure();
+        j.Play(incorrect ? j.botchedClip : j.clearedClip, incorrect ? 0.7f : 0.8f, 1f);
+    }
+
     // ---------------------------------------------------------------- Setup
 
     private const float ChainSeconds = 8f;
@@ -134,7 +157,7 @@ public class Juice : MonoBehaviour
     private float tagAge = 99f;
     private readonly List<(Image img, float age, float angle)> arcs = new List<(Image, float, float)>();
     private AudioSource source;
-    private AudioClip tailClip, cuffClip, chimeClip, thudClip;
+    private AudioClip tailClip, cuffClip, chimeClip, thudClip, crashClip, clearedClip, botchedClip;
     private int chain;
 
     private static Sprite circle, arc;
@@ -465,6 +488,36 @@ public class Juice : MonoBehaviour
             float env = Mathf.Exp(-t * 14f);
             return Mathf.Sin(2f * Mathf.PI * (70f * t - 40f * t * t)) * env;
         }, lowNoise: 0.5f, noiseDecay: 22f, rng: rng);
+
+        // Crash crunch: the recorded car crash (Resources/SFX)
+        crashClip = Resources.Load<AudioClip>("SFX/CarCrash");
+
+        // Crime cleared: a quick rising arpeggio that lands on a held chord, with a radio blip in front
+        float[] notes = { 784f, 988f, 1175f, 1568f };    // G5 B5 D6 G6
+        float[] starts = { 0.06f, 0.13f, 0.20f, 0.27f };
+        clearedClip = Make("CrimeCleared", 1.1f, rate, (t, i) =>
+        {
+            float v = 0f;
+            float blip = t < 0.05f ? Mathf.Sin(2f * Mathf.PI * 1900f * t) * (1f - t / 0.05f) * 0.25f : 0f;
+            for (int n = 0; n < notes.Length; n++)
+            {
+                float tn = t - starts[n];
+                if (tn <= 0f) continue;
+                float decay = n == notes.Length - 1 ? 3.5f : 7f;
+                float tone = Mathf.Sin(2f * Mathf.PI * notes[n] * tn) + 0.3f * Mathf.Sin(2f * Mathf.PI * notes[n] * 2f * tn);
+                v += tone * Mathf.Exp(-tn * decay) * Mathf.Clamp01(tn / 0.004f);
+            }
+            return v * 0.28f + blip;
+        });
+
+        // Wrong force: two flat notes going down
+        botchedClip = Make("CrimeBotched", 0.7f, rate, (t, i) =>
+        {
+            float n1 = Mathf.Sin(2f * Mathf.PI * 330f * t) * Mathf.Exp(-t * 5f) * Mathf.Clamp01((0.26f - t) / 0.06f);
+            float t2 = t - 0.2f;
+            float n2 = t2 > 0f ? Mathf.Sin(2f * Mathf.PI * 247f * t2) * Mathf.Exp(-t2 * 4f) : 0f;
+            return (n1 + n2) * 0.45f;
+        });
     }
 
     private static AudioClip Make(string name, float seconds, int rate, System.Func<float, int, float> f,

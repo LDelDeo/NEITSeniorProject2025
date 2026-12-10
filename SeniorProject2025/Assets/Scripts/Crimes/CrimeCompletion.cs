@@ -94,6 +94,9 @@ public class CrimeCompletion : MonoBehaviour
         ShiftStats.Credits += Credits;
         ShiftStats.XP += XP;
 
+        // The moment it's over: a "case closed" sting (the results card brings its own jingle after)
+        Juice.CrimeCleared(Incorrect);
+
         // You just took down the last enemy (or cuffed the suspect): a moment of slow motion before
         // the results. Single player only, so time never runs differently for teammates.
         bool arrest = Time.unscaledTime - Juice.LastArrestTime < 0.75f;

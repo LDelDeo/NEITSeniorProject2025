@@ -110,10 +110,143 @@ public class BodyFit : MonoBehaviour
                       + ", height " + capsule.height.ToString("F2") + " -> " + height.ToString("F2")
                       + ", radius " + capsule.radius.ToString("F2") + " -> " + radius.ToString("F2"));
 
+        FindLimbs(anim, height);
+
         capsule.direction = 1;
         capsule.center = centre;
         capsule.height = height;
         capsule.radius = radius;
+    }
+
+    // ---------------------------------------------------------------- Exact hits
+    // The capsule is one rough shape for the whole body, so a shot past the shoulder or between the
+    // legs still landed on it, and an arm swung out past it didn't count. Weapon hits on the capsule
+    // are checked against the skeleton as it's posed right now: a fat line along each limb and the
+    // spine, and a ball for the head.
+
+    /// <summary>What a weapon ray does to this body.</summary>
+    public enum Hit { Unknown, Miss, Body, Head }
+
+    private struct Limb
+    {
+        public Transform a, b;
+        public float radius; // as a share of the body's height
+    }
+
+    private Limb[] limbs;
+    private Transform headBone, neckBone;
+    private float bodyHeight;
+
+    private static readonly (HumanBodyBones from, string fromName, HumanBodyBones to, string toName, float radius)[] LimbBones =
+    {
+        (HumanBodyBones.Hips, "Hips", HumanBodyBones.Spine, "Spine", 0.10f),
+        (HumanBodyBones.Spine, "Spine", HumanBodyBones.Chest, "Spine1", 0.10f),
+        (HumanBodyBones.Chest, "Spine1", HumanBodyBones.UpperChest, "Spine2", 0.10f),
+        (HumanBodyBones.UpperChest, "Spine2", HumanBodyBones.Neck, "Neck", 0.10f),
+        (HumanBodyBones.Chest, "Spine1", HumanBodyBones.Neck, "Neck", 0.10f), // rigs with no upper chest
+        (HumanBodyBones.Neck, "Neck", HumanBodyBones.Head, "Head", 0.05f),
+        (HumanBodyBones.LeftUpperArm, "LeftArm", HumanBodyBones.LeftLowerArm, "LeftForeArm", 0.045f),
+        (HumanBodyBones.LeftLowerArm, "LeftForeArm", HumanBodyBones.LeftHand, "LeftHand", 0.04f),
+        (HumanBodyBones.RightUpperArm, "RightArm", HumanBodyBones.RightLowerArm, "RightForeArm", 0.045f),
+        (HumanBodyBones.RightLowerArm, "RightForeArm", HumanBodyBones.RightHand, "RightHand", 0.04f),
+        (HumanBodyBones.LeftUpperLeg, "LeftUpLeg", HumanBodyBones.LeftLowerLeg, "LeftLeg", 0.06f),
+        (HumanBodyBones.LeftLowerLeg, "LeftLeg", HumanBodyBones.LeftFoot, "LeftFoot", 0.045f),
+        (HumanBodyBones.RightUpperLeg, "RightUpLeg", HumanBodyBones.RightLowerLeg, "RightLeg", 0.06f),
+        (HumanBodyBones.RightLowerLeg, "RightLeg", HumanBodyBones.RightFoot, "RightFoot", 0.045f),
+        // Shoulders across, and hips to the top of each leg, so the chest and pelvis are solid
+        (HumanBodyBones.LeftUpperArm, "LeftArm", HumanBodyBones.RightUpperArm, "RightArm", 0.08f),
+        (HumanBodyBones.LeftUpperLeg, "LeftUpLeg", HumanBodyBones.RightUpperLeg, "RightUpLeg", 0.08f),
+    };
+
+    private void FindLimbs(Animator anim, float height)
+    {
+        var found = new List<Limb>();
+        foreach (var l in LimbBones)
+        {
+            Transform a = Bone(anim, l.from, l.fromName), b = Bone(anim, l.to, l.toName);
+            if (a != null && b != null && a != b)
+                found.Add(new Limb { a = a, b = b, radius = l.radius });
+        }
+        headBone = Bone(anim, HumanBodyBones.Head, "Head");
+        neckBone = Bone(anim, HumanBodyBones.Neck, "Neck");
+        // Too few bones to trust (an odd rig): leave hits to the capsule
+        limbs = found.Count >= 6 && headBone != null ? found.ToArray() : null;
+        bodyHeight = height;
+    }
+
+    /// <summary>
+    /// Does this ray hit the body as it's posed now? <paramref name="slack"/> (metres) widens every
+    /// part a little, for a forgiving baton. Unknown if the skeleton couldn't be measured.
+    /// </summary>
+    public Hit Test(Ray ray, float range, float slack)
+    {
+        if (limbs == null || bodyHeight <= 0f)
+            return Hit.Unknown;
+        float h = bodyHeight * Mathf.Abs(transform.lossyScale.y);
+        Vector3 end = ray.origin + ray.direction * range;
+
+        // Head: a ball a little above the head bone (the bone sits at the base of the skull)
+        Vector3 up = neckBone != null ? (headBone.position - neckBone.position) : transform.up * 0.08f * h;
+        float neckLen = up.magnitude;
+        if (neckLen < 0.01f) { up = transform.up * 0.08f * h; neckLen = up.magnitude; }
+        Vector3 headCentre = headBone.position + up / neckLen * Mathf.Clamp(neckLen * 0.8f, 0.04f * h, 0.07f * h);
+        float headRadius = 0.075f * h + slack;
+
+        // Whichever part the line reaches first (a shot from below can pass the chest, then the head)
+        Hit result = Hit.Miss;
+        float first = float.MaxValue;
+        if (SegmentDistance(ray.origin, end, headCentre, headCentre, out float along) < headRadius)
+        {
+            result = Hit.Head;
+            first = along;
+        }
+        foreach (Limb l in limbs)
+            if (l.a != null && l.b != null && SegmentDistance(ray.origin, end, l.a.position, l.b.position, out along) < l.radius * h + slack
+                && along < first)
+            {
+                result = Hit.Body;
+                first = along;
+            }
+        return result;
+    }
+
+    /// <summary>The body behind a weapon hit's collider (null if it isn't a fitted body capsule).</summary>
+    public static BodyFit Of(Collider c) =>
+        c is CapsuleCollider && c.enabled ? c.GetComponent<BodyFit>() : null;
+
+    // Closest distance between segments p1-q1 and p2-q2 (Real-Time Collision Detection, 5.1.9)
+    // s: how far along the first segment (0..1) the closest point is
+    private static float SegmentDistance(Vector3 p1, Vector3 q1, Vector3 p2, Vector3 q2, out float s)
+    {
+        Vector3 d1 = q1 - p1, d2 = q2 - p2, r = p1 - p2;
+        float a = Vector3.Dot(d1, d1), e = Vector3.Dot(d2, d2), f = Vector3.Dot(d2, r);
+        float t;
+        s = 0f;
+        if (a <= 1e-8f && e <= 1e-8f)
+            return r.magnitude;
+        if (a <= 1e-8f)
+        {
+            s = 0f;
+            t = Mathf.Clamp01(f / e);
+        }
+        else
+        {
+            float c = Vector3.Dot(d1, r);
+            if (e <= 1e-8f)
+            {
+                t = 0f;
+                s = Mathf.Clamp01(-c / a);
+            }
+            else
+            {
+                float b = Vector3.Dot(d1, d2), denom = a * e - b * b;
+                s = denom > 1e-8f ? Mathf.Clamp01((b * f - c * e) / denom) : 0f;
+                t = (b * s + f) / e;
+                if (t < 0f) { t = 0f; s = Mathf.Clamp01(-c / a); }
+                else if (t > 1f) { t = 1f; s = Mathf.Clamp01((b - c) / a); }
+            }
+        }
+        return ((p1 + d1 * s) - (p2 + d2 * t)).magnitude;
     }
 
     // A bone from the humanoid avatar, or by name for rigs without one (the orcs)

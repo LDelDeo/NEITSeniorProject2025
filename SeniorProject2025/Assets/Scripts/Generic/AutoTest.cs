@@ -329,6 +329,15 @@ public class AutoTest : MonoBehaviour
         for (int i = 0; i < 8; i++) { me.position += me.forward * 2f; Physics.SyncTransforms(); yield return Wait(0.2f); }
         yield return Wait(1.5f);
         Note($"briefing: walked 16 m -> step {Brief()}");
+        yield return Shot("51b_brief_gear");
+        if (LocalPlayer.Shooting != null)
+        {
+            LocalPlayer.Shooting.SendMessage("SwitchWeapon", FPShooting.WeaponType.Gun);
+            yield return Wait(1f);
+            LocalPlayer.Shooting.SendMessage("SwitchWeapon", FPShooting.WeaponType.Melee);
+        }
+        yield return Wait(4.5f);
+        Note($"briefing: tried both weapons -> step {Brief()}");
         yield return Shot("52_brief_map");
         if (LocalPlayer.Map != null) { LocalPlayer.Map.isMapOpen = true; yield return Wait(1.5f); yield return Shot("52b_map_heat"); LocalPlayer.Map.isMapOpen = false; }
         yield return Wait(1.5f);

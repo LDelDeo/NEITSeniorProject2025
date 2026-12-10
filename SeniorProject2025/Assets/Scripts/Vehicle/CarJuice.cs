@@ -153,7 +153,7 @@ public class CarJuice : MonoBehaviour
             sparks.transform.SetPositionAndRotation(p.point, Quaternion.LookRotation(p.normal));
             sparks.Emit(Mathf.RoundToInt(Mathf.Lerp(10f, 45f, k)));
         }
-        Juice.Thud(Mathf.Lerp(0.35f, 1f, k));
+        Juice.Crash(k);
         if (GameSettings.On(GameSettings.CameraShake))
             knock = Mathf.Max(knock, Mathf.Lerp(0.3f, 1f, k));
     }

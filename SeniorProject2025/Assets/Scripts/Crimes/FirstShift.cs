@@ -4,32 +4,47 @@ using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 /// <summary>
-/// A new player's first shift: a small briefing card on the right that walks through the basics one
-/// step at a time (move, get to a crime, stop it, drive, a street fight, a car chase, spend the pay
-/// at the station) and ticks
-/// each one off as you actually do it. Shown once per career; old saves skip it.
+/// A new player's first shift: a briefing card on the right that walks through the basics one step
+/// at a time (move, your gear, get to a crime, stop it, drive, a street fight, a car chase, spend the
+/// pay at the station) and ticks each one off as you actually do it. Each new step is also called out
+/// in big letters in the middle of the screen with a radio chime, and the card pulses until you've
+/// had time to read it, so it isn't missed. Shown once per career; old saves skip it.
 /// </summary>
 public class FirstShift : MonoBehaviour
 {
     private const string StepKey = "FirstShiftStep";
     private const int Done = 99;
 
-    private enum Step { Move, GoToCrime, StopCrime, Drive, Backup, Chase, Station, Finished }
+    private enum Step { Move, Gear, GoToCrime, StopCrime, Drive, Backup, Chase, Station, Finished }
 
     private GameObject scripted;   // the street fight or getaway car this step sent you to
     private bool scriptedSent;
 
+    private const float CardW = 540f, CardH = 250f;
+    private static readonly Color Gold = new Color(1f, 0.84f, 0.3f);
+    private static readonly Color Green = new Color(0.4f, 0.95f, 0.5f);
+
     private Canvas canvas;
     private CanvasGroup group;
     private RectTransform card;
-    private TextMeshProUGUI title, body, counter;
-    private Image stripe;
+    private TextMeshProUGUI title, body, tip, counter;
+    private Image stripe, outline;
     private Step step;
-    private float stepAge, doneFlash;
+    private float stepAge, doneFlash, slideIn;
     private Vector3 startPos;
     private bool hasStart;
     private int startXP = -1;
     private bool stoppedAlready;
+
+    // The call-out in the middle of the screen when a step starts
+    private CanvasGroup calloutGroup;
+    private RectTransform callout;
+    private TextMeshProUGUI calloutTitle, calloutKicker;
+    private float calloutAge = 99f;
+    private const float CalloutSeconds = 3.2f;
+
+    // Gear step: tried both weapons?
+    private bool sawGun, sawBaton;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Init()
@@ -63,19 +78,46 @@ public class FirstShift : MonoBehaviour
         group.interactable = false;
         group.alpha = 0f;
 
-        Image bg = RuntimeUI.Panel("Card", canvas.transform, new Vector2(1f, 0.5f), new Vector2(-28f, 120f), new Vector2(440f, 170f), RuntimeUI.PanelColor);
-        card = bg.rectTransform;
-        card.pivot = new Vector2(1f, 0.5f);
-        stripe = RuntimeUI.Panel("Stripe", card, new Vector2(0f, 0.5f), new Vector2(3f, 0f), new Vector2(6f, 170f), new Color(1f, 0.84f, 0.3f));
+        // The card: bigger than before, with a gold outline that pulses while a step is new
+        outline = RuntimeUI.Panel("Outline", canvas.transform, new Vector2(1f, 0.5f), new Vector2(-24f, 110f), new Vector2(CardW + 8f, CardH + 8f), Gold);
+        outline.rectTransform.pivot = new Vector2(1f, 0.5f);
+        outline.raycastTarget = false;
+        Image bg = RuntimeUI.Panel("Card", outline.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(CardW, CardH), RuntimeUI.PanelColor);
+        bg.raycastTarget = false;
+        card = outline.rectTransform;
+        RectTransform inner = bg.rectTransform;
+        stripe = RuntimeUI.Panel("Stripe", inner, new Vector2(0f, 0.5f), new Vector2(4f, 0f), new Vector2(8f, CardH), Gold);
         stripe.rectTransform.pivot = new Vector2(0f, 0.5f);
-        RuntimeUI.Text("Header", card, "FIRST SHIFT", 18, new Vector2(0f, 1f), new Vector2(120f, -22f), new Vector2(200f, 26f), TextAlignmentOptions.Left)
-            .color = new Color(1f, 0.84f, 0.3f);
-        counter = RuntimeUI.Text("Counter", card, "", 18, new Vector2(1f, 1f), new Vector2(-60f, -22f), new Vector2(100f, 26f), TextAlignmentOptions.Right);
-        counter.color = new Color(1f, 1f, 1f, 0.5f);
-        title = RuntimeUI.Text("Title", card, "", 26, new Vector2(0f, 1f), new Vector2(220f, -58f), new Vector2(400f, 34f), TextAlignmentOptions.Left);
+        RuntimeUI.Text("Header", inner, "FIRST SHIFT  -  BRIEFING", 18, new Vector2(0f, 1f), new Vector2(150f, -22f), new Vector2(260f, 26f), TextAlignmentOptions.Left)
+            .color = Gold;
+        counter = RuntimeUI.Text("Counter", inner, "", 18, new Vector2(1f, 1f), new Vector2(-64f, -22f), new Vector2(100f, 26f), TextAlignmentOptions.Right);
+        counter.color = new Color(1f, 1f, 1f, 0.55f);
+        title = RuntimeUI.Text("Title", inner, "", 28, new Vector2(0f, 1f), new Vector2(CardW * 0.5f + 6f, -60f), new Vector2(CardW - 52f, 36f), TextAlignmentOptions.Left);
         title.fontStyle = FontStyles.Bold;
-        body = RuntimeUI.Text("Body", card, "", 19, new Vector2(0f, 1f), new Vector2(220f, -112f), new Vector2(400f, 76f), TextAlignmentOptions.TopLeft);
-        body.color = new Color(1f, 1f, 1f, 0.8f);
+        body = RuntimeUI.Text("Body", inner, "", 20, new Vector2(0f, 1f), new Vector2(CardW * 0.5f + 6f, -128f), new Vector2(CardW - 52f, 96f), TextAlignmentOptions.TopLeft);
+        body.color = new Color(1f, 1f, 1f, 0.88f);
+        tip = RuntimeUI.Text("Tip", inner, "", 17, new Vector2(0f, 0f), new Vector2(CardW * 0.5f + 6f, 34f), new Vector2(CardW - 52f, 52f), TextAlignmentOptions.BottomLeft);
+        tip.color = new Color(Gold.r, Gold.g, Gold.b, 0.85f);
+        // Longer steps shrink to fit rather than spill out of the card
+        body.enableAutoSizing = true; body.fontSizeMin = 15f; body.fontSizeMax = 20f;
+        tip.enableAutoSizing = true; tip.fontSizeMin = 13f; tip.fontSizeMax = 17f;
+
+        // The call-out: big step name across the upper middle of the screen
+        callout = RuntimeUI.Rect("Callout", canvas.transform, new Vector2(0.5f, 0.68f), Vector2.zero, new Vector2(900f, 120f));
+        calloutGroup = callout.gameObject.AddComponent<CanvasGroup>();
+        calloutGroup.alpha = 0f;
+        calloutGroup.blocksRaycasts = false;
+        Image band = RuntimeUI.Panel("Band", callout, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(900f, 120f), new Color(0f, 0f, 0f, 0.55f));
+        band.raycastTarget = false;
+        calloutKicker = RuntimeUI.Text("Kicker", callout, "NEW ORDERS", 22, new Vector2(0.5f, 0.5f), new Vector2(0f, 30f), new Vector2(860f, 30f));
+        calloutKicker.color = Gold;
+        calloutKicker.characterSpacing = 10f;
+        calloutTitle = RuntimeUI.Text("Title", callout, "", 46, new Vector2(0.5f, 0.5f), new Vector2(0f, -14f), new Vector2(860f, 60f));
+        calloutTitle.fontStyle = FontStyles.Bold;
+        calloutTitle.outlineWidth = 0.2f;
+        calloutTitle.outlineColor = new Color32(0, 0, 0, 200);
+
+        slideIn = 1f;
         Show();
     }
 
@@ -89,41 +131,66 @@ public class FirstShift : MonoBehaviour
         {
             case Step.Move:
                 title.text = "Welcome to the force, rookie";
-                body.text = "Walk around a little. " + K(GameAction.Forward) + K(GameAction.Left) + K(GameAction.Back) + K(GameAction.Right)
-                            + " to move, " + K(GameAction.Sprint) + " to sprint.";
+                body.text = "Walk around a little: " + K(GameAction.Forward) + K(GameAction.Left) + K(GameAction.Back) + K(GameAction.Right)
+                            + " to move, " + K(GameAction.Sprint) + " to sprint, " + K(GameAction.Jump) + " to jump.";
+                tip.text = "Your job: answer crimes around the city. Every crime you stop pays credits and XP.";
+                break;
+            case Step.Gear:
+                title.text = "Know your gear";
+                body.text = K(GameAction.Gun) + " pistol (lethal), " + K(GameAction.Baton) + " baton (non-lethal). " + K(GameAction.Fire)
+                            + " shoots or swings, hold " + K(GameAction.Aim) + " for your shield, " + K(GameAction.Reload) + " reloads, "
+                            + K(GameAction.Use) + " stim heals. Try both weapons.";
+                tip.text = "Match the force to the crime: Tier I no weapons, Tier II baton, Tier III pistol. The wrong force is a failed stop.";
                 break;
             case Step.GoToCrime:
                 title.text = "Answer the call";
-                body.text = "A crime is on the board (top left). Follow the compass at the top of the screen, or press "
+                body.text = "A crime is on the board (top left), with its tier and how far away it is. Follow its marker on the compass at the top, or press "
                             + K(GameAction.Map) + " for the map.";
+                tip.text = "The colour of the tier badge tells you what force to use.";
                 break;
             case Step.StopCrime:
                 title.text = "Deal with it";
-                body.text = "Tier I crimes are done without weapons: catch the suspect and press " + K(GameAction.Interact)
-                            + " to handcuff, or write the parking ticket.";
+                body.text = "Tier I crimes are done without weapons. Parked car: walk up and press " + K(GameAction.Interact)
+                            + " to write the ticket. Suspect: catch them and press " + K(GameAction.Interact) + " to handcuff.";
+                tip.text = "Hitting or shooting a Tier I suspect fails the stop and pays less.";
                 break;
             case Step.Drive:
                 title.text = "Take a patrol car";
-                body.text = "Walk up to a car and press " + K(GameAction.Interact) + " to get in. " + K(GameAction.Use) + " turns on the siren.";
+                body.text = "Walk up to a car and press " + K(GameAction.Interact) + " to get in. " + K(GameAction.Sprint) + " boosts, "
+                            + K(GameAction.Brake) + " is the handbrake, " + K(GameAction.Use) + " turns on the siren.";
+                tip.text = "Calls come in all over the city: a car gets you there fast.";
                 break;
             case Step.Backup:
                 title.text = "Backup requested";
-                body.text = "A street fight just broke out across town. Drive over, take out your baton " + K(GameAction.Baton)
-                            + " and knock them down. Shooting makes it a failed stop.";
+                body.text = "A street fight just broke out across town. Drive there, pull out your baton " + K(GameAction.Baton)
+                            + " and knock them down. Hold " + K(GameAction.Aim) + " to block their punches.";
+                tip.text = "Tier II: baton only. Shooting makes it a failed stop.";
                 break;
             case Step.Chase:
                 title.text = "Reckless driver!";
                 body.text = "Someone's tearing through the streets. Get in your car, find them on the compass and ram them until BUSTED fills.";
+                tip.text = "Stay close: if they get too far ahead they escape.";
                 break;
             case Step.Station:
                 title.text = "Spend your pay";
-                body.text = "Visit the upgrade officer at the police station: skill tree, PRECINCT (station and districts) and officers.";
+                body.text = "Head back to the police station (on the compass) and talk to the upgrade officer: skill tree, PRECINCT (station and districts) and officers.";
+                tip.text = "Better gear and more health make the higher tiers much easier.";
                 break;
             default:
                 title.text = "Briefing done. Good luck out there";
-                body.text = "Cool Hannara's Heat below 40 and upgrade your station to open DelDedria.";
+                body.text = "Each district has Heat. Clear crimes in Hannara to bring its Heat below 40, and upgrade your station to open DelDedria.";
+                tip.text = "Press " + K(GameAction.Progress) + " any time to see your career.";
                 break;
         }
+        ShowCallout(step < Step.Finished ? title.text : "Briefing complete", step < Step.Finished ? "NEW ORDERS  " + ((int)step + 1) + " / " + (int)Step.Finished : "FIRST SHIFT");
+    }
+
+    private void ShowCallout(string text, string kicker)
+    {
+        calloutTitle.text = text.ToUpperInvariant();
+        calloutKicker.text = kicker;
+        calloutAge = 0f;
+        Juice.Objective();
     }
 
     private void Advance()
@@ -147,6 +214,15 @@ public class FirstShift : MonoBehaviour
                 if (me == null) return false;
                 if (!hasStart) { startPos = me.position; hasStart = true; }
                 return (me.position - startPos).sqrMagnitude > 12f * 12f;
+            case Step.Gear:
+                // Done once you've held both weapons (or after a while, so nobody gets stuck here)
+                FPShooting shooting = LocalPlayer.Shooting;
+                if (shooting != null)
+                {
+                    if (shooting.currentWeapon == FPShooting.WeaponType.Gun) sawGun = true;
+                    if (shooting.currentWeapon == FPShooting.WeaponType.Melee) sawBaton = true;
+                }
+                return sawGun && sawBaton && stepAge > 4f || stepAge > 30f || LocalPlayer.IsInCar;
             case Step.GoToCrime:
                 if (me == null) return false;
                 if (data != null && startXP < 0) startXP = data.xp;
@@ -202,10 +278,26 @@ public class FirstShift : MonoBehaviour
                     || (LocalPlayer.Map != null && LocalPlayer.Map.isMapOpen && step != Step.GoToCrime);
         group.alpha = Mathf.MoveTowards(group.alpha, busy || LocalPlayer.Transform == null ? 0f : 1f, Time.unscaledDeltaTime * 5f);
 
-        // A short gold flash when a step ticks off
+        // Slides in from the right the first time
+        slideIn = Mathf.MoveTowards(slideIn, 0f, Time.unscaledDeltaTime * 2.5f);
+        float ease = slideIn * slideIn;
+        card.anchoredPosition = new Vector2(-24f + ease * (CardW + 60f), 110f);
+
+        // A short green flash when a step ticks off, then the new step pulses gold for a few seconds
         doneFlash = Mathf.MoveTowards(doneFlash, 0f, Time.unscaledDeltaTime * 2f);
-        card.localScale = Vector3.one * (1f + 0.05f * doneFlash);
-        stripe.color = Color.Lerp(new Color(1f, 0.84f, 0.3f), new Color(0.4f, 0.95f, 0.5f), doneFlash);
+        float pulse = stepAge < 5f ? 0.5f + 0.5f * Mathf.Sin(stepAge * 8f) : 0f;
+        card.localScale = Vector3.one * (1f + 0.06f * doneFlash + 0.02f * pulse);
+        stripe.color = Color.Lerp(Gold, Green, doneFlash);
+        Color edge = Color.Lerp(Gold, Green, doneFlash);
+        edge.a = Mathf.Max(0.25f, Mathf.Max(doneFlash, pulse));
+        outline.color = edge;
+
+        // The call-out: in, hold, out (it waits while a menu or results card is up)
+        if (!busy)
+            calloutAge += Time.unscaledDeltaTime;
+        float inK = Mathf.Clamp01(calloutAge / 0.25f), outK = Mathf.Clamp01((CalloutSeconds - calloutAge) / 0.5f);
+        calloutGroup.alpha = busy ? 0f : Mathf.Min(inK, outK);
+        callout.localScale = Vector3.one * Mathf.Lerp(1.25f, 1f, inK);
 
         if (stepAge < 0.6f) return; // let the new step be read first
         if (Complete())
