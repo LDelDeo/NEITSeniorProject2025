@@ -179,19 +179,54 @@ public class PursuitCrime : MonoBehaviour
             r.sharedMaterial = m;
     }
 
-    // A flashing "RECKLESS DRIVING" label on the map riding on the car, and over the car in the
-    // world the same "!" every other crime has, under a red/blue arrow
+    // On the map, your own car's icon riding on the getaway car, flashing red/blue like the other
+    // crimes' icons. Over the car in the world, the same "!" every other crime has, under a red/blue arrow
     private void AddMapMarker(CrimeSpawner spawner)
     {
         GameObject source = spawner != null ? spawner.vandalismPrefab : null;
         ColorLoop loop = source != null ? source.GetComponentInChildren<ColorLoop>(true) : null;
-        mapLabel = MapLabel.Create(transform, "RECKLESS DRIVING", loop);
+        mapMarker = MakeCarIcon(loop);
+        if (mapMarker == null) // your car isn't loaded: fall back to the text label
+            mapMarker = MapLabel.Create(transform, "RECKLESS DRIVING", loop).gameObject;
 
         BuildArrow();
         AddExclamation(spawner);
     }
 
-    private MapLabel mapLabel;
+    private GameObject mapMarker;
+
+    // A copy of the car icon from your own car's map marker (same sprite, layer and size)
+    private GameObject MakeCarIcon(ColorLoop crimeIcon)
+    {
+        EnterCarScript mine = LocalPlayer.Car;
+        CarMapMarker marker = mine != null && mine.car != null ? mine.car.GetComponentInChildren<CarMapMarker>(true) : null;
+        Transform icon = marker != null ? marker.markerTransform : null;
+        SpriteRenderer sprite = icon != null ? icon.GetComponentInChildren<SpriteRenderer>(true) : null;
+        if (sprite == null || sprite.sprite == null)
+            return null;
+
+        var go = new GameObject("PursuitMapIcon");
+        go.layer = sprite.gameObject.layer;
+        float height = sprite.transform.position.y - mine.car.transform.position.y;
+        go.transform.position = transform.position + Vector3.up * Mathf.Max(height, 10f);
+        go.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+        go.transform.localScale = sprite.transform.lossyScale;
+        go.transform.SetParent(transform, true);
+
+        SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
+        sr.sprite = sprite.sprite;
+        sr.sharedMaterial = sprite.sharedMaterial;
+        sr.sortingLayerID = sprite.sortingLayerID;
+        sr.sortingOrder = sprite.sortingOrder + 1; // over your own car's icon when they overlap
+        sr.color = Color.red;
+        sr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        sr.receiveShadows = false;
+
+        ColorLoop flash = go.AddComponent<ColorLoop>(); // red/blue, and keeps it facing north
+        if (crimeIcon != null)
+            flash.colorChangeSpeed = crimeIcon.colorChangeSpeed;
+        return go;
+    }
 
     // The crimes' "!" (ExclamationPoint prefab), found on any crime prefab that has one
     private void AddExclamation(CrimeSpawner spawner)
@@ -663,8 +698,8 @@ public class PursuitCrime : MonoBehaviour
         Current = how;
         ClearRoadblocks();
         active.Remove(this); // off the meter, the crimes list and the compass straight away
-        if (mapLabel != null)
-            Destroy(mapLabel.gameObject);
+        if (mapMarker != null)
+            Destroy(mapMarker);
 
         bool online = MultiplayerSession.IsOnline;
         bool paid = how == State.Busted && (!online || helped);
