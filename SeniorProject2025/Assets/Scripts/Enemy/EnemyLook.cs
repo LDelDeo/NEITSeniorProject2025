@@ -122,12 +122,18 @@ public class EnemyLook : MonoBehaviour
         if (points.Count == 0)
             return;
 
-        float headH = Vector3.Dot(head.position, up), top = float.MinValue;
+        // Head size from the height of the head bone above the feet, not from the top of the mesh:
+        // an elf's tall ears (or hair) reach well above the head and put the eyes too high and too
+        // far apart to land on the face, so the assault elves ended up with none
+        float headH = Vector3.Dot(head.position, up), foot = float.MaxValue;
         foreach (Vector3 v in points)
-            top = Mathf.Max(top, Vector3.Dot(v, up));
-        float size = top - headH;
+            foot = Mathf.Min(foot, Vector3.Dot(v, up));
+        float size = 0.094f * (headH - foot);
         if (size <= 0.01f)
+        {
+            Debug.Log("[EnemyLook] no eyes for " + name + ": head size " + size);
             return;
+        }
 
         float eyeH = headH + 0.45f * size;
         float apart = 0.14f * size, band = 0.07f * size, radius = 0.06f * size;
@@ -155,7 +161,10 @@ public class EnemyLook : MonoBehaviour
                 best = Mathf.Max(best, Vector3.Dot(d, fwd));
             }
             if (best <= 0f)
+            {
+                Debug.Log("[EnemyLook] no face found in front of " + name + "'s head");
                 continue; // no face found in front of the head
+            }
             Vector3 at = centre + up * (eyeH - headH) + fwd * (best - radius * 0.35f);
 
             GameObject eye = GameObject.CreatePrimitive(PrimitiveType.Sphere);

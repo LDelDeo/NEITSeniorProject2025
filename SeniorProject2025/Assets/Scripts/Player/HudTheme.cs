@@ -788,5 +788,16 @@ public class HudTheme : MonoBehaviour
 
         mode.text = w == FPShooting.WeaponType.Gun ? "LETHAL" : w == FPShooting.WeaponType.Melee ? "NON-LETHAL" : "UNARMED";
         modeBadge.color = w == FPShooting.WeaponType.Gun ? LethalRed : w == FPShooting.WeaponType.Melee ? ShieldBlue : new Color(0.6f, 0.6f, 0.65f);
+
+        // In a safe zone (station, shops) the card says so, in the HUD's style (the old "Safe Zone"
+        // text sat under the HUD)
+        if (shooting.isInNoWeaponZone)
+        {
+            ammo.text = "SAFE ZONE";
+            ammo.fontSize = 40;
+            ammo.color = HealthGreen;
+            mode.text = "HOLSTERED";
+            modeBadge.color = new Color(0.2f, 0.6f, 0.3f);
+        }
     }
 }

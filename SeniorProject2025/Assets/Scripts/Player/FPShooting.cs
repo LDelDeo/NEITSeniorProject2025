@@ -942,7 +942,7 @@ public class FPShooting : MonoBehaviour
             if (currentWeapon != WeaponType.None)
                 lastHeldWeapon = currentWeapon;
             SwitchWeapon(WeaponType.None);
-            noWeaponAlert.text = "Safe Zone";
+            noWeaponAlert.text = ""; // the HUD's weapon card shows SAFE ZONE (HudTheme)
         }
     }
 

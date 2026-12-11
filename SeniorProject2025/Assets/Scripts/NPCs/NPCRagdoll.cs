@@ -102,9 +102,11 @@ public class NPCRagdoll : MonoBehaviour
             }
         }
 
+        // Only the limbs: switching the body's hit capsule back on (it's in this list too) left a big
+        // capsule inside the ragdoll's limbs, and the two shoved each other so the body flipped out
         foreach (var col in ragdollColliders)
         {
-            if (col != null)
+            if (col != null && col != rootCollider && col != bodyCollider && col.gameObject != gameObject)
             {
                 col.enabled = true;
             }
