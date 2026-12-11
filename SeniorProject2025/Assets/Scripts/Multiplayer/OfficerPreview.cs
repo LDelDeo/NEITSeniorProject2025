@@ -35,7 +35,7 @@ public class OfficerPreview : MonoBehaviour
         var root = new GameObject("Model").transform;
         root.SetParent(transform, false);
         root.position = Spot;
-        Transform body = BuildBody(root, PreviewLayer);
+        Transform body = BuildBody(root, PreviewLayer, withGun: true);
         if (body == null)
             return false;
         model = root;
@@ -83,9 +83,10 @@ public class OfficerPreview : MonoBehaviour
 
     /// <summary>
     /// A copy of the co-op officer's body (the part with the Animator) under <paramref name="parent"/>,
-    /// with no scripts, colliders or weapons: for previews and the hired officers in the city.
+    /// with no scripts or colliders, for previews and the hired officers in the city. No gun or baton
+    /// unless <paramref name="withGun"/> (the pistol in hand, as teammates see you in co-op).
     /// </summary>
-    public static Transform BuildBody(Transform parent, int layer)
+    public static Transform BuildBody(Transform parent, int layer, bool withGun = false)
     {
         GameObject prefab = Resources.Load<GameObject>("Multiplayer/NetworkPlayer");
         if (prefab == null)
@@ -113,7 +114,7 @@ public class OfficerPreview : MonoBehaviour
         {
             t.gameObject.layer = layer;
             if (t.name.StartsWith("WeaponHold"))
-                t.gameObject.SetActive(false); // no gun or baton in hand
+                t.gameObject.SetActive(withGun && t.name == "WeaponHold_Gun");
         }
         foreach (MonoBehaviour b in body.GetComponentsInChildren<MonoBehaviour>(true))
             Destroy(b);

@@ -302,7 +302,7 @@ public class MultiplayerMenu : MonoBehaviour
         cardCanvas.transform.SetParent(transform, false);
         Vector2 right = new Vector2(1f, 0.5f);
         Image bg = RuntimeUI.Panel("OfficerCard", cardCanvas.transform, right, new Vector2(-70f, -10f), new Vector2(420f, 700f), RuntimeUI.PanelColor);
-        bg.rectTransform.pivot = new Vector2(1f, 0.5f);
+        bg.rectTransform.pivot = new Vector2(1f, 0f); // bottom edge lined up with QUIT (AlignOfficerCard)
         officerCard = bg.gameObject;
         Transform p = bg.transform;
         Vector2 top = new Vector2(0.5f, 1f);
@@ -351,6 +351,36 @@ public class MultiplayerMenu : MonoBehaviour
             else
                 DropCardPreview();
         }
+        if (show)
+            AlignOfficerCard();
+    }
+
+    // The card's bottom sits level with the bottom of the QUIT button, whatever the screen size
+    private RectTransform quitButton;
+    private bool quitSearched;
+
+    private void AlignOfficerCard()
+    {
+        if (!quitSearched)
+        {
+            quitSearched = true;
+            foreach (RectTransform t in mainMenu.mainMenu.GetComponentsInChildren<RectTransform>(true))
+                if (t.name == "QuitBTN") { quitButton = t; break; }
+        }
+        RectTransform card = (RectTransform)officerCard.transform;
+        if (quitButton == null)
+        {
+            card.anchoredPosition = new Vector2(-70f, -360f); // fallback: low on the right
+            return;
+        }
+        Canvas quitCanvas = quitButton.GetComponentInParent<Canvas>();
+        Camera quitCam = quitCanvas != null && quitCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? quitCanvas.worldCamera : null;
+        Vector3[] corners = new Vector3[4];
+        quitButton.GetWorldCorners(corners);
+        Vector2 screenBottom = RectTransformUtility.WorldToScreenPoint(quitCam, corners[0]);
+        RectTransform cardCanvas = (RectTransform)card.parent;
+        if (RectTransformUtility.ScreenPointToLocalPointInRectangle(cardCanvas, screenBottom, null, out Vector2 local))
+            card.anchoredPosition = new Vector2(-70f, local.y - cardCanvas.rect.height * (card.anchorMin.y - cardCanvas.pivot.y));
     }
 
     // Only one preview at a time: they share a spot far under the menu
@@ -419,6 +449,9 @@ public class MultiplayerMenu : MonoBehaviour
         Vector2 center = new Vector2(0.5f, 0.5f);
         lookPanel = RuntimeUI.Panel("LookPanel", root, center, Vector2.zero, new Vector2(1720, 900), RuntimeUI.PanelColor).gameObject;
         Transform p = lookPanel.transform;
+        // Darken the whole screen behind the panel, so the menu (logo, version) doesn't show through
+        Image backdrop = RuntimeUI.Panel("Backdrop", p, center, Vector2.zero, new Vector2(8000f, 8000f), new Color(0f, 0f, 0f, 0.8f));
+        backdrop.transform.SetAsFirstSibling();
         TextMeshProUGUI title = RuntimeUI.Text("Title", p, "YOUR OFFICER", 72, center, new Vector2(0, 385), new Vector2(1100, 90));
         if (MultiplayerUIStyle.Current.titleFont != null)
             title.font = MultiplayerUIStyle.Current.titleFont;
@@ -436,7 +469,7 @@ public class MultiplayerMenu : MonoBehaviour
 
         // One list per tab, in the same spot (lists 0-2: human skin, shirt, pants; 3: race;
         // 4 and 5: orc and goblin skins)
-        Vector2 listPos = new Vector2(-520f, -40f);
+        Vector2 listPos = new Vector2(-520f, -60f); // clear of the tabs above (their bottom edge is at 215)
         Vector2 listSize = new Vector2(LookListWidth + 20f, 500f);
         lookLists.Add(BuildLookList(p, 0, OfficerLook.SkinNames, OfficerLook.Skins, listPos, listSize));
         lookLists.Add(BuildLookList(p, 1, OfficerLook.ShirtNames, OfficerLook.Shirts, listPos, listSize));
@@ -452,7 +485,7 @@ public class MultiplayerMenu : MonoBehaviour
         lookLists.Add(BuildLookList(p, 3, raceLabels, raceChips, listPos, listSize, standardChip: false));
 
         // Race stats on the right; pointing at a race in the list compares it with yours
-        raceStats = RaceStatsCard.Build(p, new Vector2(610f, -40f), new Vector2(440f, 520f));
+        raceStats = RaceStatsCard.Build(p, new Vector2(610f, -60f), new Vector2(440f, 520f));
         Transform raceContent = lookLists[3].transform.Find("Content");
         for (int i = 0; raceContent != null && i < Races.Names.Length; i++)
         {
@@ -466,8 +499,8 @@ public class MultiplayerMenu : MonoBehaviour
         lookLists.Add(BuildLookList(p, 0, Races.SkinNames(Races.Race.Goblin), WithStandard(Races.Race.Goblin), listPos, listSize, standardChip: false));
 
         // Preview
-        RuntimeUI.Panel("PreviewBack", p, center, new Vector2(100f, -40f), new Vector2(440f, 520f), new Color(0f, 0f, 0f, 0.35f));
-        RectTransform previewRect = RuntimeUI.Rect("Preview", p, center, new Vector2(100f, -40f), new Vector2(416f, 520f));
+        RuntimeUI.Panel("PreviewBack", p, center, new Vector2(100f, -60f), new Vector2(440f, 520f), new Color(0f, 0f, 0f, 0.35f));
+        RectTransform previewRect = RuntimeUI.Rect("Preview", p, center, new Vector2(100f, -60f), new Vector2(416f, 520f));
         previewImage = previewRect.gameObject.AddComponent<RawImage>();
         previewImage.raycastTarget = false;
         previewImage.color = new Color(0f, 0f, 0f, 0f);
