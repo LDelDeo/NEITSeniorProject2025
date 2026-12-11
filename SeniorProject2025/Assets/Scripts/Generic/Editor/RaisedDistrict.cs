@@ -31,16 +31,20 @@ public static class RaisedDistrict
 {
     // ------------------------------------------------------------------ The shape (metres)
     private const string DistrictTag = "richTrigger"; // Morgatelis (see Districts)
-    private const float Lift = 7f;              // how high the district sits above the city
-    private const float RampLength = 55f;       // the ramps / bank around it (steepest part about 11 degrees)
+    private static float Lift = 7f;              // how high the district sits above the city
+    private static float RampLength = 55f;       // the ramps / bank around it (steepest part about 11 degrees)
     private const float PadMargin = 1.5f;       // level ground kept around a building
     private const float PadFade = 8f;           // distance over which the pad blends back into the slope
     private const float GridStep = 2f;          // spacing of the bent road / parking grids
-    private const float TerrainDrop = 15f;      // the terrain is lowered by this, so heights can go below the old floor
+    private static float TerrainDrop = 15f;      // the terrain is lowered by this, so heights can go below the old floor
     private static Rect plateau;
+    // A second, local raise (the lone house's hill): a fixed area instead of the district trigger, and
+    // only what's near it changes (the city was already raised once, so nothing is rebuilt flat again)
+    private static Rect? fixedPlateau;
+    private static bool localOnly;
 
-    private const string MeshAssetPath = "Assets/Generated/RaisedDistrict/RaisedDistrictMeshes.asset";
-    private const string MarkerName = "RaisedDistrict (applied)";
+    private static string MeshAssetPath = "Assets/Generated/RaisedDistrict/RaisedDistrictMeshes.asset";
+    private static string MarkerName = "RaisedDistrict (applied)";
     private const string MainScene = "Assets/Scenes/OpenWorldScene/MainScene/MainScene.unity";
 
     // Roots that hold things standing on the ground (everything else, like the UI, cameras, map labels,
@@ -72,6 +76,33 @@ public static class RaisedDistrict
         }
     }
 
+    /// <summary>A smaller second raise on the already-raised city: lifts the area (x, z rect) by lift
+    /// metres with ramps of rampLength around it. Only what's near it changes.</summary>
+    public static bool ApplyLocal(Rect area, float lift, float rampLength, string name)
+    {
+        float oldLift = Lift, oldRamp = RampLength, oldDrop = TerrainDrop;
+        string oldPath = MeshAssetPath, oldMarker = MarkerName;
+        fixedPlateau = area;
+        localOnly = true;
+        Lift = lift;
+        RampLength = rampLength;
+        TerrainDrop = 0f; // the terrain was lowered on the first raise
+        MeshAssetPath = "Assets/Generated/RaisedDistrict/" + name + "Meshes.asset";
+        MarkerName = name + " (applied)";
+        try
+        {
+            return Apply(false);
+        }
+        finally
+        {
+            fixedPlateau = null;
+            localOnly = false;
+            Lift = oldLift; RampLength = oldRamp; TerrainDrop = oldDrop;
+            MeshAssetPath = oldPath; MarkerName = oldMarker;
+            padCells = null;
+        }
+    }
+
     [MenuItem("Tools/Clocked In/Elevation/Raise Morgatelis")]
     public static void ApplyMenu() => Apply(true);
 
@@ -88,7 +119,9 @@ public static class RaisedDistrict
         pads.Clear();
         onSlope.Clear();
 
-        if (!FindPlateau())
+        if (fixedPlateau.HasValue)
+            plateau = fixedPlateau.Value;
+        else if (!FindPlateau())
         {
             Say(tell, "Couldn't find the district's trigger (tag " + DistrictTag + ").");
             return false;
@@ -267,7 +300,7 @@ public static class RaisedDistrict
             return;
         // Most of the city is all on the flat or all on top of the plateau: those pieces only move
         // (or stay put) instead of being rebuilt as bent grids
-        if ((kind == Kind.Slab || kind == Kind.Tilt || (kind == Kind.BendMesh && t.name != "Ground1" && (t.parent == null || t.parent.name != "BGTerrain")))
+        if ((kind == Kind.Slab || kind == Kind.Tilt || (kind == Kind.BendMesh && localOnly) || (kind == Kind.BendMesh && t.name != "Ground1" && (t.parent == null || t.parent.name != "BGTerrain")))
             && Level(b, out float level))
         {
             if (level > 0.001f) Move(t, level);
@@ -435,7 +468,7 @@ public static class RaisedDistrict
             if (mc != null) { Undo.RecordObject(mc, "Raised district"); mc.enabled = false; }
             return;
         }
-        if (t.name == "Ground1")
+        if (t.name == "Ground1" && !localOnly)
         {
             GroundStrip(t, src);
             return;

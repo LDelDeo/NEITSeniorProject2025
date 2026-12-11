@@ -172,7 +172,7 @@ public static class BatchTasks
         EditorApplication.QueuePlayerLoopUpdate();
     }
 
-    private static void BakeAllSurfaces()
+    internal static void BakeAllSurfaces()
     {
         foreach (NavMeshSurface s in Object.FindObjectsByType<NavMeshSurface>(FindObjectsInactive.Include, FindObjectsSortMode.None))
         {
