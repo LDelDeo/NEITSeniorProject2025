@@ -105,115 +105,123 @@ public static class RaisedDistrict
 
     /// <summary>
     /// The sidewalk tiles on the Morgatelis ramps were each tilted as one flat piece, so neighbouring
-    /// tiles met with little steps and kinks. This straightens each one back up and bends it with the
-    /// ground instead (every corner at the ground's height), so the tiles meet flush all the way up.
+    /// tiles met with little steps where the slope changes. Each tile keeps its tilt, but its slab and
+    /// inner panel are rebuilt as fine grids nudged onto one smooth surface blended from all the tiles'
+    /// own slopes, so neighbours meet flush and the panel keeps its 1 cm over the slab.
     /// </summary>
     public static void RebendSlopeTilesBatch()
     {
         EditorSceneManager.OpenScene(MainScene, OpenSceneMode.Single);
-        Physics.SyncTransforms();
         report.Clear();
-        pads.Clear();
-        onSlope.Clear();
-        padCells = null;
         meshCount = 0;
-        if (!FindPlateau())
-        {
-            Debug.LogError("[RaisedDistrict] Couldn't find Morgatelis.");
-            return;
-        }
         MergeCityProps.Unmerge(false);
         Physics.SyncTransforms();
+
+        // Every sidewalk tile: its slab ("Main") gives the tile's plane
+        tilePlanes.Clear();
+        var tiles = new List<Transform>();
         foreach (Transform root in Roots())
-            Walk(root, collectOnly: true);
-        BuildPadIndex();
+            foreach (Transform t in root.GetComponentsInChildren<Transform>(false))
+            {
+                if (t.name != "Main" || t.parent == null || !UnderSidewalks(t)) continue;
+                MeshFilter mf = t.GetComponent<MeshFilter>();
+                if (mf == null || mf.sharedMesh == null || mf.sharedMesh.name.Contains("(raised)")) continue;
+                tilePlanes.Add(new TilePlane { point = t.TransformPoint(mf.sharedMesh.bounds.center), normal = t.up });
+                tiles.Add(t);
+            }
+        tileCells.Clear();
+        for (int i = 0; i < tilePlanes.Count; i++)
+        {
+            var key = new Vector2Int(Mathf.FloorToInt(tilePlanes[i].point.x / TileCell), Mathf.FloorToInt(tilePlanes[i].point.z / TileCell));
+            if (!tileCells.TryGetValue(key, out var list)) tileCells[key] = list = new List<int>();
+            list.Add(i);
+        }
 
         string oldPath = MeshAssetPath;
         MeshAssetPath = "Assets/Generated/RaisedDistrict/SlopeTilesMeshes.asset";
         PrepareMeshAsset();
         MeshAssetPath = oldPath;
 
-        var straightened = new HashSet<Transform>();
-        int fixedTiles = 0, bentChildren = 0;
-        foreach (Transform root in Roots())
-            foreach (Transform t in root.GetComponentsInChildren<Transform>(false))
-            {
-                MeshFilter mf = t.GetComponent<MeshFilter>();
-                if (mf == null || mf.sharedMesh == null || mf.sharedMesh.name.Contains("(raised)"))
-                    continue;
-                bool underStraightened = false;
-                for (Transform p = t.parent; p != null; p = p.parent)
-                    if (straightened.Contains(p)) { underStraightened = true; break; }
-                if (underStraightened)
-                {
-                    BendMesh(t); // came back level with its parent: now bend it
-                    onSlope.Add(t);
-                    bentChildren++;
-                    continue;
-                }
-                if (!TiltedTile(t, mf, out Vector3 centre, out Vector3 axis, out float angle))
-                    continue;
-                Undo.RecordObject(t, "Slope tiles");
-                t.position -= Vector3.up * Height(centre.x, centre.z);
-                t.RotateAround(centre, axis, -angle);
-                straightened.Add(t);
-                BendMesh(t);
-                // The inner panel sat 1 cm over the slab; bent by its own corners it could dip into the
-                // slab in places, so it gets a little more room
-                if (t.name == "Middle") t.position += Vector3.up * InnerPanelLift;
-                onSlope.Add(t);
-                fixedTiles++;
-            }
-
-        // Keep the grass just under the re-bent tiles
-        foreach (Terrain terrain in Object.FindObjectsByType<Terrain>(FindObjectsSortMode.None))
+        int fixedTiles = 0, pieces = 0;
+        float oldStep = GridStep;
+        GridStep = 0.3f;
+        for (int i = 0; i < tiles.Count; i++)
         {
-            TerrainData td = terrain.terrainData;
-            int res = td.heightmapResolution;
-            float[,] h = td.GetHeights(0, 0, res, res);
-            KeepUnder(h, res, terrain.transform.position, td.size);
-            td.SetHeights(0, 0, h);
-            EditorUtility.SetDirty(td);
+            Transform main = tiles[i];
+            TilePlane own = tilePlanes[i];
+            if (Vector3.Angle(own.normal, Vector3.up) > 20f) continue;
+            // Only tiles the smooth surface actually moves (the ones on or next to a slope)
+            Bounds lb = main.GetComponent<MeshFilter>().sharedMesh.bounds;
+            float most = 0f;
+            for (int k = 0; k < 9; k++)
+            {
+                Vector3 local = lb.center + Vector3.Scale(lb.extents, new Vector3(k % 3 - 1, 0f, k / 3 - 1));
+                Vector3 w = main.TransformPoint(local);
+                most = Mathf.Max(most, Mathf.Abs(Smooth(w.x, w.z, own.point.y) - PlaneY(own, w.x, w.z)));
+            }
+            if (most < 0.004f) continue;
+            correctionPlane = own;
+            foreach (MeshFilter mf in main.parent.GetComponentsInChildren<MeshFilter>(false))
+            {
+                if (mf.sharedMesh == null || mf.sharedMesh.name.Contains("(raised)")) continue;
+                if (IsSimple(mf.sharedMesh) && mf.sharedMesh.vertexCount <= 24) Slab(mf.transform);
+                else BendMesh(mf.transform);
+                pieces++;
+            }
+            correctionPlane = null;
+            fixedTiles++;
         }
+        GridStep = oldStep;
+
         AssetDatabase.SaveAssets();
         MergeCityProps.Merge(false);
         EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
         EditorSceneManager.SaveOpenScenes();
         AssetDatabase.SaveAssets();
-        padCells = null;
-        Debug.Log($"[RaisedDistrict] Slope tiles: {fixedTiles} straightened and bent, {bentChildren} child pieces bent, {meshCount} meshes\n" + report);
+        Debug.Log($"[RaisedDistrict] Slope tiles: {fixedTiles} of {tiles.Count} tiles smoothed, {pieces} pieces, {meshCount} meshes\n" + report);
     }
 
-    // A small flat piece that the raise tilted to the slope: undoing the tilt (around its centre, by
-    // the slope's normal there) leaves it flat and at most a tile's size
-    private const float InnerPanelLift = 0.025f;
+    private struct TilePlane { public Vector3 point, normal; }
+    private const float TileCell = 4f, TileReach = 4.5f;
+    private static readonly List<TilePlane> tilePlanes = new List<TilePlane>();
+    private static readonly Dictionary<Vector2Int, List<int>> tileCells = new Dictionary<Vector2Int, List<int>>();
+    private static TilePlane? correctionPlane;
 
-    private static bool TiltedTile(Transform t, MeshFilter mf, out Vector3 centre, out Vector3 axis, out float angle)
+    private static float PlaneY(TilePlane p, float x, float z) =>
+        p.point.y - (p.normal.x * (x - p.point.x) + p.normal.z * (z - p.point.z)) / p.normal.y;
+
+    // The tiles' planes near (x, z), blended by distance: one smooth surface through all of them.
+    // Only tiles at about the same height count (so a sidewalk never pulls toward one on another level)
+    private static float Smooth(float x, float z, float nearY)
     {
-        centre = default; axis = default; angle = 0f;
-        Renderer r = t.GetComponent<Renderer>();
-        if (r == null || t.childCount > 0)
-            return false;
-        Vector3 cur = r.bounds.center;
-        float h = Height(cur.x, cur.z);
-        Vector3 n = Normal(cur.x, cur.z);
-        Quaternion q = Quaternion.FromToRotation(Vector3.up, n);
-        q.ToAngleAxis(out angle, out axis);
-        if (angle < 0.3f || axis.sqrMagnitude < 0.5f)
-            return false;
-        centre = new Vector3(cur.x, cur.y - h, cur.z);
-        // Its corners with the tilt undone
-        Quaternion back = Quaternion.Inverse(q);
-        Bounds lb = mf.sharedMesh.bounds;
-        Bounds wb = default;
-        for (int i = 0; i < 8; i++)
-        {
-            Vector3 local = new Vector3((i & 1) == 0 ? lb.min.x : lb.max.x, (i & 2) == 0 ? lb.min.y : lb.max.y, (i & 4) == 0 ? lb.min.z : lb.max.z);
-            Vector3 w = t.TransformPoint(local);
-            w = back * (w - cur) + cur;
-            if (i == 0) wb = new Bounds(w, Vector3.zero); else wb.Encapsulate(w);
-        }
-        return wb.size.y < 0.7f && Mathf.Max(wb.size.x, wb.size.z) <= 6.5f;
+        int cx = Mathf.FloorToInt(x / TileCell), cz = Mathf.FloorToInt(z / TileCell);
+        float sumW = 0f, sum = 0f;
+        for (int dx = -2; dx <= 2; dx++)
+            for (int dz = -2; dz <= 2; dz++)
+            {
+                if (!tileCells.TryGetValue(new Vector2Int(cx + dx, cz + dz), out var list)) continue;
+                foreach (int i in list)
+                {
+                    TilePlane p = tilePlanes[i];
+                    if (Vector3.Angle(p.normal, Vector3.up) > 20f) continue;
+                    float d = Mathf.Sqrt((p.point.x - x) * (p.point.x - x) + (p.point.z - z) * (p.point.z - z));
+                    if (d >= TileReach) continue;
+                    float y = PlaneY(p, x, z);
+                    if (Mathf.Abs(y - nearY) > 1.5f) continue;
+                    float w = 1f - d / TileReach;
+                    w *= w;
+                    sumW += w;
+                    sum += w * y;
+                }
+            }
+        return sumW > 0f ? sum / sumW : nearY;
+    }
+
+    private static bool UnderSidewalks(Transform t)
+    {
+        for (Transform p = t.parent; p != null; p = p.parent)
+            if (p.name == "Sidewalks") return true;
+        return false;
     }
 
     [MenuItem("Tools/Clocked In/Elevation/Raise Morgatelis")]
@@ -559,7 +567,14 @@ public static class RaisedDistrict
     private static Vector3 Displace(Matrix4x4 l2w, Matrix4x4 w2l, Vector3 local)
     {
         Vector3 w = l2w.MultiplyPoint3x4(local);
-        w.y += Height(w.x, w.z);
+        if (correctionPlane.HasValue)
+        {
+            // the piece keeps its tilt and only moves onto the smooth tile surface
+            TilePlane p = correctionPlane.Value;
+            float py = PlaneY(p, w.x, w.z);
+            w.y += Smooth(w.x, w.z, py) - py;
+        }
+        else w.y += Height(w.x, w.z);
         return w2l.MultiplyPoint3x4(w);
     }
 

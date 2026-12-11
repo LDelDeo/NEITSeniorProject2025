@@ -198,7 +198,7 @@ public static class HouseHill
             Vector2 q = Vector2.Lerp(a, b, i / (float)steps);
             sb.Append($"({q.x:0.0},{q.y:0.0}):");
             foreach (RaycastHit h in Physics.RaycastAll(new Vector3(q.x, 200f, q.y), Vector3.down, 400f))
-                sb.Append($" {h.point.y:0.00}={h.collider.name}");
+                sb.Append($" {h.point.y:0.00}={Path(h.collider.transform)} rot{h.collider.transform.eulerAngles} scale{h.collider.transform.lossyScale} mesh {(h.collider.GetComponent<MeshFilter>() ? h.collider.GetComponent<MeshFilter>().sharedMesh.name + ' ' + h.collider.GetComponent<MeshFilter>().sharedMesh.vertexCount : "-")} ;");
             sb.AppendLine();
         }
         System.IO.File.WriteAllText("Logs/Probe.txt", sb.ToString());
