@@ -635,8 +635,8 @@ public class Juice : MonoBehaviour
         thudClip = Sfx("Thud") ?? thudClip;
         clearedClip = Sfx("Crime Cleared") ?? clearedClip;
         botchedClip = Sfx("Crime Error") ?? botchedClip;
-        chimeClip = Sfx("ArrestChime") ?? chimeClip;
-        tailClip = Sfx("GunTail") ?? tailClip;
+        chimeClip = Sfx("Arrest Chime") ?? Sfx("ArrestChime") ?? chimeClip;
+        tailClip = Sfx("Gun Tail") ?? Sfx("GunTail") ?? tailClip;
     }
 
     /// <summary>A city event (2x XP, Crime Wave...) starts: an alert (Event Alert, if it exists).</summary>
