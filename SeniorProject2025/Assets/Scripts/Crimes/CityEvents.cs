@@ -218,7 +218,13 @@ public class CityEventBanner : MonoBehaviour
         if (MultiplayerSession.IsOnline && !MultiplayerSession.IsHost)
             CityEvents.ClientTick(Time.deltaTime);
 
-        bool inCity = CrimeSpawner.Instance != null && !OnlineOverlay.IsOpen && !PauseMenu.IsPausedNow;
+        // Hidden in a shop or casino game, on any full-screen menu and on the map. A new event's banner
+        // waits and plays once you're back.
+        bool inCity = CrimeSpawner.Instance != null && !OnlineOverlay.IsOpen && !PauseMenu.IsPausedNow
+                      && UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == MultiplayerSession.GameScene
+                      && !CrimeStoppedCard.AnyOpen && !ProgressScreen.IsOpen && !OfficersScreen.IsOpen
+                      && !StationScreen.IsOpen && !SettingsScreen.IsOpen
+                      && !(LocalPlayer.Map != null && LocalPlayer.Map.isMapOpen);
         canvas.gameObject.SetActive(inCity);
         if (!inCity)
             return;
