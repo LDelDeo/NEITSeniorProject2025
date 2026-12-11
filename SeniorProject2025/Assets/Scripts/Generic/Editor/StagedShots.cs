@@ -71,7 +71,7 @@ public static class StagedShots
             return;
         }
         log = new StringBuilder();
-        var shots = new System.Action<int>[] { Shot0, Shot1, Shot2, Shot3, Shot4, Shot5, Shot6, Shot7 };
+        var shots = new System.Action<int>[] { Shot0, Shot1, Shot2, Shot3, Shot4, Shot5, Shot6, Shot7, Shot8, Shot9, Shot10, Shot11, Shot12, Shot13 };
         try { Shot0(99); } catch { }
         Clear();
         for (int i = 0; i < shots.Length; i++)
@@ -86,7 +86,181 @@ public static class StagedShots
 
     // ------------------------------------------------------------------ the shots
 
-    private static Vector3 P(float x, float z) { var p = new Vector3(x, 0f, z); p.y = Ground(p); return p; }
+    // ------------------------------------------------------------------ night and orc shots
+
+    // Orc crew on a night street, caught between police headlights and the light bars behind them
+    private static void Shot8(int n)
+    {
+        SetTime(0.0f);
+        Crime(spawner.armedRobberyPrefab, P(-40f, 4.4f), 0.35f, D(1f, 0f));
+        Car(P(-26f, 8.2f), D(-1f, -0.35f), true);
+        Car(P(-26f, 0.4f), D(-1f, 0.35f), true);
+        Car(P(-51f, 6.5f), D(1f, -0.2f), true);
+        Night();
+        Render(n, Up(P(-31.5f, 3.2f), 1.1f), Up(P(-40f, 4.4f), 1.5f), 46f);
+    }
+
+    // Orc crew in silhouette against a cruiser's headlights
+    private static void Shot9(int n)
+    {
+        SetTime(0.0f);
+        Crime(spawner.bombPlantPrefab, P(-38f, 4.4f), 0.5f, D(1f, 0f));
+        Car(P(-27.5f, 4.6f), D(-1f, 0.05f), true);
+        Night();
+        Render(n, Up(P(-43f, 3.4f), 0.8f), Up(P(-28f, 4.6f), 1.5f), 50f);
+    }
+
+    // Orcs outside the casino at night
+    private static void Shot10(int n)
+    {
+        SetTime(0.02f);
+        Vector3 c = P(-182f, -373f, 20f);
+        Crime(spawner.armedRobberyPrefab, c, 0.6f, D(0f, 1f));
+        Car(P(-187.5f, -368f, 20f), D(0.6f, -1f), true);
+        Car(P(-176.5f, -368.5f, 20f), D(-0.6f, -1f), true);
+        Night();
+        Render(n, Up(c + new Vector3(-1.5f, 0f, 15f), 1.9f), Up(c + new Vector3(0f, 0f, -6f), 3.2f), 52f);
+    }
+
+    // Three cruisers on a night street, headlights and light bars on
+    private static void Shot11(int n)
+    {
+        SetTime(0.0f);
+        Car(P(-36f, 2.6f), D(1f, 0.08f), true);
+        Car(P(-43f, 6.0f), D(1f, -0.05f), true);
+        Car(P(-51f, 2.8f), D(1f, 0.04f), true);
+        Night();
+        Render(n, Up(P(-26.5f, 1.4f), 0.55f), Up(P(-40f, 4.4f), 1.0f), 38f);
+    }
+
+    // Night road block: two cruisers angled across the street, nose to nose
+    private static void Shot12(int n)
+    {
+        SetTime(0.97f);
+        Car(P(-42f, 2.4f), D(1f, 0.9f), true);
+        Car(P(-42f, 7.0f), D(1f, -0.9f), true);
+        Officer(P(-38.6f, 4.7f), D(1f, 0.1f), "HumanShooting1h_FBX", 0.3f, 3, true);
+        Night();
+        Render(n, Up(P(-31f, 4.0f), 1.0f), Up(P(-42f, 4.6f), 1.1f), 42f);
+    }
+
+    // A cruiser waiting outside the precinct at night
+    private static void Shot13(int n)
+    {
+        SetTime(0.03f);
+        Vector3 c = P(-106f, 24f);
+        Vector3 s = D(0.26f, 0.97f);
+        Vector3 side = Vector3.Cross(Vector3.up, s);
+        Car(c + side * 1.5f, Quaternion.Euler(0f, -30f, 0f) * -s, true);
+        Officer(c - side * 1.6f - s * 0.5f, -s, "HumanIdle_FBX", 0.5f, 5, false);
+        Night();
+        Render(n, Up(c - s * 8f - side * 2.5f, 1.0f), Up(c + s * 1f, 1.6f), 44f);
+    }
+
+    // Horizontal direction from the scene toward the sun
+    private static Vector3 SunToward()
+    {
+        Light sun = RenderSettings.sun;
+        if (sun == null) foreach (Light l in Object.FindObjectsByType<Light>(FindObjectsSortMode.None)) if (l.type == LightType.Directional) { sun = l; break; }
+        Vector3 d = sun != null ? -sun.transform.forward : Vector3.forward;
+        d.y = 0f;
+        log.AppendLine("  sun toward " + d.normalized);
+        return d.normalized;
+    }
+
+    private static GameObject nightVolume;
+
+    // Stronger bloom, a little more contrast and a vignette for the night stills (a scene-only
+    // volume with its own profile: the project's profiles aren't touched)
+    private static void NightLook()
+    {
+        if (nightVolume != null) return;
+        nightVolume = new GameObject("StagedNightVolume");
+        var v = nightVolume.AddComponent<UnityEngine.Rendering.Volume>();
+        v.isGlobal = true;
+        v.priority = 100f;
+        var profile = ScriptableObject.CreateInstance<UnityEngine.Rendering.VolumeProfile>();
+        var bloom = profile.Add<Bloom>(true);
+        bloom.intensity.Override(2.2f);
+        bloom.threshold.Override(0.85f);
+        bloom.scatter.Override(0.72f);
+        var color = profile.Add<ColorAdjustments>(true);
+        color.contrast.Override(18f);
+        color.saturation.Override(15f);
+        var vig = profile.Add<Vignette>(true);
+        vig.intensity.Override(0.32f);
+        vig.smoothness.Override(0.5f);
+        v.sharedProfile = profile;
+    }
+
+    private static NightLife nightLife;
+
+    // The city's night look, which normally only runs in play mode: glowing windows and lamps,
+    // headlights on the cop cars, and a red and blue glow from each light bar
+    private static void Night()
+    {
+        var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+        if (nightLife == null)
+        {
+            nightLife = new GameObject("Night Life").AddComponent<NightLife>();
+            typeof(NightLife).GetMethod("Awake", flags)?.Invoke(nightLife, null);
+            try { typeof(NightLife).GetMethod("Start", flags)?.Invoke(nightLife, null); } catch (System.Exception e) { log.AppendLine("  night start: " + e.InnerException?.Message); }
+        }
+        typeof(NightLife).GetField("nextTick", flags)?.SetValue(nightLife, -1f);
+        typeof(NightLife).GetField("lastNight", flags)?.SetValue(nightLife, -1f);
+        typeof(NightLife).GetField("carScripts", flags)?.SetValue(nightLife, null);
+        try { typeof(NightLife).GetMethod("Update", flags)?.Invoke(nightLife, null); } catch (System.Exception e) { log.AppendLine("  night update: " + e.InnerException?.Message); }
+        log.AppendLine("  " + NightLife.Summary);
+
+        // A darker, richer night: less fill light so the coloured lights carry the picture
+        RenderSettings.ambientSkyColor *= 0.6f;
+        RenderSettings.ambientEquatorColor *= 0.55f;
+        RenderSettings.ambientGroundColor *= 0.5f;
+        RenderSettings.ambientLight *= 0.55f;
+        NightLook();
+
+        // Glowing headlight lenses where the night headlights are, so they flare in the bloom
+        Material head = typeof(NightLife).GetField("headMat", flags)?.GetValue(nightLife) as Material;
+        foreach (Light l in Object.FindObjectsByType<Light>(FindObjectsSortMode.None))
+        {
+            if (l.type != LightType.Spot || l.transform.parent == null || l.transform.parent.name != "Night Headlights" || head == null) continue;
+            if (l.transform.Find("Lens") != null) continue;
+            l.intensity = 30f;
+            var lens = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            lens.name = "Lens";
+            Object.DestroyImmediate(lens.GetComponent<Collider>());
+            lens.transform.SetParent(l.transform, false);
+            lens.transform.localScale = new Vector3(0.32f, 0.16f, 0.06f);
+            lens.GetComponent<Renderer>().sharedMaterial = head;
+            lens.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+
+        int barCount = 0;
+        // Light bars: a red and a blue glow on each, both lit for the still
+        foreach (GameObject g in staged)
+        {
+            if (g == null || g.name != "StagedCarRig") continue;
+            EnterCarScript e = g.GetComponentInChildren<EnterCarScript>(true);
+            if (e == null || e.carLights == null) continue;
+            Bounds b = new Bounds(e.carLights.transform.position, Vector3.zero);
+            foreach (Renderer r in e.carLights.GetComponentsInChildren<Renderer>()) if (r.bounds.size.magnitude < 4f) b.Encapsulate(r.bounds);
+            int k = (barCount++ % 2 == 0) ? -1 : 1;
+            {
+                var go = new GameObject(k < 0 ? "StagedRedGlow" : "StagedBlueGlow");
+                go.transform.SetParent(g.transform, true);
+                go.transform.position = b.center + Vector3.up * 0.4f;
+                Light l = go.AddComponent<Light>();
+                l.type = LightType.Point;
+                l.color = k < 0 ? new Color(1f, 0.1f, 0.08f) : new Color(0.12f, 0.3f, 1f);
+                l.intensity = 24f;
+                l.range = 20f;
+                l.shadows = LightShadows.None;
+                l.renderMode = LightRenderMode.ForcePixel;
+            }
+        }
+    }
+
+    private static Vector3 P(float x, float z, float from = 0f) { var p = new Vector3(x, from, z); p.y = Ground(p); return p; }
     private static Vector3 D(float x, float z) => new Vector3(x, 0f, z).normalized;
     private static Vector3 Up(Vector3 p, float h) => p + Vector3.up * h;
 
