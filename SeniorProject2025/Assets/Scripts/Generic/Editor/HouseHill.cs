@@ -185,6 +185,104 @@ public static class HouseHill
     }
 
     /// <summary>Ground heights along a line (HOUSEHILL_PROBE "x0,z0,x1,z1,steps"): Logs/Probe.txt</summary>
+    public static void NpcInfoBatch()
+    {
+        UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/Scenes/OpenWorldScene/MainScene/MainScene.unity");
+        var sb = new System.Text.StringBuilder();
+        foreach (EnterUpgradeScene e in Object.FindObjectsByType<EnterUpgradeScene>(FindObjectsSortMode.None))
+        {
+            sb.AppendLine($"NPC {Path(e.transform)} scene {e.gameScene} pos {e.transform.position} rot {e.transform.eulerAngles}");
+            for (Transform p = e.transform; p != null; p = p.parent)
+            {
+                var col = p.GetComponents<Collider>();
+                sb.AppendLine($"  {p.name} pos {p.position} rot {p.eulerAngles} colliders {col.Length} kids {p.childCount}");
+            }
+        }
+        foreach (Transform t in Object.FindObjectsByType<Transform>(FindObjectsSortMode.None))
+            if (t.name.ToLowerInvariant().Contains("station") || t.name.ToLowerInvariant().Contains("precinct") || t.name.ToLowerInvariant().Contains("door"))
+            {
+                Bounds b = default; bool any = false;
+                foreach (Renderer r in t.GetComponentsInChildren<Renderer>()) { if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds); }
+                sb.AppendLine($"OBJ {Path(t)} pos {t.position} rot {t.eulerAngles} bounds {(any ? b.ToString() : "-")}");
+            }
+        System.IO.File.WriteAllText("Logs/NpcInfo.txt", sb.ToString());
+    }
+
+    // The precinct's upgrade NPC stood behind the front desk inside; she now waits just outside the
+    // glass front, under the station's overhang, facing the street
+    public static void MoveStationNpcBatch()
+    {
+        UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/Scenes/OpenWorldScene/MainScene/MainScene.unity");
+        Physics.SyncTransforms();
+        var sb = new System.Text.StringBuilder();
+        foreach (EnterUpgradeScene e in Object.FindObjectsByType<EnterUpgradeScene>(FindObjectsSortMode.None))
+        {
+            if (e.gameScene == null || !e.gameScene.Contains("Upgrade")) continue;
+            Transform t = e.transform;
+            Vector3 from = t.position + Vector3.up * 1.0f;
+            float wall = float.NaN;
+            foreach (RaycastHit h in Physics.RaycastAll(from, Vector3.right, 30f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                sb.AppendLine($"hit {h.distance:0.00} {Path(h.collider.transform)}");
+                if (h.collider.transform.IsChildOf(t)) continue;
+            }
+            for (float sz = 12f; sz <= 48f; sz += 2f)
+            {
+                float best = float.NaN; string what = "";
+                foreach (RaycastHit h in Physics.RaycastAll(new Vector3(-95f, 1.0f, sz), Vector3.left, 40f, ~0, QueryTriggerInteraction.Ignore))
+                    if (h.collider.transform.IsChildOf(t.parent) && !h.collider.transform.IsChildOf(t) && (float.IsNaN(best) || h.point.x > best)) { best = h.point.x; what = h.collider.name; }
+                sb.AppendLine($"front at z {sz}: x {best:0.00} {what}");
+            }
+            float overhang = float.NaN;
+            foreach (RaycastHit h in Physics.RaycastAll(from + Vector3.right * 6f + Vector3.up * 20f, Vector3.down, 30f, ~0, QueryTriggerInteraction.Ignore))
+                sb.AppendLine($"down at +6: {h.point.y:0.00} {Path(h.collider.transform)}");
+            string spot = System.Environment.GetEnvironmentVariable("NPC_SPOT");
+            if (!string.IsNullOrEmpty(spot))
+            {
+                string[] p = spot.Split(',');
+                Transform stay = t.Find("Human_01");
+                Vector3 stayAt = stay != null ? stay.position : default;
+                Quaternion stayRot = stay != null ? stay.rotation : default;
+                Undo.RecordObject(t, "Move NPC");
+                t.position = new Vector3(float.Parse(p[0], System.Globalization.CultureInfo.InvariantCulture), t.position.y, float.Parse(p[1], System.Globalization.CultureInfo.InvariantCulture));
+                if (p.Length > 2) t.rotation = Quaternion.Euler(0f, float.Parse(p[2], System.Globalization.CultureInfo.InvariantCulture), 0f);
+                // the visible officer (Human_01; the old Merchant model is switched off) comes out with her trigger
+                if (stay != null) { Undo.RecordObject(stay, "Move NPC"); stay.localPosition = new Vector3(0.7f, -0.06f, 4.95f); } // her body shows 4.75 m back from this pivot
+                // her name floats centred over her head (the label had lopsided margins that pushed the words aside)
+                Transform label = t.Find("GameNameText");
+                var tmp = label != null ? label.GetComponent<TMPro.TMP_Text>() : null;
+                if (tmp != null)
+                {
+                    Undo.RecordObject(tmp, "Move NPC");
+                    tmp.margin = Vector4.zero;
+                    tmp.alignment = TMPro.TextAlignmentOptions.Center;
+                    var so = new SerializedObject(label);
+                    // over where her body actually shows (the model sits off its own pivot)
+                    Vector3 head = t.position + Vector3.up * 2.4f;
+                    if (stay != null)
+                    {
+                        Bounds body = default; bool anyBody = false;
+                        foreach (Renderer r in stay.GetComponentsInChildren<Renderer>()) { if (!anyBody) { body = r.bounds; anyBody = true; } else body.Encapsulate(r.bounds); }
+                        if (anyBody) head = new Vector3(body.center.x, body.max.y + 0.45f, body.center.z);
+                        sb.AppendLine($"body {body}");
+                    }
+                    Vector3 lp = t.InverseTransformPoint(head);
+                    so.FindProperty("m_AnchoredPosition").vector2Value = new Vector2(lp.x, lp.y);
+                    so.FindProperty("m_LocalPosition").vector3Value = lp;
+                    so.ApplyModifiedPropertiesWithoutUndo();
+                    PrefabUtility.RecordPrefabInstancePropertyModifications(label);
+                    PrefabUtility.RecordPrefabInstancePropertyModifications(tmp);
+                }
+                UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(t.gameObject.scene);
+                UnityEditor.SceneManagement.EditorSceneManager.SaveOpenScenes();
+                sb.AppendLine($"moved to {t.position} rot {t.eulerAngles}");
+            }
+            sb.AppendLine($"{wall} {overhang}");
+            foreach (Transform c in t) sb.AppendLine($"child {c.name} local {c.localPosition} rot {c.localEulerAngles} active {c.gameObject.activeSelf} renderers {c.GetComponentsInChildren<Renderer>(true).Length} enabledR {System.Array.FindAll(c.GetComponentsInChildren<Renderer>(true), r => r.enabled && r.gameObject.activeInHierarchy).Length} col {(t.GetComponent<Collider>() ? t.GetComponent<Collider>().bounds.ToString() : "-")}");
+        }
+        System.IO.File.WriteAllText("Logs/NpcMove.txt", sb.ToString());
+    }
+
     public static void ProbeBatch()
     {
         EditorSceneManager.OpenScene(MainScene, OpenSceneMode.Single);
