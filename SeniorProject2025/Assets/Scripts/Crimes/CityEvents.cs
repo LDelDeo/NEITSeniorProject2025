@@ -232,6 +232,8 @@ public class CityEventBanner : MonoBehaviour
         // Banner: drops in, holds, fades out
         if (bannerTime >= 0f)
         {
+            if (bannerTime == 0f)
+                Juice.EventAlert(); // as it drops in (it waits while you're in a shop or menu)
             bannerTime += Time.unscaledDeltaTime;
             float t = bannerTime;
             float drop = 1f - Mathf.Pow(1f - Mathf.Clamp01(t / 0.4f), 3f);

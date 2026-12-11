@@ -215,6 +215,8 @@ public class Juice : MonoBehaviour
 
     private AudioClip[] batonClips;
     private AudioClip missClip;
+    private AudioClip alertClip;
+    private bool alertLoaded;
     private bool missLoaded;
     private AudioClip smackClip, popClip, doneClip;
     private float lastLevelUp = -99f;
@@ -627,6 +629,23 @@ public class Juice : MonoBehaviour
             float n2 = t2 > 0f ? Mathf.Sin(2f * Mathf.PI * 247f * t2) * Mathf.Exp(-t2 * 4f) : 0f;
             return (n1 + n2) * 0.45f;
         });
+
+        // Real recordings (Resources/SFX/New SFX) replace the made-up ones where they exist
+        cuffClip = Sfx("Handcuff Click") ?? cuffClip;
+        thudClip = Sfx("Thud") ?? thudClip;
+        clearedClip = Sfx("Crime Cleared") ?? clearedClip;
+        botchedClip = Sfx("Crime Error") ?? botchedClip;
+        chimeClip = Sfx("ArrestChime") ?? chimeClip;
+        tailClip = Sfx("GunTail") ?? tailClip;
+    }
+
+    /// <summary>A city event (2x XP, Crime Wave...) starts: an alert (Event Alert, if it exists).</summary>
+    public static void EventAlert()
+    {
+        Juice j = Ensure();
+        if (!j.alertLoaded) { j.alertClip = Sfx("Event Alert"); j.alertLoaded = true; }
+        if (j.alertClip != null)
+            j.Play(j.alertClip, 0.8f, 1f);
     }
 
     private static AudioClip Make(string name, float seconds, int rate, System.Func<float, int, float> f,
