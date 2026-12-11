@@ -82,6 +82,7 @@ public class MultiplayerMenu : MonoBehaviour
         RuntimeUI.EnsureEventSystem();
         BuildUI();
         BuildCoopButton();
+        BuildOfficerCard();
 
         session = MultiplayerSession.Instance;
         session.StatusChanged += SetStatus;
@@ -199,6 +200,7 @@ public class MultiplayerMenu : MonoBehaviour
 
     void Update()
     {
+        UpdateOfficerCard();
         // Accepted a Steam invite: open the co-op screen and join that room
         if (!MultiplayerSession.IsOnline && session != null && !session.IsBusy && SteamInvites.PendingCode != null && SteamInvites.TakePendingCode(out string inviteCode))
         {
@@ -284,10 +286,108 @@ public class MultiplayerMenu : MonoBehaviour
         ShowLookTab(3); // always opens on RACE
     }
 
+    // ---------------------------------------------------------------- Your officer on the main menu
+    // A card on the right of the main menu: your officer turning slowly, name, rank and race, and an
+    // EDIT OFFICER button that opens the customiser (back to the main menu when you're done).
+
+    private GameObject officerCard;
+    private RawImage cardImage;
+    private TextMeshProUGUI cardName, cardInfo;
+    private OfficerPreview cardPreview;
+    private bool lookFromMainMenu;
+
+    private void BuildOfficerCard()
+    {
+        Canvas cardCanvas = RuntimeUI.CreateOverlayCanvas("OfficerCardCanvas", 35);
+        cardCanvas.transform.SetParent(transform, false);
+        Vector2 right = new Vector2(1f, 0.5f);
+        Image bg = RuntimeUI.Panel("OfficerCard", cardCanvas.transform, right, new Vector2(-70f, -10f), new Vector2(420f, 700f), RuntimeUI.PanelColor);
+        bg.rectTransform.pivot = new Vector2(1f, 0.5f);
+        officerCard = bg.gameObject;
+        Transform p = bg.transform;
+        Vector2 top = new Vector2(0.5f, 1f);
+
+        Image stripe = RuntimeUI.Panel("Stripe", p, top, new Vector2(0f, -3f), new Vector2(420f, 6f), MultiplayerUIStyle.Current.accentColor);
+        stripe.raycastTarget = false;
+        TextMeshProUGUI header = RuntimeUI.Text("Header", p, "YOUR OFFICER", 30, top, new Vector2(0f, -40f), new Vector2(380f, 40f));
+        header.color = MultiplayerUIStyle.Current.accentColor;
+        if (MultiplayerUIStyle.Current.titleFont != null)
+            header.font = MultiplayerUIStyle.Current.titleFont;
+
+        RectTransform imageRect = RuntimeUI.Rect("Preview", p, top, new Vector2(0f, -290f), new Vector2(340f, 440f));
+        cardImage = imageRect.gameObject.AddComponent<RawImage>();
+        cardImage.color = new Color(0f, 0f, 0f, 0f);
+        cardImage.raycastTarget = false;
+
+        cardName = RuntimeUI.Text("Name", p, "", 32, top, new Vector2(0f, -545f), new Vector2(380f, 40f));
+        cardName.fontStyle = FontStyles.Bold;
+        cardInfo = RuntimeUI.Text("Info", p, "", 22, top, new Vector2(0f, -580f), new Vector2(380f, 30f));
+        cardInfo.color = new Color(1f, 1f, 1f, 0.6f);
+        RuntimeUI.Button("EditOfficer", p, "EDIT OFFICER", new Vector2(0.5f, 0f), new Vector2(0f, 60f), new Vector2(380f, 74f), EditOfficerFromMenu);
+        officerCard.SetActive(false);
+    }
+
+    private void UpdateOfficerCard()
+    {
+        if (officerCard == null)
+            return;
+        bool show = !panelOpen && !lookOpen && mainMenu != null && mainMenu.mainMenu != null && mainMenu.mainMenu.activeInHierarchy;
+        if (officerCard.activeSelf != show)
+        {
+            officerCard.SetActive(show);
+            if (show)
+            {
+                cardName.text = MultiplayerSession.PlayerName.ToUpperInvariant();
+                int race = Mathf.Clamp(PlayerPrefs.GetInt("LookRace", 0), 0, Races.Names.Length - 1);
+                cardInfo.text = Ranks.Name(Ranks.Current).ToUpperInvariant() + "  -  LEVEL " + Ranks.Level + "  -  " + Races.Names[race].ToUpperInvariant();
+                if (cardPreview == null)
+                    cardPreview = OfficerPreview.Create(340, 440);
+                if (cardPreview != null)
+                {
+                    cardImage.texture = cardPreview.Texture;
+                    cardImage.color = Color.white;
+                }
+            }
+            else
+                DropCardPreview();
+        }
+    }
+
+    // Only one preview at a time: they share a spot far under the menu
+    private void DropCardPreview()
+    {
+        if (cardPreview != null)
+        {
+            Destroy(cardPreview.gameObject);
+            cardPreview = null;
+        }
+        if (cardImage != null)
+        {
+            cardImage.texture = null;
+            cardImage.color = new Color(0f, 0f, 0f, 0f);
+        }
+    }
+
+    private void EditOfficerFromMenu()
+    {
+        lookFromMainMenu = true;
+        officerCard.SetActive(false);
+        DropCardPreview();
+        if (mainMenu != null && mainMenu.mainMenu != null)
+            mainMenu.mainMenu.SetActive(false);
+        OpenLook();
+    }
+
     private void CloseLook()
     {
         lookPanel.SetActive(false);
         lookOpen = false;
+        if (lookFromMainMenu)
+        {
+            lookFromMainMenu = false;
+            if (!panelOpen && mainMenu != null && mainMenu.mainMenu != null)
+                mainMenu.mainMenu.SetActive(true);
+        }
         if (preview != null)
         {
             Destroy(preview.gameObject);

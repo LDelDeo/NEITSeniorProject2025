@@ -63,6 +63,18 @@ public static class BatchTasks
         Debug.Log($"[BatchTasks] Fixed {fixedCount} mirrored cubes");
     }
 
+    /// <summary>Re-bakes the city's occlusion culling (the old bake was from before the city changed,
+    /// so buildings that had moved or been added vanished when seen from some spots).</summary>
+    public static void BakeOcclusion()
+    {
+        EditorSceneManager.OpenScene(MainScene, OpenSceneMode.Single);
+        double start = EditorApplication.timeSinceStartup;
+        bool ok = StaticOcclusionCulling.Compute();
+        Debug.Log($"[BatchTasks] occlusion bake: {ok} in {EditorApplication.timeSinceStartup - start:0} s");
+        EditorSceneManager.SaveOpenScenes();
+        AssetDatabase.SaveAssets();
+    }
+
     public static void BakeNavMesh()
     {
         EditorSceneManager.OpenScene(MainScene, OpenSceneMode.Single);
@@ -109,6 +121,9 @@ public static class BatchTasks
 
     /// <summary>Pictures of the crosshair in each state (pistol, fired, reload, baton, on target).</summary>
     public static void CrosshairShotsAndQuit() => StartAutoTest(true, extra: " xhair");
+
+    /// <summary>The main menu officer card and customiser, then the crosshair/gun shots.</summary>
+    public static void MenuShotsAndQuit() => StartAutoTest(true, extra: " menushots");
 
     /// <summary>A Windows build to play, in Builds/ClockedIn (zip that folder to share it).</summary>
     public static void BuildRelease() => BuildTo("Builds/ClockedIn/cLocked In.exe");

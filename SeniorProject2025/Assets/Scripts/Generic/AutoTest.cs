@@ -25,6 +25,7 @@ public class AutoTest : MonoBehaviour
     private bool fresh; // a brand-new career instead of the full screen tour
     private bool loadingShots; // just capture the loading screen backgrounds
     private bool crosshairShots; // just capture the crosshair in each state
+    private bool menuShots; // the main menu officer card, then the crosshair
     private string step = "start";
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -41,6 +42,8 @@ public class AutoTest : MonoBehaviour
         at.fresh = flag.Contains("fresh");
         at.loadingShots = flag.Contains("loadshots");
         at.crosshairShots = flag.Contains("xhair");
+        at.menuShots = flag.Contains("menushots");
+        if (at.menuShots) at.crosshairShots = true;
     }
 
     private void Awake()
@@ -73,6 +76,7 @@ public class AutoTest : MonoBehaviour
         if (loadingShots || crosshairShots)
         {
             yield return Wait(3f);
+            if (menuShots) yield return MenuShots();
             step = "load city";
             LoadingScreenManager.Load(MultiplayerSession.GameScene);
             yield return Wait(1.2f);
@@ -752,6 +756,31 @@ public class AutoTest : MonoBehaviour
     {
         float t = 0f;
         while (t < seconds) { t += Time.unscaledDeltaTime; yield return null; }
+    }
+
+    // The main menu's officer card, the customiser it opens, and back
+    private IEnumerator MenuShots()
+    {
+        step = "menu shots";
+        yield return Wait(2f);
+        yield return Shot("90_menu_officer_card");
+        UnityEngine.UI.Button Find(string name)
+        {
+            foreach (UnityEngine.UI.Button b in FindObjectsByType<UnityEngine.UI.Button>(FindObjectsSortMode.None))
+                if (b.name == name && b.gameObject.activeInHierarchy) return b;
+            return null;
+        }
+        UnityEngine.UI.Button edit = Find("EditOfficer");
+        Note("menu: EDIT OFFICER button " + (edit != null ? "found" : "missing"));
+        if (edit == null) yield break;
+        edit.onClick.Invoke();
+        yield return Wait(2f);
+        yield return Shot("91_menu_edit_officer");
+        UnityEngine.UI.Button done = Find("DoneButton");
+        if (done != null) done.onClick.Invoke();
+        yield return Wait(2f);
+        yield return Shot("92_menu_back");
+        Note("menu: back on the main menu, card showing " + (Find("EditOfficer") != null));
     }
 
     // The crosshair in each state: full shots plus a zoomed crop of the centre

@@ -91,10 +91,27 @@ public class FPShooting : MonoBehaviour
         LocalPlayer.Register(this);
     }
 
+    // The pistol sat far out at the right edge of the screen. Its own animations (sprint, recoil)
+    // key its position, so it moves through a new parent, shifted in and up, instead.
+    private static readonly Vector3 GunViewOffset = new Vector3(-0.16f, 0.05f, 0f);
+
+    private void PullGunIntoView()
+    {
+        Transform g = gunAnim != null ? gunAnim.transform : null;
+        if (g == null || g.parent == null || g.parent.name == "GunViewOffset")
+            return;
+        var holder = new GameObject("GunViewOffset").transform;
+        holder.SetParent(g.parent, false);
+        holder.localPosition = GunViewOffset;
+        holder.SetSiblingIndex(g.GetSiblingIndex());
+        g.SetParent(holder, false);
+    }
+
     private void Start()
     {
         if (reticle != null)
             crosshair = Crosshair.Create(reticle);
+        PullGunIntoView();
         SwitchWeapon(WeaponType.Melee);
         BatonCamos.Apply(melee, BatonCamos.Selected); // same camo as the pistol (camo shop)
 
