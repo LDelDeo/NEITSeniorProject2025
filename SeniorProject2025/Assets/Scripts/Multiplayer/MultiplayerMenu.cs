@@ -287,8 +287,8 @@ public class MultiplayerMenu : MonoBehaviour
     }
 
     // ---------------------------------------------------------------- Your officer on the main menu
-    // A card on the right of the main menu: your officer turning slowly, name, rank and race, and an
-    // EDIT OFFICER button that opens the customiser (back to the main menu when you're done).
+    // A card on the right of the play screen (after PLAY): your officer turning slowly, name, rank and
+    // race, and an EDIT OFFICER button that opens the customiser (back to the play screen when done).
 
     private GameObject officerCard;
     private RawImage cardImage;
@@ -331,7 +331,7 @@ public class MultiplayerMenu : MonoBehaviour
     {
         if (officerCard == null)
             return;
-        bool show = !panelOpen && !lookOpen && mainMenu != null && mainMenu.mainMenu != null && mainMenu.mainMenu.activeInHierarchy;
+        bool show = !panelOpen && !lookOpen && mainMenu != null && mainMenu.playScreen != null && mainMenu.playScreen.activeInHierarchy;
         if (officerCard.activeSelf != show)
         {
             officerCard.SetActive(show);
@@ -353,31 +353,63 @@ public class MultiplayerMenu : MonoBehaviour
         }
         if (show)
             AlignOfficerCard();
+        MakeRoomForCard(show);
     }
 
-    // The card's bottom sits level with the bottom of the QUIT button, whatever the screen size
-    private RectTransform quitButton;
-    private bool quitSearched;
+    // The YOUR SAVE card (MainMenuStyle) sits bottom right too: slide it left of the officer card
+    private RectTransform saveCard;
+    private Vector2 saveCardHome;
+    private bool saveCardMoved;
+
+    private void MakeRoomForCard(bool show)
+    {
+        if (show == saveCardMoved)
+            return;
+        if (saveCard == null)
+        {
+            GameObject found = GameObject.Find("SaveCard");
+            if (found == null)
+            {
+                saveCardMoved = show; // no save yet, so no card: look again next time
+                return;
+            }
+            saveCard = (RectTransform)found.transform;
+            saveCardHome = saveCard.anchoredPosition;
+        }
+        saveCardMoved = show;
+        // Officer card: 420 wide, 70 in from the right edge; save card: 400 wide, centred on its position
+        saveCard.anchoredPosition = show ? new Vector2(-70f - 420f - 20f - 200f, saveCardHome.y) : saveCardHome;
+    }
+
+    // The card's bottom sits level with the bottom of the play screen's lowest button (BACK),
+    // whatever the screen size
+    private Button[] playButtons;
+    private readonly Vector3[] corners = new Vector3[4];
 
     private void AlignOfficerCard()
     {
-        if (!quitSearched)
+        if (playButtons == null)
+            playButtons = mainMenu.playScreen.GetComponentsInChildren<Button>(true);
+        RectTransform lowestButton = null;
+        float lowest = float.MaxValue;
+        foreach (Button b in playButtons)
         {
-            quitSearched = true;
-            foreach (RectTransform t in mainMenu.mainMenu.GetComponentsInChildren<RectTransform>(true))
-                if (t.name == "QuitBTN") { quitButton = t; break; }
+            if (b == null || !b.gameObject.activeInHierarchy)
+                continue;
+            RectTransform r = (RectTransform)b.transform;
+            r.GetWorldCorners(corners);
+            if (corners[0].y < lowest) { lowest = corners[0].y; lowestButton = r; }
         }
         RectTransform card = (RectTransform)officerCard.transform;
-        if (quitButton == null)
+        if (lowestButton == null)
         {
             card.anchoredPosition = new Vector2(-70f, -360f); // fallback: low on the right
             return;
         }
-        Canvas quitCanvas = quitButton.GetComponentInParent<Canvas>();
-        Camera quitCam = quitCanvas != null && quitCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? quitCanvas.worldCamera : null;
-        Vector3[] corners = new Vector3[4];
-        quitButton.GetWorldCorners(corners);
-        Vector2 screenBottom = RectTransformUtility.WorldToScreenPoint(quitCam, corners[0]);
+        Canvas buttonCanvas = lowestButton.GetComponentInParent<Canvas>();
+        Camera buttonCam = buttonCanvas != null && buttonCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? buttonCanvas.worldCamera : null;
+        lowestButton.GetWorldCorners(corners);
+        Vector2 screenBottom = RectTransformUtility.WorldToScreenPoint(buttonCam, corners[0]);
         RectTransform cardCanvas = (RectTransform)card.parent;
         if (RectTransformUtility.ScreenPointToLocalPointInRectangle(cardCanvas, screenBottom, null, out Vector2 local))
             card.anchoredPosition = new Vector2(-70f, local.y - cardCanvas.rect.height * (card.anchorMin.y - cardCanvas.pivot.y));
@@ -403,8 +435,8 @@ public class MultiplayerMenu : MonoBehaviour
         lookFromMainMenu = true;
         officerCard.SetActive(false);
         DropCardPreview();
-        if (mainMenu != null && mainMenu.mainMenu != null)
-            mainMenu.mainMenu.SetActive(false);
+        if (mainMenu != null && mainMenu.playScreen != null)
+            mainMenu.playScreen.SetActive(false);
         OpenLook();
     }
 
@@ -415,8 +447,8 @@ public class MultiplayerMenu : MonoBehaviour
         if (lookFromMainMenu)
         {
             lookFromMainMenu = false;
-            if (!panelOpen && mainMenu != null && mainMenu.mainMenu != null)
-                mainMenu.mainMenu.SetActive(true);
+            if (!panelOpen && mainMenu != null && mainMenu.playScreen != null)
+                mainMenu.playScreen.SetActive(true);
         }
         if (preview != null)
         {

@@ -762,6 +762,9 @@ public class AutoTest : MonoBehaviour
     private IEnumerator MenuShots()
     {
         step = "menu shots";
+        Menu menu = FindFirstObjectByType<Menu>();
+        if (menu != null)
+            menu.PlayGame(); // the card is on the play screen
         yield return Wait(2f);
         yield return Shot("90_menu_officer_card");
         UnityEngine.UI.Button Find(string name)
