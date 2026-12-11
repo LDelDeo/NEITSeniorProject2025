@@ -1,0 +1,479 @@
+using System.Collections.Generic;
+using System.Text;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering.Universal;
+
+/// <summary>
+/// Store screenshots with people in them, rendered straight from the city with no HUD: officers
+/// posed with the co-op officer model and its own animations, cop cars copied from the player's car
+/// with the light bar on, and the real crime prefabs (robbers, dealers, fighters) posed too. The
+/// scene is opened, dressed and rendered, never saved.
+///   Unity -batchmode -quit -executeMethod StagedShots.Batch   (env STAGED_ONLY="1,3" for some)
+/// Pictures go to Logs/Staged/shot{n}.png at 3840x2160.
+/// </summary>
+public static class StagedShots
+{
+    private const string MainScene = "Assets/Scenes/OpenWorldScene/MainScene/MainScene.unity";
+    private static int width = 3840, height = 2160;
+
+    private static readonly List<GameObject> staged = new List<GameObject>();
+    private static readonly List<(GameObject go, AnimationClip clip, float t)> poses = new List<(GameObject, AnimationClip, float)>();
+    private static Dictionary<string, AnimationClip> officerClips;
+    private static EnterCarScript playerCar;
+    private static CrimeSpawner spawner;
+    private static LightingManager lighting;
+    private static StringBuilder log;
+
+    public static void Batch()
+    {
+        EditorSceneManager.OpenScene(MainScene, OpenSceneMode.Single);
+        foreach (Camera c in Object.FindObjectsByType<Camera>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            c.enabled = false;
+        foreach (Canvas c in Object.FindObjectsByType<Canvas>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            if (c.renderMode != RenderMode.WorldSpace) c.enabled = false;
+        playerCar = Object.FindFirstObjectByType<EnterCarScript>(FindObjectsInactive.Include);
+        spawner = Object.FindFirstObjectByType<CrimeSpawner>(FindObjectsInactive.Include);
+        lighting = Object.FindFirstObjectByType<LightingManager>(FindObjectsInactive.Include);
+        // The player's own car stays parked at the start: hide it so it isn't in the shots
+        if (playerCar != null && playerCar.car != null) playerCar.car.SetActive(false);
+        Physics.SyncTransforms();
+
+        string res = System.Environment.GetEnvironmentVariable("STAGED_RES");
+        if (!string.IsNullOrEmpty(res)) { string[] r = res.Split('x'); width = int.Parse(r[0]); height = int.Parse(r[1]); }
+        var only = new HashSet<int>();
+        string o = System.Environment.GetEnvironmentVariable("STAGED_ONLY");
+        if (!string.IsNullOrEmpty(o)) foreach (string s in o.Split(',')) only.Add(int.Parse(s));
+
+        System.IO.Directory.CreateDirectory("Logs/Staged");
+        if (System.Environment.GetEnvironmentVariable("STAGED_SCOUT") == "1")
+        {
+            var kinds = new (string, GameObject[])[] { ("drug", spawner.drugDealLocations), ("fight", spawner.streetFightLocations), ("rob", spawner.armedRobberyLocations), ("vandal", spawner.vandalismLocations) };
+            var sbs = new StringBuilder();
+            foreach (var (k, locs) in kinds)
+                for (int i = 0; i < locs.Length; i++)
+                {
+                    Vector3 c = locs[i].transform.position;
+                    var go = new GameObject("ScoutCam");
+                    Camera cam = go.AddComponent<Camera>();
+                    cam.orthographic = true; cam.orthographicSize = 35f;
+                    go.transform.SetPositionAndRotation(c + Vector3.up * 120f, Quaternion.Euler(90f, 0f, 0f));
+                    cam.farClipPlane = 300f;
+                    var rt = new RenderTexture(500, 500, 24); cam.targetTexture = rt; cam.Render();
+                    RenderTexture.active = rt;
+                    var tex = new Texture2D(500, 500, TextureFormat.RGB24, false); tex.ReadPixels(new Rect(0, 0, 500, 500), 0, 0);
+                    System.IO.File.WriteAllBytes($"Logs/Staged/scout_{k}{i}.png", tex.EncodeToPNG());
+                    RenderTexture.active = null; cam.targetTexture = null; Object.DestroyImmediate(rt); Object.DestroyImmediate(go);
+                    sbs.AppendLine($"{k}{i} {c}");
+                }
+            System.IO.File.WriteAllText("Logs/Staged/scout.txt", sbs.ToString());
+            return;
+        }
+        log = new StringBuilder();
+        var shots = new System.Action<int>[] { Shot0, Shot1, Shot2, Shot3, Shot4, Shot5, Shot6, Shot7 };
+        try { Shot0(99); } catch { }
+        Clear();
+        for (int i = 0; i < shots.Length; i++)
+        {
+            if (only.Count > 0 && !only.Contains(i)) continue;
+            try { shots[i](i); }
+            catch (System.Exception e) { log.AppendLine($"shot{i} failed: {e}"); }
+            Clear();
+        }
+        System.IO.File.WriteAllText("Logs/Staged/log.txt", log.ToString());
+    }
+
+    // ------------------------------------------------------------------ the shots
+
+    private static Vector3 P(float x, float z) { var p = new Vector3(x, 0f, z); p.y = Ground(p); return p; }
+    private static Vector3 D(float x, float z) => new Vector3(x, 0f, z).normalized;
+    private static Vector3 Up(Vector3 p, float h) => p + Vector3.up * h;
+
+    // Hero: two officers on the sidewalk by their cop car, light bar on, golden hour (Hannara street)
+    private static void Shot0(int n)
+    {
+        Car(P(-30f, 2.2f), D(-1f, -0.35f), true);
+        Officer(P(-32.4f, -0.5f), D(-1f, -0.45f), "HumanIdle_FBX", 0.4f, 0, false);
+        Officer(P(-28.2f, -0.8f), D(-0.8f, -1f), "HumanPullingOut1h_002_FBX", 0.75f, 3, true);
+        SetTime(0.4f);
+        Render(n, Up(P(-38.5f, -2.6f), 1.15f), Up(P(-30.5f, 0.8f), 1.1f), 38f);
+    }
+
+    // Officers running in on a street fight, their car stopped behind them (Hannara street)
+    private static void Shot1(int n)
+    {
+        Crime(spawner.streetFightPrefab, P(-52f, -0.5f), 0.4f, Vector3.zero);
+        Officer(P(-46.8f, -0.2f), D(-1f, -0.1f), "HumanRun_FBX", 0.2f, 1, false);
+        Officer(P(-44.6f, 1.8f), D(-1f, 0.05f), "HumanRun_FBX", 0.6f, 4, false);
+        Car(P(-38.5f, 3.4f), D(-1f, -0.25f), true);
+        SetTime(0.32f);
+        Render(n, Up(P(-62.5f, 3.6f), 1.5f), Up(P(-48f, 0.3f), 1.0f), 42f);
+    }
+
+    // Stand-off at an armed robbery: three officers with pistols out, two cars behind them
+    private static void Shot2(int n)
+    {
+        Crime(spawner.armedRobberyPrefab, P(207f, 134.8f), 0.35f, D(1f, 0f));
+        Officer(P(215.2f, 132.4f), D(-1f, 0.1f), "HumanShooting1h_FBX", 0.15f, 0, true);
+        Officer(P(216.0f, 134.9f), D(-1f, 0f), "HumanShooting1h_FBX", 0.3f, 2, true);
+        Officer(P(215.4f, 137.3f), D(-1f, -0.1f), "HumanShooting1h_FBX", 0.45f, 5, true);
+        Car(P(220.5f, 131.6f), D(-0.5f, 1f), true);
+        Car(P(221.2f, 138.0f), D(-0.6f, -1f), true);
+        SetTime(0.3f);
+        Render(n, Up(P(218.5f, 128.9f), 1.5f), Up(P(210.5f, 135.6f), 1.1f), 46f);
+    }
+
+    // Drug deal bust on a street corner, late afternoon
+    private static void Shot3(int n)
+    {
+        Crime(spawner.drugDealPrefab, P(209.5f, 54.2f), 0.8f, D(1f, -0.4f));
+        Car(P(216.6f, 49.0f), D(-0.25f, 1f), true);
+        Officer(P(213.8f, 51.6f), D(-1f, 0.5f), "HumanShooting1h_FBX", 0.3f, 5, true);
+        Officer(P(214.2f, 54.8f), D(-1f, -0.1f), "HumanPullingOut1h_002_FBX", 0.8f, 2, true);
+        SetTime(0.66f);
+        Render(n, Up(P(204.5f, 47.0f), 1.3f), Up(P(212.5f, 52.4f), 1.2f), 45f);
+    }
+
+    // Bomb plant in the park: orcs guarding the bomb, officers moving in
+    private static void Shot4(int n)
+    {
+        Vector3 c = Loc(spawner.bombPlantLocations, 4);
+        Vector3 s = D(0.26f, 0.97f);
+        Vector3 side = Vector3.Cross(Vector3.up, s);
+        Crime(spawner.bombPlantPrefab, c, 0.6f, -s);
+        Officer(c + s * 9f + side * 1.2f, -s, "HumanShooting1h_FBX", 0.2f, 1, true);
+        Officer(c + s * 10f - side * 1.6f, -s, "HumanShooting1h_FBX", 0.45f, 3, true);
+        Car(c + s * 17f - side * 3.5f, -s + side * 0.4f, true);
+        SetTime(0.35f);
+        Render(n, Up(c + s * 15f + side * 4.5f, 1.7f), Up(c + s * 4.5f, 1.0f), 46f);
+    }
+
+    // Line-up outside the precinct: four officers and their cars, lights on
+    private static void Shot5(int n)
+    {
+        Vector3 c = P(-106f, 24f);
+        Vector3 s = D(0.26f, 0.97f);
+        Vector3 side = Vector3.Cross(Vector3.up, s);
+        for (int i = 0; i < 4; i++)
+            Officer(c + side * (i - 1.5f) * 1.4f + s * (i == 1 || i == 2 ? 0.4f : 0f), -s, i % 2 == 0 ? "HumanIdle_FBX" : "HumanPullingOut1h_002_FBX", 0.3f + i * 0.2f, i + 1, i % 2 == 1);
+        Car(c + s * 3.5f + side * -4.5f, Quaternion.Euler(0f, -40f, 0f) * -s, true);
+        Car(c + s * 3.5f + side * 4.5f, Quaternion.Euler(0f, 40f, 0f) * -s, true);
+        SetTime(0.68f);
+        Render(n, Up(c - s * 6.5f + Vector3.Cross(Vector3.up, s) * 1.8f, 1.3f), Up(c + s * 1.5f, 1.4f), 42f);
+    }
+
+    // Vandalism: an elf smashing an ATM as an officer arrives, cones out, car pulling up
+    private static void Shot6(int n)
+    {
+        Vector3 c = Loc(spawner.vandalismLocations, 4);
+        Vector3 s = D(0.97f, 0.26f);
+        Vector3 side = Vector3.Cross(Vector3.up, s);
+        Crime(spawner.vandalismPrefab, c, 0.5f, Vector3.zero);
+        Officer(c + s * 4f + side * 1.5f, -s, "HumanPullingOut1h_002_FBX", 0.9f, 2, true);
+        Officer(c + s * 5.5f - side * 0.5f, -s, "HumanShooting1h_FBX", 0.3f, 6, true);
+        Car(c + s * 9f + side * 3f, -s, true);
+        SetTime(0.5f);
+        Render(n, Up(c - s * 4.5f + side * 5.5f, 1.6f), Up(c + s * 3f, 1f), 50f);
+    }
+
+    // Pursuit: three cop cars tearing down the street, lights on, golden hour (Hannara street)
+    private static void Shot7(int n)
+    {
+        Car(P(-33f, 5.4f), D(1f, 0.04f), true);
+        Car(P(-40.5f, 3.2f), D(1f, -0.03f), true);
+        Car(P(-48.5f, 5.6f), D(1f, 0.02f), true);
+        Officer(P(-30.5f, 9.4f), D(1f, 0.2f), "HumanRun_FBX", 0.35f, 4, false);
+        SetTime(0.4f);
+        Render(n, Up(P(-25.5f, 1.2f), 2.1f), Up(P(-39f, 4.6f), 0.6f), 40f);
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    private static Vector3 Loc(GameObject[] locations, int i)
+    {
+        Vector3 p = locations[Mathf.Clamp(i, 0, locations.Length - 1)].transform.position;
+        p.y = Ground(p);
+        return p;
+    }
+
+    private static float Ground(Vector3 p)
+    {
+        float best = float.MaxValue, y = p.y;
+        foreach (RaycastHit h in Physics.RaycastAll(new Vector3(p.x, p.y + 2.5f, p.z), Vector3.down, 30f, ~0, QueryTriggerInteraction.Ignore))
+        {
+            bool mine = false;
+            foreach (GameObject g in staged) if (g != null && h.transform.IsChildOf(g.transform)) { mine = true; break; }
+            if (mine || h.rigidbody != null && !h.rigidbody.isKinematic) continue;
+            if (h.distance < best) { best = h.distance; y = h.point.y; }
+        }
+        return y;
+    }
+
+    // The way along the street: the direction (and its opposite) with the most open space
+    private static Vector3 StreetDir(Vector3 c)
+    {
+        Vector3 best = Vector3.forward; float most = -1f;
+        for (int a = 0; a < 180; a += 15)
+        {
+            Vector3 d = Quaternion.Euler(0f, a, 0f) * Vector3.forward;
+            float f = Free(c, d) + Free(c, -d);
+            if (f > most) { most = f; best = d; }
+        }
+        // Face the longer side
+        if (Free(c, -best) > Free(c, best)) best = -best;
+        log.AppendLine($"  street at {c}: {best} free {Free(c, best):0} / {Free(c, -best):0}");
+        return best;
+    }
+
+    private static float Free(Vector3 c, Vector3 d)
+    {
+        float f = 60f;
+        foreach (RaycastHit h in Physics.RaycastAll(c + Vector3.up * 1.5f, d, 60f, ~0, QueryTriggerInteraction.Ignore))
+            if (h.distance < f) f = h.distance;
+        return f;
+    }
+
+    private static Transform officerTemplate;
+
+    private static void Officer(Vector3 at, Vector3 facing, string clip, float t, int skin, bool gun)
+    {
+        GameObject prefab = Resources.Load<GameObject>("Multiplayer/NetworkPlayer");
+        var holder = new GameObject("Holder");
+        holder.SetActive(false);
+        GameObject copy = Object.Instantiate(prefab, holder.transform);
+        Animator anim = copy.GetComponentInChildren<Animator>(true);
+        var root = new GameObject("StagedOfficer");
+        Transform body = anim.transform;
+        body.SetParent(root.transform, false);
+        body.localPosition = Vector3.zero;
+        body.localRotation = Quaternion.identity;
+        Object.DestroyImmediate(holder);
+        foreach (Transform tr in body.GetComponentsInChildren<Transform>(true))
+            if (tr.name.StartsWith("WeaponHold"))
+                tr.gameObject.SetActive(gun && tr.name == "WeaponHold_Gun");
+        foreach (Collider c in body.GetComponentsInChildren<Collider>(true)) c.enabled = false;
+        foreach (Renderer r in body.GetComponentsInChildren<Renderer>(true)) r.enabled = true;
+        Paint(body, 0);
+        int[] shirts = { 1, 1, 3, 1, 2, 1 }, pants = { 2, 1, 2, 2, 1, 9 };
+        var look = root.AddComponent<OfficerLookApplier>();
+        look.Apply(skin % 7 | shirts[skin % shirts.Length] << 8 | pants[skin % pants.Length] << 16);
+        at.y = Ground(at);
+        facing.y = 0f;
+        root.transform.SetPositionAndRotation(at, Quaternion.LookRotation(facing.normalized));
+        staged.Add(root);
+
+        if (officerClips == null)
+        {
+            officerClips = new Dictionary<string, AnimationClip>();
+            foreach (AnimationClip c in anim.runtimeAnimatorController.animationClips) officerClips[c.name] = c;
+        }
+        if (officerClips.TryGetValue(clip, out AnimationClip a))
+            poses.Add((anim.gameObject, a, t * a.length));
+        else log.AppendLine("  no officer clip " + clip);
+    }
+
+    private static Material gunBlack;
+
+    private static void Paint(Transform body, int skin)
+    {
+        foreach (Transform tr in body.GetComponentsInChildren<Transform>(true))
+        {
+            if (tr.name != "WeaponHold_Gun") continue;
+            foreach (MeshRenderer r in tr.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                Material[] m = r.sharedMaterials;
+                if (gunBlack == null && m.Length > 0 && m[0] != null)
+                {
+                    gunBlack = new Material(m[0]);
+                    Color k = new Color(0.07f, 0.07f, 0.08f);
+                    if (gunBlack.HasProperty("_BaseColor")) gunBlack.SetColor("_BaseColor", k);
+                    if (gunBlack.HasProperty("_BaseMap")) gunBlack.SetTexture("_BaseMap", null);
+                }
+                for (int i = 0; i < m.Length; i++) m[i] = gunBlack;
+                r.sharedMaterials = m;
+            }
+        }
+        if (skin <= 0) return;
+        Color tone = OfficerLook.Skins[skin % OfficerLook.Skins.Length];
+        foreach (SkinnedMeshRenderer r in body.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+        {
+            Material[] m = r.sharedMaterials;
+            for (int i = 0; i < m.Length; i++)
+                if (m[i] != null && m[i].name.Contains("Skin"))
+                {
+                    m[i] = new Material(m[i]);
+                    if (m[i].HasProperty("_BaseColor")) m[i].SetColor("_BaseColor", tone);
+                    if (m[i].HasProperty("_Color")) m[i].SetColor("_Color", tone);
+                }
+            r.sharedMaterials = m;
+        }
+    }
+
+    // A copy of the player's cop car: its front faces `facing`, wheels on the ground
+    private static void Car(Vector3 at, Vector3 facing, bool lights)
+    {
+        GameObject src = playerCar.car;
+        bool was = src.activeSelf;
+        src.SetActive(true);
+        GameObject car = Object.Instantiate(src);
+        src.SetActive(was);
+        car.name = "StagedCar";
+        foreach (Rigidbody rb in car.GetComponentsInChildren<Rigidbody>(true)) rb.isKinematic = true;
+        foreach (Collider c in car.GetComponentsInChildren<Collider>(true)) c.enabled = false;
+        EnterCarScript e = car.GetComponentInChildren<EnterCarScript>(true);
+        CarBodies cb = car.GetComponentInChildren<CarBodies>(true);
+        if (cb != null)
+        {
+            var pink = typeof(CarBodies).GetMethod("BlackenPinkRims", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            foreach (GameObject b in cb.cars) if (b != null) b.SetActive(b == cb.defaultCar);
+            if (cb.defaultCar != null) { cb.defaultCar.SetActive(true); pink?.Invoke(null, new object[] { cb.defaultCar, true }); }
+            foreach (GameObject w in cb.wheels) if (w != null) { w.SetActive(true); pink?.Invoke(null, new object[] { w, false }); }
+            log.AppendLine("  car body " + (cb.defaultCar ? cb.defaultCar.name : "-"));
+        }
+        if (e != null && e.carLights != null) e.carLights.SetActive(lights);
+        foreach (TrailRenderer tr in car.GetComponentsInChildren<TrailRenderer>(true)) { tr.Clear(); tr.emitting = false; tr.enabled = false; }
+        foreach (LineRenderer lr in car.GetComponentsInChildren<LineRenderer>(true)) lr.enabled = false;
+        foreach (Renderer r in car.GetComponentsInChildren<Renderer>(true))
+            if (r.gameObject.activeInHierarchy && r.enabled && r.bounds.size.magnitude > 7f) { log.AppendLine("  car big renderer " + r.name + " " + r.bounds.size + " " + r.GetType().Name + " mat " + (r.sharedMaterial ? r.sharedMaterial.name : "-")); r.enabled = false; }
+        foreach (Light l in car.GetComponentsInChildren<Light>(true)) { if (lights) l.enabled = true; l.shadows = LightShadows.None; }
+        if (e != null && e.carLights != null)
+            foreach (Renderer r in e.carLights.GetComponentsInChildren<Renderer>(true)) { r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; log.AppendLine("  light renderer " + r.name + " " + r.bounds.size + " mat " + (r.sharedMaterial ? r.sharedMaterial.name : "-")); }
+        // Anything that's just for the player (map marker, prompts)
+        foreach (Transform t in car.GetComponentsInChildren<Transform>(true))
+            if (t.name.Contains("Marker") || t.name.Contains("Canvas") || t.name.Contains("Prompt")) t.gameObject.SetActive(false);
+
+        var rig = new GameObject("StagedCarRig");
+        car.transform.SetParent(rig.transform, false);
+        car.transform.localPosition = Vector3.zero;
+        car.transform.localRotation = Quaternion.Euler(0f, 180f, 0f); // the model faces backwards
+        float bottom = float.MaxValue;
+        foreach (Renderer r in car.GetComponentsInChildren<Renderer>())
+            if (!(r is ParticleSystemRenderer) && r.enabled && r.gameObject.activeInHierarchy && r.bounds.size.magnitude < 8f && (e == null || e.carLights == null || !r.transform.IsChildOf(e.carLights.transform))) bottom = Mathf.Min(bottom, r.bounds.min.y);
+        if (bottom < float.MaxValue) car.transform.localPosition = new Vector3(0f, -bottom, 0f);
+        at.y = Ground(at);
+        facing.y = 0f;
+        rig.transform.SetPositionAndRotation(at, Quaternion.LookRotation(facing.normalized));
+        log.AppendLine($"  car at {at} lift {car.transform.localPosition.y:0.00}");
+        staged.Add(rig);
+    }
+
+    // A crime prefab placed as the spawner does, every Animator posed, the map markers hidden
+    private static void Crime(GameObject prefab, Vector3 at, float t, Vector3 facing)
+    {
+        if (prefab == null) return;
+        Vector3 spawn = at; spawn.y = at.y; // the prefab's children are laid out from the spawn point
+        GameObject crime = Object.Instantiate(prefab);
+        crime.name = "StagedCrime";
+        foreach (MonoBehaviour b in crime.GetComponentsInChildren<MonoBehaviour>(true)) b.enabled = false;
+        foreach (LineRenderer lr in crime.GetComponentsInChildren<LineRenderer>(true)) lr.enabled = false;
+        foreach (TrailRenderer tr in crime.GetComponentsInChildren<TrailRenderer>(true)) tr.enabled = false;
+        foreach (Renderer r in crime.GetComponentsInChildren<Renderer>(true))
+            if (r.bounds.size.magnitude > 8f && !(r is SkinnedMeshRenderer)) r.enabled = false;
+        foreach (Transform tr in crime.GetComponentsInChildren<Transform>(true))
+            if (tr.name.Contains("GodRay") || tr.name.Contains("MapMarker") || tr.name.Contains("Particle System") || tr.name == "Explosion" || tr.name.Contains("Canvas"))
+                tr.gameObject.SetActive(false);
+        crime.transform.position = at + Vector3.up * 10f;
+        staged.Add(crime);
+        // Drop each character onto the ground, facing the officers if asked
+        foreach (Animator a in crime.GetComponentsInChildren<Animator>())
+        {
+            if (a.runtimeAnimatorController == null || a.GetComponentInParent<Animator>() != a && a.transform.parent.GetComponentInParent<Animator>() != null) continue;
+            Transform who = a.transform.parent != crime.transform && a.transform.parent != null ? a.transform.parent : a.transform;
+            if (a.name.StartsWith("Drone")) { a.gameObject.SetActive(false); continue; }
+            Vector3 p = who.position; p.y = at.y + 4f; who.position = p;
+            p.y = Ground(p); who.position = p;
+            if (facing != Vector3.zero)
+                who.rotation = Quaternion.LookRotation(facing) * Quaternion.Euler(0f, Random.Range(-25f, 25f), 0f) * Quaternion.Inverse(Quaternion.Euler(0f, a.transform.localEulerAngles.y, 0f));
+            AnimationClip[] clips = a.runtimeAnimatorController.animationClips;
+            AnimationClip pick = clips[0];
+            foreach (AnimationClip c in clips)
+                if (c.name.Contains("Throw") || c.name.Contains("Punch") || c.name.Contains("Shooting") || c.name.Contains("AtmSmash")) { pick = c; break; }
+            poses.Add((a.gameObject, pick, t * pick.length));
+            log.AppendLine($"  {a.name} pose {pick.name} at {who.position}");
+        }
+        // Props (ATM, bomb) on the ground too
+        foreach (Transform tr in crime.transform)
+            if (tr.GetComponentInChildren<Animator>() == null && tr.gameObject.activeSelf)
+            {
+                Vector3 p = tr.position; p.y = at.y + 4f; tr.position = p;
+                float g = Ground(p);
+                Renderer rr = tr.GetComponentInChildren<Renderer>();
+                float lift = rr != null ? tr.position.y - rr.bounds.min.y : 0f;
+                p.y = g + lift; tr.position = p;
+            }
+    }
+
+    private static void SetTime(float t)
+    {
+        if (lighting == null) return;
+        lighting.TimeOfDay = t;
+        var m = typeof(LightingManager).GetMethod("UpdateLighting", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+        m?.Invoke(lighting, new object[] { t });
+        var s = typeof(LightingManager).GetMethod("UpdateStreetLights", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+        s?.Invoke(lighting, new object[] { t });
+    }
+
+    private static void Render(int n, Vector3 from, Vector3 to, float fov)
+    {
+        Physics.SyncTransforms();
+        AnimationMode.StartAnimationMode();
+        AnimationMode.BeginSampling();
+        foreach (var p in poses)
+            if (p.go != null) AnimationMode.SampleAnimationClip(p.go, p.clip, p.t);
+        AnimationMode.EndSampling();
+
+        var go = new GameObject("StagedCam");
+        Camera cam = go.AddComponent<Camera>();
+        Camera main = null;
+        foreach (Camera c in Object.FindObjectsByType<Camera>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            if (c.CompareTag("MainCamera") && c != cam) { main = c; break; }
+        if (main != null) { cam.cullingMask = main.cullingMask; log.AppendLine("  culling from " + main.name + " " + main.cullingMask); }
+        cam.fieldOfView = fov;
+        cam.nearClipPlane = 0.1f;
+        cam.farClipPlane = 1500f;
+        cam.useOcclusionCulling = false;
+        cam.allowMSAA = true;
+        var data = go.AddComponent<UniversalAdditionalCameraData>();
+        data.renderPostProcessing = true;
+        data.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+        data.antialiasingQuality = AntialiasingQuality.High;
+        go.transform.SetPositionAndRotation(from, Quaternion.LookRotation(to - from));
+        var rt = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32) { antiAliasing = 8 };
+        cam.targetTexture = rt;
+        cam.Render();
+        RenderTexture.active = rt;
+        var tex = new Texture2D(width, height, TextureFormat.RGB24, false);
+        tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+        System.IO.File.WriteAllBytes($"Logs/Staged/shot{n}.png", tex.EncodeToPNG());
+        RenderTexture.active = null;
+        cam.targetTexture = null;
+        Object.DestroyImmediate(rt);
+        if (System.Environment.GetEnvironmentVariable("STAGED_TOP") == "1")
+        {
+            cam.orthographic = true;
+            cam.orthographicSize = 22f;
+            go.transform.SetPositionAndRotation(new Vector3(to.x, to.y + 80f, to.z), Quaternion.Euler(90f, 0f, 0f));
+            var rt2 = new RenderTexture(900, 900, 24);
+            cam.targetTexture = rt2;
+            cam.Render();
+            RenderTexture.active = rt2;
+            var t2 = new Texture2D(900, 900, TextureFormat.RGB24, false);
+            t2.ReadPixels(new Rect(0, 0, 900, 900), 0, 0);
+            System.IO.File.WriteAllBytes($"Logs/Staged/shot{n}_top.png", t2.EncodeToPNG());
+            RenderTexture.active = null;
+            cam.targetTexture = null;
+            Object.DestroyImmediate(rt2);
+        }
+        Object.DestroyImmediate(go);
+        AnimationMode.StopAnimationMode();
+        log.AppendLine($"shot{n} from {from} to {to}");
+    }
+
+    private static void Clear()
+    {
+        foreach (GameObject g in staged) if (g != null) Object.DestroyImmediate(g);
+        staged.Clear();
+        poses.Clear();
+    }
+}

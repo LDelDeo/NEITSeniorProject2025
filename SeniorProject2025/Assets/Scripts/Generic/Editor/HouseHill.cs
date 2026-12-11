@@ -362,6 +362,35 @@ public static class HouseHill
         }
     }
 
+    public static void StageInfoBatch()
+    {
+        EditorSceneManager.OpenScene(MainScene, OpenSceneMode.Single);
+        var sb = new StringBuilder();
+        var cs = Object.FindFirstObjectByType<CrimeSpawner>(FindObjectsInactive.Include);
+        void Locs(string n, GameObject[] a) { sb.Append(n + ":"); if (a != null) foreach (var g in a) if (g) sb.Append($" ({g.transform.position.x:0},{g.transform.position.y:0.0},{g.transform.position.z:0})"); sb.AppendLine(); }
+        Locs("drug", cs.drugDealLocations); Locs("fight", cs.streetFightLocations); Locs("vandal", cs.vandalismLocations);
+        Locs("robbery", cs.armedRobberyLocations); Locs("bomb", cs.bombPlantLocations); Locs("park", cs.illegalParkedCarLocations);
+        foreach (var e in Object.FindObjectsByType<EnterCarScript>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            sb.AppendLine($"car {Path(e.transform)} car={(e.car ? Path(e.car.transform) + " " + e.car.transform.position + " rot " + e.car.transform.eulerAngles : "-")} lights={(e.carLights ? Path(e.carLights.transform) : "-")}");
+        var lm = Object.FindFirstObjectByType<LightingManager>(FindObjectsInactive.Include);
+        sb.AppendLine("time " + (lm ? lm.TimeOfDay.ToString() : "-"));
+        foreach (GameObject p in new[] { cs.armedRobberyPrefab, cs.streetFightPrefab, cs.drugDealPrefab, cs.bombPlantPrefab, cs.vandalismPrefab })
+        {
+            if (!p) continue;
+            sb.AppendLine("PREFAB " + p.name);
+            foreach (Transform t in p.GetComponentsInChildren<Transform>(true))
+            {
+                var an = t.GetComponent<Animator>();
+                if (t.parent == p.transform || an)
+                    sb.AppendLine($"  {Path(t)} local {t.localPosition} rot {t.localEulerAngles} active {t.gameObject.activeSelf} anim {(an && an.runtimeAnimatorController ? an.runtimeAnimatorController.name + " [" + string.Join(",", System.Array.ConvertAll(an.runtimeAnimatorController.animationClips, c => c.name)) + "]" : "-")}");
+            }
+        }
+        var np = Resources.Load<GameObject>("Multiplayer/NetworkPlayer");
+        var na = np.GetComponentInChildren<Animator>(true);
+        sb.AppendLine("officer anim " + na.runtimeAnimatorController.name + " [" + string.Join(",", System.Array.ConvertAll(na.runtimeAnimatorController.animationClips, c => c.name)) + "] avatar " + na.avatar);
+        System.IO.File.WriteAllText("Logs/StageInfo.txt", sb.ToString());
+    }
+
     public static void ProbeBatch()
     {
         EditorSceneManager.OpenScene(MainScene, OpenSceneMode.Single);
