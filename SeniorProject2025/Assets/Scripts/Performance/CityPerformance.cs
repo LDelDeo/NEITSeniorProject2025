@@ -105,6 +105,9 @@ public static class CityPerformance
         SetFog(viewCamera || cam.cameraType == CameraType.SceneView);
         if (!viewCamera)
             return;
+        // The baked occlusion data is older than the current city, so it hid buildings that are
+        // really in view (they popped out at a distance). Fog and the far clip do the culling instead.
+        cam.useOcclusionCulling = false;
         float far = FarClip;
         if (cam.farClipPlane > far)
             cam.farClipPlane = far;
