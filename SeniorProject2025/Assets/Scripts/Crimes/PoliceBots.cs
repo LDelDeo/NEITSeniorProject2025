@@ -220,14 +220,16 @@ public static class PoliceBots
         SyncLocal();
     }
 
-    // Ten bits a look for the network: skin 3, shirt 4, pants 3
+    // 13 bits a look for the network: skin 3, shirt 5, pants 5 (up to 32 shirt and pants colours)
+    public const int LookBits = 13;
+
     private static int Compact(int packed)
     {
         LookParts(packed, out int skin, out int shirt, out int pants);
-        return skin | (shirt << 3) | (pants << 7);
+        return skin | (shirt << 3) | (pants << 8);
     }
 
-    public static int Expand(int compact) => PackLook(compact & 0x7, (compact >> 3) & 0xF, (compact >> 7) & 0x7);
+    public static int Expand(int compact) => PackLook(compact & 0x7, (compact >> 3) & 0x1F, (compact >> 8) & 0x1F);
 
     // ---------------------------------------------------------------- Squad (online)
 
@@ -247,13 +249,13 @@ public static class PoliceBots
         }
     }
 
-    public static int LocalLooks
+    public static long LocalLooks
     {
         get
         {
-            int l = 0;
+            long l = 0;
             for (int t = 1; t <= Tiers; t++)
-                l |= Compact(LookOf(t)) << (10 * (t - 1));
+                l |= (long)Compact(LookOf(t)) << (LookBits * (t - 1));
             return l;
         }
     }
@@ -266,7 +268,8 @@ public static class PoliceBots
         NetworkPlayer me = NetworkPlayer.Local;
         if (me == null || !me.IsSpawned)
             return;
-        int state = LocalState, looks = LocalLooks;
+        int state = LocalState;
+        long looks = LocalLooks;
         if (me.Officers.Value != state) me.Officers.Value = state;
         if (me.OfficerLooks.Value != looks) me.OfficerLooks.Value = looks;
         string names = LocalNames;

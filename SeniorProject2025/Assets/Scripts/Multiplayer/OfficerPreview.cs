@@ -122,8 +122,42 @@ public class OfficerPreview : MonoBehaviour
             Destroy(c);
         foreach (Renderer r in body.GetComponentsInChildren<Renderer>(true))
             r.enabled = true;
+        if (withGun)
+            PaintGunBlack(body);
         anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
         return body;
+    }
+
+    // In the city the held pistol gets its colour (or camo) from the gun shop; on the menu there is
+    // none, so it showed plain white. Paint it the pistol's normal black.
+    private static Material gunBlack;
+
+    private static void PaintGunBlack(Transform body)
+    {
+        foreach (Transform t in body.GetComponentsInChildren<Transform>(true))
+        {
+            if (t.name != "WeaponHold_Gun")
+                continue;
+            foreach (MeshRenderer r in t.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                Material[] mats = r.sharedMaterials;
+                if (gunBlack == null && mats.Length > 0 && mats[0] != null)
+                {
+                    gunBlack = new Material(mats[0]) { name = "PreviewGunBlack" };
+                    Color black = new Color(0.07f, 0.07f, 0.08f);
+                    if (gunBlack.HasProperty("_BaseColor")) gunBlack.SetColor("_BaseColor", black);
+                    if (gunBlack.HasProperty("_Color")) gunBlack.SetColor("_Color", black);
+                    if (gunBlack.HasProperty("_BaseMap")) gunBlack.SetTexture("_BaseMap", null);
+                    if (gunBlack.HasProperty("_MainTex")) gunBlack.SetTexture("_MainTex", null);
+                    if (gunBlack.HasProperty("_Smoothness")) gunBlack.SetFloat("_Smoothness", 0.45f);
+                }
+                if (gunBlack == null)
+                    continue;
+                for (int i = 0; i < mats.Length; i++)
+                    mats[i] = gunBlack;
+                r.sharedMaterials = mats;
+            }
+        }
     }
 
     /// <summary>Shows a given look (a hired officer's) instead of yours.</summary>

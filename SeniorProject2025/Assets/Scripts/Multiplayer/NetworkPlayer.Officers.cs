@@ -12,8 +12,8 @@ public partial class NetworkPlayer
     public readonly NetworkVariable<int> Officers = new NetworkVariable<int>(
         0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
 
-    /// <summary>Each officer's look, ten bits a tier.</summary>
-    public readonly NetworkVariable<int> OfficerLooks = new NetworkVariable<int>(
+    /// <summary>Each officer's look, 13 bits a tier (skin 3, shirt 5, pants 5).</summary>
+    public readonly NetworkVariable<long> OfficerLooks = new NetworkVariable<long>(
         0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
 
     public bool HasOfficer(int tier) => (Officers.Value & (1 << (tier - 1))) != 0;
@@ -29,7 +29,7 @@ public partial class NetworkPlayer
     }
 
     public int OfficerDistrict(int tier) => (Officers.Value >> (6 + 2 * (tier - 1))) & 0x3;
-    public int OfficerLookOf(int tier) => PoliceBots.Expand((OfficerLooks.Value >> (10 * (tier - 1))) & 0x3FF);
+    public int OfficerLookOf(int tier) => PoliceBots.Expand((int)((OfficerLooks.Value >> (PoliceBots.LookBits * (tier - 1))) & ((1L << PoliceBots.LookBits) - 1)));
 
     // Host -> everyone else: an officer cleared a crime, here's your share
     [Rpc(SendTo.NotServer)]

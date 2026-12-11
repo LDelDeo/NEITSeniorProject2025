@@ -65,7 +65,11 @@ public class MultiplayerSession : MonoBehaviour
         get
         {
             string saved = CleanName(GameSave.GetString(NameKey, ""));
-            return string.IsNullOrEmpty(saved) ? "Officer" : saved;
+            if (!string.IsNullOrEmpty(saved))
+                return saved;
+            // Not picked yet: your Steam name when the game runs through Steam, else "Player"
+            string steam = CleanName(SteamInvites.PersonaName);
+            return string.IsNullOrEmpty(steam) ? "Player" : steam;
         }
         set
         {

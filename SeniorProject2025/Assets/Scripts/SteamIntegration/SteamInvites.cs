@@ -41,6 +41,20 @@ public class SteamInvites : MonoBehaviour
         }
     }
 
+    /// <summary>Your Steam name, or "" when the game isn't running through Steam.</summary>
+    public static string PersonaName
+    {
+        get
+        {
+#if !DISABLESTEAMWORKS
+            try { return Available ? SteamFriends.GetPersonaName() ?? "" : ""; }
+            catch { return ""; }
+#else
+            return "";
+#endif
+        }
+    }
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Init()
     {

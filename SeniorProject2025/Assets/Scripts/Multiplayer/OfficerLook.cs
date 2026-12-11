@@ -22,6 +22,9 @@ public static class OfficerLook
         new Color(0.92f, 0.92f, 0.90f), new Color(0.55f, 0.57f, 0.60f), new Color(0.65f, 0.12f, 0.12f),
         new Color(0.15f, 0.42f, 0.22f), new Color(0.55f, 0.45f, 0.30f), new Color(0.95f, 0.55f, 0.10f),
         new Color(0.45f, 0.25f, 0.60f),
+        new Color(0.45f, 0.08f, 0.12f), new Color(0.10f, 0.50f, 0.52f), new Color(0.85f, 0.70f, 0.15f),
+        new Color(0.95f, 0.55f, 0.70f), new Color(0.40f, 0.26f, 0.15f), new Color(0.55f, 0.80f, 0.20f),
+        new Color(0.25f, 0.80f, 0.80f), new Color(0.72f, 0.62f, 0.88f), new Color(0.25f, 0.26f, 0.28f),
     };
 
     public static readonly Color[] Pants =
@@ -30,15 +33,20 @@ public static class OfficerLook
         new Color(0.08f, 0.10f, 0.20f), new Color(0.12f, 0.12f, 0.13f), new Color(0.40f, 0.42f, 0.45f),
         new Color(0.55f, 0.45f, 0.30f), new Color(0.20f, 0.30f, 0.20f), new Color(0.20f, 0.30f, 0.55f),
         new Color(0.85f, 0.85f, 0.82f),
+        new Color(0.35f, 0.22f, 0.13f), new Color(0.24f, 0.25f, 0.27f), new Color(0.45f, 0.60f, 0.80f),
+        new Color(0.33f, 0.36f, 0.22f), new Color(0.40f, 0.10f, 0.12f), new Color(0.75f, 0.62f, 0.45f),
+        new Color(0.60f, 0.12f, 0.12f), new Color(0.68f, 0.70f, 0.72f), new Color(0.85f, 0.78f, 0.62f),
     };
 
     // Names for the customiser list (same order as the colours above)
     public static readonly string[] SkinNames =
         { "Standard", "Fair", "Light", "Medium", "Tan", "Brown", "Dark" };
     public static readonly string[] ShirtNames =
-        { "Standard", "Navy", "Sky Blue", "Black", "White", "Grey", "Red", "Forest Green", "Khaki", "Orange", "Purple" };
+        { "Standard", "Navy", "Sky Blue", "Black", "White", "Grey", "Red", "Forest Green", "Khaki", "Orange", "Purple",
+          "Maroon", "Teal", "Mustard", "Pink", "Brown", "Lime", "Turquoise", "Lavender", "Charcoal" };
     public static readonly string[] PantsNames =
-        { "Standard", "Navy", "Black", "Grey", "Khaki", "Olive", "Denim", "Off White" };
+        { "Standard", "Navy", "Black", "Grey", "Khaki", "Olive", "Denim", "Off White",
+          "Brown", "Charcoal", "Light Denim", "Army Green", "Maroon", "Tan", "Red", "Light Grey", "Sand" };
 
     public const string SkinKey = "LookSkin";
     public const string ShirtKey = "LookShirt";

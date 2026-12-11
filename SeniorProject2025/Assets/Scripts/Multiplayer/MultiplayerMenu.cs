@@ -283,6 +283,7 @@ public class MultiplayerMenu : MonoBehaviour
                 previewImage.color = Color.white;
             }
         }
+        nameField.text = MultiplayerSession.PlayerName;
         ShowLookTab(3); // always opens on RACE
     }
 
@@ -442,6 +443,7 @@ public class MultiplayerMenu : MonoBehaviour
 
     private void CloseLook()
     {
+        SaveName();
         lookPanel.SetActive(false);
         lookOpen = false;
         if (lookFromMainMenu)
@@ -537,6 +539,10 @@ public class MultiplayerMenu : MonoBehaviour
         previewImage.raycastTarget = false;
         previewImage.color = new Color(0f, 0f, 0f, 0f);
 
+        // Your name (shown on your officer card and above you in co-op): Steam name or "Player" until you change it
+        RuntimeUI.Text("NameLabel", p, "NAME", 30, center, new Vector2(-780, -370), new Vector2(120, 64), TextAlignmentOptions.Left);
+        nameField = RuntimeUI.InputField("NameField", p, "Player", center, new Vector2(-490, -370), new Vector2(420, 64), MultiplayerSession.MaxNameLength);
+        nameField.onEndEdit.AddListener(_ => SaveName());
         RuntimeUI.Button("DoneButton", p, "DONE", center, new Vector2(0, -370), new Vector2(300, 80), CloseLook);
         lookPanel.SetActive(false);
     }
@@ -826,10 +832,8 @@ public class MultiplayerMenu : MonoBehaviour
         RuntimeUI.Text("Subtitle", c, "Patrol the city with up to 4 officers", 30, center, new Vector2(0, 282), new Vector2(1400, 45));
 
         const float L = -370f; // left column centre
-        RuntimeUI.Text("NameLabel", c, "Your name", 30, center, new Vector2(L - 220, 190), new Vector2(220, 64), TextAlignmentOptions.Left);
-        nameField = RuntimeUI.InputField("NameField", c, "Officer", center, new Vector2(L + 90, 190), new Vector2(400, 64), MultiplayerSession.MaxNameLength);
-        RuntimeUI.Text("RoomLabel", c, "Room name", 30, center, new Vector2(L - 220, 112), new Vector2(220, 64), TextAlignmentOptions.Left);
-        roomNameField = RuntimeUI.InputField("RoomNameField", c, "Your name's patrol", center, new Vector2(L + 90, 112), new Vector2(400, 64), MultiplayerSession.MaxRoomNameLength);
+        RuntimeUI.Text("RoomLabel", c, "Room name", 30, center, new Vector2(L - 220, 140), new Vector2(220, 64), TextAlignmentOptions.Left);
+        roomNameField = RuntimeUI.InputField("RoomNameField", c, "Your name's patrol", center, new Vector2(L + 90, 140), new Vector2(400, 64), MultiplayerSession.MaxRoomNameLength);
 
         Button visibility = RuntimeUI.Button("Visibility", c, "", center, new Vector2(L, 30), new Vector2(620, 66), ToggleVisibility);
         visibilityText = visibility.GetComponentInChildren<TextMeshProUGUI>();
