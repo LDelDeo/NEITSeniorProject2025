@@ -148,7 +148,7 @@ public class CarController : MonoBehaviour
     {
         if (boostAudio == null)
         {
-            AudioClip own = Resources.Load<AudioClip>("SFX/Boost");
+            AudioClip own = Juice.Sfx("Boost");
             AudioClip clip = own != null ? own : engineAudioSource != null ? engineAudioSource.clip : null;
             if (clip == null)
                 return;

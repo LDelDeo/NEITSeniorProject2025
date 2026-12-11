@@ -103,7 +103,7 @@ public class StopSignPhysics : MonoBehaviour
         if (!clangLoaded)
         {
             clangLoaded = true;
-            clang = Resources.Load<AudioClip>("SFX/SignHit");
+            clang = Juice.Sfx("SignHit");
         }
         if (clang != null)
             AudioSource.PlayClipAtPoint(clang, transform.position, 0.9f);

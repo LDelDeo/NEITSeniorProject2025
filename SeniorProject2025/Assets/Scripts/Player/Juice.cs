@@ -148,9 +148,9 @@ public class Juice : MonoBehaviour
         if (j.batonClips == null)
         {
             var own = new List<AudioClip>();
-            foreach (string n in new[] { "SFX/BatonHit", "SFX/BatonHit2", "SFX/BatonHit3" })
+            foreach (string n in new[] { "BatonHit", "BatonHit2", "BatonHit3" })
             {
-                AudioClip c = Resources.Load<AudioClip>(n);
+                AudioClip c = Sfx(n);
                 if (c != null) own.Add(c);
             }
             j.batonClips = own.Count > 0 ? own.ToArray() : new[] { j.smackClip };
@@ -159,6 +159,22 @@ public class Juice : MonoBehaviour
         j.Play(clip, takedown ? 1f : 0.85f, Random.Range(0.9f, 1.08f) * (takedown ? 0.9f : 1f));
         if (takedown)
             j.Play(j.thudClip, 0.6f, 0.8f);
+    }
+
+    /// <summary>A sound file you added: Resources/SFX/New SFX/name, or Resources/SFX/name (null if neither).</summary>
+    public static AudioClip Sfx(string name)
+    {
+        AudioClip c = Resources.Load<AudioClip>("SFX/New SFX/" + name);
+        return c != null ? c : Resources.Load<AudioClip>("SFX/" + name);
+    }
+
+    /// <summary>A baton swing that hits nothing: a whoosh (BatonMissWhoosh, if it exists).</summary>
+    public static void BatonMiss()
+    {
+        Juice j = Ensure();
+        if (!j.missLoaded) { j.missClip = Sfx("BatonMissWhoosh"); j.missLoaded = true; }
+        if (j.missClip != null)
+            j.Play(j.missClip, 0.6f, Random.Range(0.92f, 1.08f));
     }
 
     /// <summary>LEVEL UP: the level-up sting (once, even if the results card and the HUD both call it).</summary>
@@ -183,7 +199,7 @@ public class Juice : MonoBehaviour
     public static void TutorialPop()
     {
         Juice j = Ensure();
-        AudioClip own = Resources.Load<AudioClip>("SFX/TutorialPop");
+        AudioClip own = Sfx("TutorialPop");
         j.Play(own != null ? own : j.popClip, 0.6f, 1f);
     }
 
@@ -191,13 +207,15 @@ public class Juice : MonoBehaviour
     public static void TutorialDone()
     {
         Juice j = Ensure();
-        AudioClip own = Resources.Load<AudioClip>("SFX/TutorialDone");
+        AudioClip own = Sfx("TutorialDone");
         j.Play(own != null ? own : j.doneClip, 0.7f, 1f);
     }
 
     // ---------------------------------------------------------------- Setup
 
     private AudioClip[] batonClips;
+    private AudioClip missClip;
+    private bool missLoaded;
     private AudioClip smackClip, popClip, doneClip;
     private float lastLevelUp = -99f;
 

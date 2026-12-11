@@ -309,7 +309,10 @@ public class FPShooting : MonoBehaviour
         NetworkPlayer.ReportLocalMelee();
 
         if (!MeleeRaycast(CenterRay, playerStats.playerMeleeRange, out RaycastHit hit))
+        {
+            Juice.BatonMiss();
             return;
+        }
 
         // Baton can't damage orcs, but can damage humans, elves & other species
         Collider col = hit.collider;
