@@ -143,6 +143,8 @@ public static class Districts
     // ---------------------------------------------------------------- Where things are
 
     private static Bounds[] boxes;
+    // Each district's trigger boxes on their own (a district can be an L of two boxes)
+    private static List<Bounds>[] parts;
 
     /// <summary>The district a point is in (the nearest one if it's between the zones).</summary>
     public static int Of(Vector3 p)
@@ -153,12 +155,13 @@ public static class Districts
         float bestDist = float.MaxValue;
         for (int d = 0; d < Count; d++)
         {
-            Bounds b = boxes[d];
-            if (b.size == Vector3.zero) continue;
-            float dx = Mathf.Max(b.min.x - p.x, 0f, p.x - b.max.x);
-            float dz = Mathf.Max(b.min.z - p.z, 0f, p.z - b.max.z);
-            float dist = dx * dx + dz * dz;
-            if (dist < bestDist) { bestDist = dist; best = d; }
+            foreach (Bounds b in parts[d])
+            {
+                float dx = Mathf.Max(b.min.x - p.x, 0f, p.x - b.max.x);
+                float dz = Mathf.Max(b.min.z - p.z, 0f, p.z - b.max.z);
+                float dist = dx * dx + dz * dz;
+                if (dist < bestDist) { bestDist = dist; best = d; }
+            }
         }
         return best;
     }
@@ -167,9 +170,11 @@ public static class Districts
     {
         if (boxes != null) return;
         var found = new Bounds[Count];
+        var each = new List<Bounds>[Count];
         bool any = false;
         for (int d = 0; d < Count; d++)
         {
+            each[d] = new List<Bounds>();
             GameObject[] zones;
             try { zones = GameObject.FindGameObjectsWithTag(TriggerTags[d]); }
             catch (UnityException) { continue; }
@@ -177,18 +182,26 @@ public static class Districts
             foreach (GameObject z in zones)
                 foreach (Collider c in z.GetComponents<Collider>())
                 {
+                    each[d].Add(c.bounds);
                     if (!has) { found[d] = c.bounds; has = true; }
                     else found[d].Encapsulate(c.bounds);
                 }
             any |= has;
         }
-        if (any) boxes = found;
+        if (any) { boxes = found; parts = each; }
     }
 
     public static Bounds BoundsOf(int d)
     {
         FindBoxes();
         return boxes != null ? boxes[d] : default;
+    }
+
+    /// <summary>The district's boxes one by one (most are a single box).</summary>
+    public static IReadOnlyList<Bounds> PartsOf(int d)
+    {
+        FindBoxes();
+        return parts != null && parts[d] != null ? parts[d] : (IReadOnlyList<Bounds>)System.Array.Empty<Bounds>();
     }
 
     // ---------------------------------------------------------------- Crimes
@@ -307,6 +320,7 @@ public static class Districts
         {
             if (mode == LoadSceneMode.Additive) return;
             boxes = null;
+            parts = null;
             open.Clear();
             if (dirty) { dirty = false; SaveNow(); }
             loaded = false; // pick up a reset or a different save

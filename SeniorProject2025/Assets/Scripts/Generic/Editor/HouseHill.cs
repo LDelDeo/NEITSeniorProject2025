@@ -283,6 +283,85 @@ public static class HouseHill
         System.IO.File.WriteAllText("Logs/NpcMove.txt", sb.ToString());
     }
 
+    public static void ZoneBoxesBatch()
+    {
+        UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/Scenes/OpenWorldScene/MainScene/MainScene.unity");
+        var sb = new System.Text.StringBuilder();
+        foreach (string tag in new[] { "suburbsTrigger", "hoodTrigger", "richTrigger", "industrialTrigger" })
+            foreach (GameObject z in GameObject.FindGameObjectsWithTag(tag))
+                foreach (Collider c in z.GetComponents<Collider>())
+                    sb.AppendLine($"{tag} {Path(z.transform)} {c.GetType().Name} min {c.bounds.min} max {c.bounds.max}");
+        foreach (Transform t in GameObject.Find("NewCity").transform)
+        {
+            Bounds b = default; bool any = false;
+            foreach (Renderer r in t.GetComponentsInChildren<Renderer>()) { if (r.bounds.size.x > 300f || r.bounds.size.z > 300f) continue; if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds); }
+            sb.AppendLine($"group {t.name} min {b.min} max {b.max}");
+        }
+        foreach (string zn in new[] { "Zone3", "Zone4 Latest", "Zone2", "Zone1" })
+        {
+            Transform zt = GameObject.Find("NewCity").transform.Find(zn);
+            if (zt == null) continue;
+            foreach (Transform g in zt)
+                foreach (Transform t in g)
+                {
+                    Renderer[] rs = t.GetComponentsInChildren<Renderer>();
+                    if (rs.Length == 0) continue;
+                    Bounds b = rs[0].bounds; foreach (Renderer r in rs) b.Encapsulate(r.bounds);
+                    if (b.size.x > 300f || b.size.z > 300f) continue;
+                    sb.AppendLine($"piece {zn}/{g.name}/{t.name} c {b.center.x:0},{b.center.z:0} min {b.min.x:0},{b.min.z:0} max {b.max.x:0},{b.max.z:0}");
+                }
+        }
+        System.IO.File.WriteAllText("Logs/ZoneBoxes.txt", sb.ToString());
+    }
+
+    // DelDedria's zone box missed its top rows and the blocks to its left: the main box now reaches
+    // up to Colezaria, and a second box takes in the left blocks (between Hannara and Morgatelis)
+    public static void DelDedriaZoneBatch()
+    {
+        UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/Scenes/OpenWorldScene/MainScene/MainScene.unity");
+        GameObject zone = GameObject.Find("ZoneTriggers/DelDedria");
+        BoxCollider[] boxes = zone.GetComponents<BoxCollider>();
+        var sb = new System.Text.StringBuilder($"DelDedria {zone.transform.position} rot {zone.transform.eulerAngles} scale {zone.transform.lossyScale} boxes {boxes.Length}\n");
+        void SetWorld(BoxCollider c, float xMin, float xMax, float zMin, float zMax)
+        {
+            Undo.RecordObject(c, "DelDedria zone");
+            Bounds wb = c.bounds;
+            Transform t = c.transform;
+            Vector3 a = t.InverseTransformPoint(new Vector3(xMin, wb.min.y, zMin));
+            Vector3 b = t.InverseTransformPoint(new Vector3(xMax, wb.max.y, zMax));
+            c.center = (a + b) * 0.5f;
+            c.size = new Vector3(Mathf.Abs(b.x - a.x), Mathf.Abs(b.y - a.y), Mathf.Abs(b.z - a.z));
+        }
+        BoxCollider main = boxes[0];
+        SetWorld(main, 128f, 323.2f, -277f, -55f);
+        BoxCollider left = boxes.Length > 1 ? boxes[1] : Undo.AddComponent<BoxCollider>(zone);
+        left.isTrigger = main.isTrigger;
+        left.center = main.center; left.size = main.size;
+        SetWorld(left, 30f, 128f, -226f, -92f);
+        foreach (BoxCollider c in zone.GetComponents<BoxCollider>())
+            sb.AppendLine($"box min {c.bounds.min} max {c.bounds.max} trigger {c.isTrigger}");
+        UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(zone.scene);
+        UnityEditor.SceneManagement.EditorSceneManager.SaveOpenScenes();
+        System.IO.File.WriteAllText("Logs/DelDedria.txt", sb.ToString());
+    }
+
+    public static void TintShapesBatch()
+    {
+        UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/Scenes/OpenWorldScene/MainScene/MainScene.unity");
+        var m = typeof(DistrictMapTint).GetMethod("BuildShape", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+        for (int d = 0; d < Districts.Count; d++)
+        {
+            object[] args = { Districts.PartsOf(d), null, null, null };
+            m.Invoke(null, args);
+            Texture2D fill = ((Sprite)args[1]).texture, edge = ((Sprite)args[2]).texture;
+            var px = edge.GetPixels32(); var fp = fill.GetPixels32();
+            var outPx = new Color32[px.Length];
+            for (int i = 0; i < px.Length; i++) { byte e = px[i].a, f = fp[i].a; outPx[i] = new Color32((byte)Mathf.Max(e, f / 4), (byte)(f / 3), 40, 255); }
+            var t = new Texture2D(edge.width, edge.height); t.SetPixels32(outPx); t.Apply();
+            System.IO.File.WriteAllBytes($"Logs/Tint_{Districts.Names[d]}.png", t.EncodeToPNG());
+        }
+    }
+
     public static void ProbeBatch()
     {
         EditorSceneManager.OpenScene(MainScene, OpenSceneMode.Single);

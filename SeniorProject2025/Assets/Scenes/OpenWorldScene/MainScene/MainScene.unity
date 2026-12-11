@@ -120301,6 +120301,7 @@ GameObject:
   - component: {fileID: 411976617}
   - component: {fileID: 411976619}
   - component: {fileID: 411976618}
+  - component: {fileID: 411976620}
   m_Layer: 14
   m_Name: DelDedria
   m_TagString: hoodTrigger
@@ -120342,8 +120343,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 0.62099236, y: 3.3633316, z: 1}
-  m_Center: {x: 0.18950346, y: -1.1816661, z: 0}
+  m_Size: {x: 0.62028444, y: 3.363332, z: 1.2978984}
+  m_Center: {x: 0.18990022, y: -1.1816663, z: 0.14905302}
 --- !u!33 &411976619
 MeshFilter:
   m_ObjectHideFlags: 0
@@ -120352,6 +120353,27 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 411976616}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!65 &411976620
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 411976616}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.3114133, y: 3.3633325, z: 0.7834163}
+  m_Center: {x: -0.27594864, y: -1.1816665, z: 0.18997777}
 --- !u!1001 &412455633
 PrefabInstance:
   m_ObjectHideFlags: 0
