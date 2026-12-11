@@ -35,7 +35,7 @@ public static class RaisedDistrict
     private static float RampLength = 55f;       // the ramps / bank around it (steepest part about 11 degrees)
     private const float PadMargin = 1.5f;       // level ground kept around a building
     private const float PadFade = 8f;           // distance over which the pad blends back into the slope
-    private const float GridStep = 2f;          // spacing of the bent road / parking grids
+    private static float GridStep = 2f;         // spacing of the bent road / parking grids
     private static float TerrainDrop = 15f;      // the terrain is lowered by this, so heights can go below the old floor
     private static Rect plateau;
     // A second, local raise (the lone house's hill): a fixed area instead of the district trigger, and
@@ -101,6 +101,119 @@ public static class RaisedDistrict
             MeshAssetPath = oldPath; MarkerName = oldMarker;
             padCells = null;
         }
+    }
+
+    /// <summary>
+    /// The sidewalk tiles on the Morgatelis ramps were each tilted as one flat piece, so neighbouring
+    /// tiles met with little steps and kinks. This straightens each one back up and bends it with the
+    /// ground instead (every corner at the ground's height), so the tiles meet flush all the way up.
+    /// </summary>
+    public static void RebendSlopeTilesBatch()
+    {
+        EditorSceneManager.OpenScene(MainScene, OpenSceneMode.Single);
+        Physics.SyncTransforms();
+        report.Clear();
+        pads.Clear();
+        onSlope.Clear();
+        padCells = null;
+        meshCount = 0;
+        if (!FindPlateau())
+        {
+            Debug.LogError("[RaisedDistrict] Couldn't find Morgatelis.");
+            return;
+        }
+        MergeCityProps.Unmerge(false);
+        Physics.SyncTransforms();
+        foreach (Transform root in Roots())
+            Walk(root, collectOnly: true);
+        BuildPadIndex();
+
+        string oldPath = MeshAssetPath;
+        MeshAssetPath = "Assets/Generated/RaisedDistrict/SlopeTilesMeshes.asset";
+        PrepareMeshAsset();
+        MeshAssetPath = oldPath;
+
+        var straightened = new HashSet<Transform>();
+        int fixedTiles = 0, bentChildren = 0;
+        foreach (Transform root in Roots())
+            foreach (Transform t in root.GetComponentsInChildren<Transform>(false))
+            {
+                MeshFilter mf = t.GetComponent<MeshFilter>();
+                if (mf == null || mf.sharedMesh == null || mf.sharedMesh.name.Contains("(raised)"))
+                    continue;
+                bool underStraightened = false;
+                for (Transform p = t.parent; p != null; p = p.parent)
+                    if (straightened.Contains(p)) { underStraightened = true; break; }
+                if (underStraightened)
+                {
+                    BendMesh(t); // came back level with its parent: now bend it
+                    onSlope.Add(t);
+                    bentChildren++;
+                    continue;
+                }
+                if (!TiltedTile(t, mf, out Vector3 centre, out Vector3 axis, out float angle))
+                    continue;
+                Undo.RecordObject(t, "Slope tiles");
+                t.position -= Vector3.up * Height(centre.x, centre.z);
+                t.RotateAround(centre, axis, -angle);
+                straightened.Add(t);
+                BendMesh(t);
+                // The inner panel sat 1 cm over the slab; bent by its own corners it could dip into the
+                // slab in places, so it gets a little more room
+                if (t.name == "Middle") t.position += Vector3.up * InnerPanelLift;
+                onSlope.Add(t);
+                fixedTiles++;
+            }
+
+        // Keep the grass just under the re-bent tiles
+        foreach (Terrain terrain in Object.FindObjectsByType<Terrain>(FindObjectsSortMode.None))
+        {
+            TerrainData td = terrain.terrainData;
+            int res = td.heightmapResolution;
+            float[,] h = td.GetHeights(0, 0, res, res);
+            KeepUnder(h, res, terrain.transform.position, td.size);
+            td.SetHeights(0, 0, h);
+            EditorUtility.SetDirty(td);
+        }
+        AssetDatabase.SaveAssets();
+        MergeCityProps.Merge(false);
+        EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+        EditorSceneManager.SaveOpenScenes();
+        AssetDatabase.SaveAssets();
+        padCells = null;
+        Debug.Log($"[RaisedDistrict] Slope tiles: {fixedTiles} straightened and bent, {bentChildren} child pieces bent, {meshCount} meshes\n" + report);
+    }
+
+    // A small flat piece that the raise tilted to the slope: undoing the tilt (around its centre, by
+    // the slope's normal there) leaves it flat and at most a tile's size
+    private const float InnerPanelLift = 0.025f;
+
+    private static bool TiltedTile(Transform t, MeshFilter mf, out Vector3 centre, out Vector3 axis, out float angle)
+    {
+        centre = default; axis = default; angle = 0f;
+        Renderer r = t.GetComponent<Renderer>();
+        if (r == null || t.childCount > 0)
+            return false;
+        Vector3 cur = r.bounds.center;
+        float h = Height(cur.x, cur.z);
+        Vector3 n = Normal(cur.x, cur.z);
+        Quaternion q = Quaternion.FromToRotation(Vector3.up, n);
+        q.ToAngleAxis(out angle, out axis);
+        if (angle < 0.3f || axis.sqrMagnitude < 0.5f)
+            return false;
+        centre = new Vector3(cur.x, cur.y - h, cur.z);
+        // Its corners with the tilt undone
+        Quaternion back = Quaternion.Inverse(q);
+        Bounds lb = mf.sharedMesh.bounds;
+        Bounds wb = default;
+        for (int i = 0; i < 8; i++)
+        {
+            Vector3 local = new Vector3((i & 1) == 0 ? lb.min.x : lb.max.x, (i & 2) == 0 ? lb.min.y : lb.max.y, (i & 4) == 0 ? lb.min.z : lb.max.z);
+            Vector3 w = t.TransformPoint(local);
+            w = back * (w - cur) + cur;
+            if (i == 0) wb = new Bounds(w, Vector3.zero); else wb.Encapsulate(w);
+        }
+        return wb.size.y < 0.7f && Mathf.Max(wb.size.x, wb.size.z) <= 6.5f;
     }
 
     [MenuItem("Tools/Clocked In/Elevation/Raise Morgatelis")]

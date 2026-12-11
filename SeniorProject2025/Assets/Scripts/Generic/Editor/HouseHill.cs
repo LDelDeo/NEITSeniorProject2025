@@ -108,6 +108,8 @@ public static class HouseHill
         EditorSceneManager.OpenScene(MainScene, OpenSceneMode.Single);
         foreach (Camera c in Object.FindObjectsByType<Camera>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             c.enabled = false;
+        if (System.Environment.GetEnvironmentVariable("HOUSEHILL_CASINO") == "1")
+            CasinoLighting.Apply(EditorSceneManager.GetActiveScene());
         Shot("Logs/HouseHill_city.png", new Vector3(150f, 0f, -170f), 520f, 1600);
         Shot("Logs/HouseHill_mapcam.png", Vector3.zero, 0f, 1200, Object.FindObjectsByType<Camera>(FindObjectsInactive.Include, FindObjectsSortMode.None));
         string corner = System.Environment.GetEnvironmentVariable("HOUSEHILL_CORNER");
@@ -180,6 +182,77 @@ public static class HouseHill
         Object.DestroyImmediate(rt);
         Object.DestroyImmediate(go);
         Debug.Log("[HouseHill] wrote " + file);
+    }
+
+    /// <summary>Ground heights along a line (HOUSEHILL_PROBE "x0,z0,x1,z1,steps"): Logs/Probe.txt</summary>
+    public static void ProbeBatch()
+    {
+        EditorSceneManager.OpenScene(MainScene, OpenSceneMode.Single);
+        Physics.SyncTransforms();
+        string[] p = System.Environment.GetEnvironmentVariable("HOUSEHILL_PROBE").Split(',');
+        Vector2 a = new Vector2(float.Parse(p[0]), float.Parse(p[1])), b = new Vector2(float.Parse(p[2]), float.Parse(p[3]));
+        int steps = int.Parse(p[4]);
+        var sb = new StringBuilder();
+        for (int i = 0; i <= steps; i++)
+        {
+            Vector2 q = Vector2.Lerp(a, b, i / (float)steps);
+            sb.Append($"({q.x:0.0},{q.y:0.0}):");
+            foreach (RaycastHit h in Physics.RaycastAll(new Vector3(q.x, 200f, q.y), Vector3.down, 400f))
+                sb.Append($" {h.point.y:0.00}={h.collider.name}");
+            sb.AppendLine();
+        }
+        System.IO.File.WriteAllText("Logs/Probe.txt", sb.ToString());
+    }
+
+    /// <summary>The city's casino building: bounds, lights and game tables: Logs/CasinoCity.txt</summary>
+    public static void CasinoCityBatch()
+    {
+        EditorSceneManager.OpenScene(MainScene, OpenSceneMode.Single);
+        var sb = new StringBuilder();
+        GameObject casino = GameObject.Find("NewCity/Interactables/Casino");
+        if (casino != null)
+        {
+            Bounds all = default; bool any = false;
+            foreach (Renderer r in casino.GetComponentsInChildren<Renderer>())
+            { if (!any) { all = r.bounds; any = true; } else all.Encapsulate(r.bounds); }
+            sb.AppendLine("Casino bounds " + all);
+            foreach (Transform t in casino.transform)
+                sb.AppendLine("child " + t.name + " " + t.position);
+        }
+        foreach (EnterCasinoGame g in Object.FindObjectsByType<EnterCasinoGame>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            sb.AppendLine("game " + Path(g.transform) + " " + g.transform.position);
+        foreach (Light l in Object.FindObjectsByType<Light>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            if (Vector3.Distance(l.transform.position, new Vector3(-171f, 0f, -383f)) < 120f || l.type == LightType.Directional)
+                sb.AppendLine($"light {Path(l.transform)} {l.type} {l.color} int {l.intensity} range {l.range} mode {l.lightmapBakeType} pos {l.transform.position} active {l.isActiveAndEnabled}");
+        sb.AppendLine($"ambient {RenderSettings.ambientMode} {RenderSettings.ambientLight} int {RenderSettings.ambientIntensity}");
+        System.IO.File.WriteAllText("Logs/CasinoCity.txt", sb.ToString());
+    }
+
+    /// <summary>Each casino game scene through its own camera: Logs/Casino_*.png</summary>
+    public static void CasinoShotsBatch()
+    {
+        foreach (string path in new[] { "BlackJackScene", "RideTheBusScene", "RouletteScene", "SlotMachineScene" })
+        {
+            EditorSceneManager.OpenScene("Assets/Scenes/CasinoGamesScene/" + path + ".unity", OpenSceneMode.Single);
+            Camera cam = Camera.main;
+            if (cam == null) cam = Object.FindFirstObjectByType<Camera>();
+            if (cam == null) continue;
+            var rt = new RenderTexture(1600, 900, 24);
+            cam.targetTexture = rt;
+            cam.Render();
+            RenderTexture.active = rt;
+            var tex = new Texture2D(1600, 900, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, 1600, 900), 0, 0);
+            System.IO.File.WriteAllBytes("Logs/Casino_" + path + ".png", tex.EncodeToPNG());
+            RenderTexture.active = null;
+            cam.targetTexture = null;
+            var sb = new StringBuilder();
+            sb.AppendLine($"ambient {RenderSettings.ambientMode} {RenderSettings.ambientLight} sky {RenderSettings.ambientSkyColor} int {RenderSettings.ambientIntensity} skybox {(RenderSettings.skybox ? RenderSettings.skybox.name : "-")} fog {RenderSettings.fog}");
+            foreach (Light l in Object.FindObjectsByType<Light>(FindObjectsSortMode.None))
+                sb.AppendLine($"light {Path(l.transform)} {l.type} {l.color} int {l.intensity} range {l.range} shadows {l.shadows} mode {l.lightmapBakeType} pos {l.transform.position} rot {l.transform.eulerAngles}");
+            sb.AppendLine($"camera {cam.transform.position} {cam.transform.eulerAngles} clear {cam.clearFlags} bg {cam.backgroundColor}");
+            System.IO.File.WriteAllText("Logs/Casino_" + path + ".txt", sb.ToString());
+        }
     }
 
     private static Vector3 V3(string s)
