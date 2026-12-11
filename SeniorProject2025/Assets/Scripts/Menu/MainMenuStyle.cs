@@ -38,6 +38,9 @@ public class MainMenuStyle : MonoBehaviour
         yield return null;
         RestyleButtons();
         BuildSaveCard();
+        Menu menu = FindFirstObjectByType<Menu>(FindObjectsInactive.Include);
+        if (menu != null && menu.credits != null && menu.credits.GetComponent<CreditsRows>() == null)
+            menu.credits.AddComponent<CreditsRows>();
     }
 
     private static void RestyleButtons()

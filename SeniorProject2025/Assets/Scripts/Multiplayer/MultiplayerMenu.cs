@@ -305,6 +305,7 @@ public class MultiplayerMenu : MonoBehaviour
         Image bg = RuntimeUI.Panel("OfficerCard", cardCanvas.transform, right, new Vector2(-70f, -10f), new Vector2(420f, 700f), RuntimeUI.PanelColor);
         bg.rectTransform.pivot = new Vector2(1f, 0f); // bottom edge lined up with QUIT (AlignOfficerCard)
         officerCard = bg.gameObject;
+        cardGroup = officerCard.AddComponent<CanvasGroup>();
         Transform p = bg.transform;
         Vector2 top = new Vector2(0.5f, 1f);
 
@@ -338,6 +339,7 @@ public class MultiplayerMenu : MonoBehaviour
             officerCard.SetActive(show);
             if (show)
             {
+                cardShownAt = Time.unscaledTime; // slides in from the right, like the play buttons from the left
                 cardName.text = MultiplayerSession.PlayerName.ToUpperInvariant();
                 int race = Mathf.Clamp(PlayerPrefs.GetInt("LookRace", 0), 0, Races.Names.Length - 1);
                 cardInfo.text = Ranks.Name(Ranks.Current).ToUpperInvariant() + "  -  LEVEL " + Ranks.Level + "  -  " + Races.Names[race].ToUpperInvariant();
@@ -353,8 +355,15 @@ public class MultiplayerMenu : MonoBehaviour
                 DropCardPreview();
         }
         if (show)
+        {
             AlignOfficerCard();
+            float e = EaseOut((Time.unscaledTime - cardShownAt) / CardSlideSeconds);
+            RectTransform card = (RectTransform)officerCard.transform;
+            card.anchoredPosition += new Vector2(CardSlideDistance * (1f - e), 0f);
+            cardGroup.alpha = e;
+        }
         MakeRoomForCard(show);
+        SlideSaveCard();
     }
 
     // The YOUR SAVE card (MainMenuStyle) sits bottom right too: slide it left of the officer card
@@ -378,8 +387,41 @@ public class MultiplayerMenu : MonoBehaviour
             saveCardHome = saveCard.anchoredPosition;
         }
         saveCardMoved = show;
-        // Officer card: 420 wide, 70 in from the right edge; save card: 400 wide, centred on its position
-        saveCard.anchoredPosition = show ? new Vector2(-70f - 420f - 20f - 200f, saveCardHome.y) : saveCardHome;
+        // Officer card: 420 wide, 70 in from the right edge; save card: 400 wide, centred on its position.
+        // After PLAY it slides in from the right just behind the officer card; on BACK it glides home.
+        Vector2 target = show ? new Vector2(-70f - 420f - 20f - 200f, saveCardHome.y) : saveCardHome;
+        saveFrom = show ? new Vector2(saveCardHome.x + CardSlideDistance + 500f, saveCardHome.y) : saveCard.anchoredPosition;
+        saveTo = target;
+        saveSlideStart = Time.unscaledTime + (show ? 0.12f : 0f);
+        saveSlideFades = show;
+        saveSliding = true;
+        if (saveGroup == null)
+            saveGroup = saveCard.GetComponentInParent<CanvasGroup>();
+        SlideSaveCard();
+    }
+
+    private CanvasGroup cardGroup, saveGroup;
+    private float cardShownAt, saveSlideStart;
+    private Vector2 saveFrom, saveTo;
+    private bool saveSliding, saveSlideFades;
+    private const float CardSlideSeconds = 0.75f, CardSlideDistance = 520f;
+
+    private static float EaseOut(float t)
+    {
+        t = Mathf.Clamp01(t);
+        return 1f - Mathf.Pow(1f - t, 3f);
+    }
+
+    private void SlideSaveCard()
+    {
+        if (!saveSliding || saveCard == null)
+            return;
+        float e = EaseOut((Time.unscaledTime - saveSlideStart) / CardSlideSeconds);
+        saveCard.anchoredPosition = Vector2.LerpUnclamped(saveFrom, saveTo, e);
+        if (saveGroup != null)
+            saveGroup.alpha = saveSlideFades ? e : 1f;
+        if (e >= 1f)
+            saveSliding = false;
     }
 
     // The card's bottom sits level with the bottom of the play screen's lowest button (BACK),
