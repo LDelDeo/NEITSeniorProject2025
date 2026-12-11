@@ -61,6 +61,7 @@ public static class Station
             return false;
         int next = Level + 1;
         data.SpendCredits(CostOf(next));
+        Juice.Purchase();
 
         // A teammate: pay here, the host's game raises the squad's station (and refunds if someone
         // else beat you to it)

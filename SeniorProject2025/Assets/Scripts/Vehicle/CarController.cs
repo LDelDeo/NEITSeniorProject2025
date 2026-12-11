@@ -104,8 +104,27 @@ public class CarController : MonoBehaviour
         if (rearLeftWheelCollider != null) rearLeftWheelCollider.motorTorque = 0f;
         if (rearRightWheelCollider != null) rearRightWheelCollider.motorTorque = 0f;
         boosting = false;
+        if (boostAudio != null) boostAudio.Stop();
         if (boostBar != null) boostBar.SetActive(false);
         FlushDriveDistance();
+    }
+
+    // Paused (single player stops the clock): the engine and boost go quiet until you're back
+    private bool soundPaused;
+
+    private void Update()
+    {
+        bool paused = Time.timeScale == 0f;
+        if (paused == soundPaused)
+            return;
+        soundPaused = paused;
+        foreach (AudioSource a in new[] { engineAudioSource, boostAudio })
+        {
+            if (a == null)
+                continue;
+            if (paused) a.Pause();
+            else a.UnPause();
+        }
     }
 
     // ---------------------------------------------------------------- Boost (Sprint key, Shift / L3)
@@ -118,6 +137,39 @@ public class CarController : MonoBehaviour
     private float boostFuel = 1f;
     private float lastBoostTime = -10f;
     private bool boosting;
+    private bool boostLocked; // ran dry: no boost until the bar is full again
+
+    // Boost sound: Resources/SFX/Boost if there is one (a whoosh, played once), otherwise the engine
+    // clip an octave up, layered on top while the boost lasts
+    private AudioSource boostAudio;
+    private bool boostClipIsOwn;
+
+    private void BoostSound(bool on)
+    {
+        if (boostAudio == null)
+        {
+            AudioClip own = Resources.Load<AudioClip>("SFX/Boost");
+            AudioClip clip = own != null ? own : engineAudioSource != null ? engineAudioSource.clip : null;
+            if (clip == null)
+                return;
+            boostClipIsOwn = own != null;
+            boostAudio = gameObject.AddComponent<AudioSource>();
+            boostAudio.playOnAwake = false;
+            boostAudio.clip = clip;
+            boostAudio.loop = !boostClipIsOwn;
+            boostAudio.pitch = boostClipIsOwn ? 1f : 1.9f;
+            boostAudio.volume = boostClipIsOwn ? 0.9f : 0.35f;
+            if (engineAudioSource != null)
+            {
+                boostAudio.outputAudioMixerGroup = engineAudioSource.outputAudioMixerGroup;
+                boostAudio.spatialBlend = engineAudioSource.spatialBlend;
+            }
+        }
+        if (on)
+            boostAudio.Play();
+        else if (!boostClipIsOwn)
+            boostAudio.Stop();
+    }
     private float[] exhaustRates;
     public bool IsBoosting => boosting;
 
@@ -128,11 +180,18 @@ public class CarController : MonoBehaviour
     private void UpdateBoost()
     {
         bool wants = !held && !ChatBox.IsTyping && verticalInput > 0.1f && !isBreaking && GameInput.Held(GameAction.Sprint);
-        // Empty tank: wait for a bit of fuel before boosting again (no stutter at empty)
-        boosting = wants && (boosting ? boostFuel > 0f : boostFuel > 0.15f);
+        // Run the tank dry and it locks until it has refilled all the way
+        if (boostFuel >= 1f)
+            boostLocked = false;
+        bool wasBoosting = boosting;
+        boosting = wants && !boostLocked && boostFuel > 0f;
+        if (boosting != wasBoosting)
+            BoostSound(boosting);
         if (boosting)
         {
             boostFuel = Mathf.Max(0f, boostFuel - Time.fixedDeltaTime / BoostSeconds);
+            if (boostFuel <= 0f)
+                boostLocked = true;
             lastBoostTime = Time.time;
             // The car model faces backwards: forward is -transform.forward
             Vector3 drive = -transform.forward;
@@ -182,7 +241,7 @@ public class CarController : MonoBehaviour
         }
         boostBar.SetActive(true);
         boostFill.rectTransform.sizeDelta = new Vector2(BoostBarWidth * boostFuel, 6f);
-        boostFill.color = boosting ? new Color(1f, 0.75f, 0.25f) : boostFuel < 0.15f ? new Color(1f, 0.4f, 0.35f) : new Color(0.35f, 0.75f, 1f);
+        boostFill.color = boosting ? new Color(1f, 0.75f, 0.25f) : boostLocked ? new Color(1f, 0.4f, 0.35f) : new Color(0.35f, 0.75f, 1f);
     }
 
     private void FixedUpdate()

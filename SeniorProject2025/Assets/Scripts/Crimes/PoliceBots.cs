@@ -150,6 +150,7 @@ public static class PoliceBots
         GameSave.SetInt("PoliceBotDuty" + tier, 1);
         GameSave.SetInt("Credits", data.credits);
         GameSave.Save();
+        Juice.Purchase();
         SyncLocal();
         return true;
     }

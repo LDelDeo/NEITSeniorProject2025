@@ -141,16 +141,51 @@ public class CarJuice : MonoBehaviour
     {
         if (car == null || !car.isInCar)
             return;
-        float hit = c.relativeVelocity.magnitude;
-        if (hit < 5f || Time.time - lastCrash < 0.25f)
+        // Hitting people is its own thing (ragdoll); everything else solid is a crash
+        if (c.collider != null && c.collider.isTrigger)
             return;
-        lastCrash = Time.time;
-        float k = Mathf.Clamp01((hit - 5f) / 15f);
-
+        float hit = c.relativeVelocity.magnitude;
         if (c.contactCount > 0)
         {
+            // Only the push along the contact counts, so scraping along a wall isn't a crash every frame
             ContactPoint p = c.GetContact(0);
-            sparks.transform.SetPositionAndRotation(p.point, Quaternion.LookRotation(p.normal));
+            hit = Mathf.Max(Mathf.Abs(Vector3.Dot(c.relativeVelocity, p.normal)), hit * 0.5f);
+            Crash(hit, p.point, p.normal);
+        }
+        else
+            Crash(hit, transform.position, -transform.forward);
+    }
+
+    // Also a crash when the car suddenly loses a lot of speed in one physics step, in case a hit
+    // never reports a collision here (a kinematic traffic car, a collider on another body)
+    private float lastSpeed;
+    private Vector3 lastPos;
+
+    private void FixedUpdate()
+    {
+        if (rb == null)
+            return;
+        float speed = rb.linearVelocity.magnitude;
+        float lost = lastSpeed - speed;
+        // A respawn or flip-over moves the car and zeroes its speed: not a crash
+        bool teleported = (rb.position - lastPos).sqrMagnitude > Mathf.Pow(lastSpeed * Time.fixedDeltaTime * 3f + 1f, 2f);
+        lastSpeed = speed;
+        lastPos = rb.position;
+        if (car != null && car.isInCar && !rb.isKinematic && !teleported && lost > 4f)
+            Crash(lost + 1f, transform.position + rb.linearVelocity.normalized * 2f, -rb.linearVelocity.normalized);
+    }
+
+    private const float CrashFrom = 3.5f; // m/s of impact
+
+    private void Crash(float hit, Vector3 point, Vector3 normal)
+    {
+        if (hit < CrashFrom || Time.time - lastCrash < 0.35f)
+            return;
+        lastCrash = Time.time;
+        float k = Mathf.Clamp01((hit - CrashFrom) / 15f);
+        if (sparks != null && normal.sqrMagnitude > 0.01f)
+        {
+            sparks.transform.SetPositionAndRotation(point, Quaternion.LookRotation(normal));
             sparks.Emit(Mathf.RoundToInt(Mathf.Lerp(10f, 45f, k)));
         }
         Juice.Crash(k);

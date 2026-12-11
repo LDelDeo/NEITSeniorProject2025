@@ -214,7 +214,9 @@ public class PursuitCrime : MonoBehaviour
         go.transform.SetParent(transform, true);
 
         SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
-        sr.sprite = sprite.sprite;
+        // The car icon art is black, which no tint can turn red or blue: use the white copy
+        Sprite white = Resources.Load<Sprite>("MapIcons/CarIconWhite");
+        sr.sprite = white != null ? white : sprite.sprite;
         sr.sharedMaterial = sprite.sharedMaterial;
         sr.sortingLayerID = sprite.sortingLayerID;
         sr.sortingOrder = sprite.sortingOrder + 1; // over your own car's icon when they overlap

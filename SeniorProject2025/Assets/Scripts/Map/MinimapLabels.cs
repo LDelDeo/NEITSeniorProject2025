@@ -16,6 +16,10 @@ public class MinimapLabels : MonoBehaviour
 
     private readonly List<Transform> labels = new List<Transform>();
     private readonly List<Vector3> sizes = new List<Vector3>();
+    // Icons that are children of a label (the station badge under "Police Station"): shrinking the
+    // label pulled them toward its centre, so on the minimap they sat in the wrong place. They're
+    // counter-scaled so they keep their real spot and size.
+    private readonly List<(Transform t, Vector3 pos, Vector3 scale)> icons = new List<(Transform, Vector3, Vector3)>();
     private Camera minimapCam;
     private bool shrunk;
 
@@ -41,6 +45,8 @@ public class MinimapLabels : MonoBehaviour
                 continue;
             labels.Add(t.transform);
             sizes.Add(t.transform.localScale);
+            foreach (Transform child in t.transform)
+                icons.Add((child, child.localPosition, child.localScale));
         }
         Debug.Log("[MinimapLabels] shrinking " + labels.Count + " map names on the minimap");
     }
@@ -76,6 +82,12 @@ public class MinimapLabels : MonoBehaviour
         for (int i = 0; i < labels.Count; i++)
             if (labels[i] != null)
                 labels[i].localScale = sizes[i] * Shrink;
+        foreach (var icon in icons)
+            if (icon.t != null)
+            {
+                icon.t.localPosition = icon.pos / Shrink;
+                icon.t.localScale = icon.scale / Shrink;
+            }
         shrunk = true;
     }
 
@@ -92,6 +104,12 @@ public class MinimapLabels : MonoBehaviour
         for (int i = 0; i < labels.Count; i++)
             if (labels[i] != null)
                 labels[i].localScale = sizes[i];
+        foreach (var icon in icons)
+            if (icon.t != null)
+            {
+                icon.t.localPosition = icon.pos;
+                icon.t.localScale = icon.scale;
+            }
         shrunk = false;
     }
 }

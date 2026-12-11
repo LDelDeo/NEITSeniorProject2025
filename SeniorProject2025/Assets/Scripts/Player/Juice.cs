@@ -140,7 +140,66 @@ public class Juice : MonoBehaviour
         j.Play(incorrect ? j.botchedClip : j.clearedClip, incorrect ? 0.7f : 0.8f, 1f);
     }
 
+    /// <summary>The baton connects: a meaty smack (Resources/SFX/BatonHit, BatonHit2, BatonHit3 if
+    /// they exist, otherwise one made in code), heavier on a takedown.</summary>
+    public static void BatonHit(bool takedown)
+    {
+        Juice j = Ensure();
+        if (j.batonClips == null)
+        {
+            var own = new List<AudioClip>();
+            foreach (string n in new[] { "SFX/BatonHit", "SFX/BatonHit2", "SFX/BatonHit3" })
+            {
+                AudioClip c = Resources.Load<AudioClip>(n);
+                if (c != null) own.Add(c);
+            }
+            j.batonClips = own.Count > 0 ? own.ToArray() : new[] { j.smackClip };
+        }
+        AudioClip clip = j.batonClips[Random.Range(0, j.batonClips.Length)];
+        j.Play(clip, takedown ? 1f : 0.85f, Random.Range(0.9f, 1.08f) * (takedown ? 0.9f : 1f));
+        if (takedown)
+            j.Play(j.thudClip, 0.6f, 0.8f);
+    }
+
+    /// <summary>LEVEL UP: the level-up sting (once, even if the results card and the HUD both call it).</summary>
+    public static void LevelUp()
+    {
+        Juice j = Ensure();
+        if (Time.unscaledTime - j.lastLevelUp < 8f)
+            return;
+        j.lastLevelUp = Time.unscaledTime;
+        j.Play(MultiplayerUIStyle.Current.resultsLevelUp, 0.9f, 1f);
+    }
+
+    /// <summary>Something bought or upgraded: the register sound.</summary>
+    public static void Purchase()
+    {
+        Juice j = Ensure();
+        MultiplayerUIStyle st = MultiplayerUIStyle.Current;
+        j.Play(st.resultsCash != null ? st.resultsCash : st.cashPickupSound, 0.9f, 1f);
+    }
+
+    /// <summary>A briefing prompt pops up (Resources/SFX/TutorialPop if it exists).</summary>
+    public static void TutorialPop()
+    {
+        Juice j = Ensure();
+        AudioClip own = Resources.Load<AudioClip>("SFX/TutorialPop");
+        j.Play(own != null ? own : j.popClip, 0.6f, 1f);
+    }
+
+    /// <summary>A briefing step is done (Resources/SFX/TutorialDone if it exists).</summary>
+    public static void TutorialDone()
+    {
+        Juice j = Ensure();
+        AudioClip own = Resources.Load<AudioClip>("SFX/TutorialDone");
+        j.Play(own != null ? own : j.doneClip, 0.7f, 1f);
+    }
+
     // ---------------------------------------------------------------- Setup
+
+    private AudioClip[] batonClips;
+    private AudioClip smackClip, popClip, doneClip;
+    private float lastLevelUp = -99f;
 
     private const float ChainSeconds = 8f;
     private static readonly Color Red = new Color(1f, 0.2f, 0.15f);
@@ -192,6 +251,7 @@ public class Juice : MonoBehaviour
         source.playOnAwake = false;
         source.spatialBlend = 0f;
         source.ignoreListenerPause = false;
+        source.priority = 16; // feedback sounds win a voice over the city's background sounds
         MakeSounds();
     }
 
@@ -209,6 +269,7 @@ public class Juice : MonoBehaviour
         s.playOnAwake = false;
         s.spatialBlend = 0f;
         s.outputAudioMixerGroup = source.outputAudioMixerGroup;
+        s.priority = source.priority;
         s.pitch = pitch;
         s.volume = volume;
         s.clip = clip;
@@ -491,6 +552,36 @@ public class Juice : MonoBehaviour
 
         // Crash crunch: the recorded car crash (Resources/SFX)
         crashClip = Resources.Load<AudioClip>("SFX/CarCrash");
+
+        // Baton smack: a sharp slap of noise on top of a low body thump
+        smackClip = Make("BatonSmack", 0.3f, rate, (t, i) =>
+        {
+            float slap = t < 0.03f ? Noise() * (1f - t / 0.03f) : 0f;
+            float body = Mathf.Sin(2f * Mathf.PI * (110f * t - 90f * t * t)) * Mathf.Exp(-t * 18f);
+            return slap * 0.8f + body * 0.9f;
+        }, lowNoise: 0.6f, noiseDecay: 30f, rng: rng);
+
+        // Briefing prompt: a soft rising two-note pop
+        popClip = Make("TutorialPop", 0.25f, rate, (t, i) =>
+        {
+            float n1 = Mathf.Sin(2f * Mathf.PI * 660f * t) * Mathf.Exp(-t * 18f);
+            float t2 = t - 0.06f;
+            float n2 = t2 > 0f ? Mathf.Sin(2f * Mathf.PI * 990f * t2) * Mathf.Exp(-t2 * 16f) : 0f;
+            return (n1 + n2) * 0.4f;
+        });
+
+        // Briefing step done: a bright major triad, quick up
+        doneClip = Make("TutorialDone", 0.6f, rate, (t, i) =>
+        {
+            float v = 0f;
+            float[] f = { 784f, 988f, 1175f };
+            for (int k = 0; k < f.Length; k++)
+            {
+                float tk = t - k * 0.05f;
+                if (tk > 0f) v += Mathf.Sin(2f * Mathf.PI * f[k] * tk) * Mathf.Exp(-tk * 6f);
+            }
+            return v * 0.3f;
+        });
 
         // Crime cleared: a quick rising arpeggio that lands on a held chord, with a radio blip in front
         float[] notes = { 784f, 988f, 1175f, 1568f };    // G5 B5 D6 G6

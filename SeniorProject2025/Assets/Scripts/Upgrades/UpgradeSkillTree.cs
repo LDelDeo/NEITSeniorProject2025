@@ -356,6 +356,7 @@ public class UpgradeSkillTree : MonoBehaviour
         }
         if (Level(b) == level)
             return; // didn't go through
+        Juice.Purchase();
 
         Node bought = nodes[(int)b, next];
         bought.punch = 1f;

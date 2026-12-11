@@ -66,6 +66,7 @@ public class CrimeStoppedCard : MonoBehaviour
         audioSource = gameObject.AddComponent<AudioSource>();
         audioSource.playOnAwake = false;
         audioSource.ignoreListenerPause = true;
+        audioSource.priority = 16;
 
         // Soft dim behind, so the card reads over the city
         Image dim = RuntimeUI.Panel("Dim", canvas.transform, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, new Color(0f, 0f, 0f, 0.35f));
@@ -220,6 +221,7 @@ public class CrimeStoppedCard : MonoBehaviour
         go.transform.SetParent(transform, false);
         AudioSource a = go.AddComponent<AudioSource>();
         a.ignoreListenerPause = true;
+        a.priority = 16;
         a.clip = clip;
         a.volume = volume;
         a.pitch = pitch;
@@ -237,24 +239,24 @@ public class CrimeStoppedCard : MonoBehaviour
         if (xpK > 0f && !xpStarted)
         {
             xpStarted = true;
-            Play(st.resultsXP, 0.6f);
+            Play(st.resultsXP, 1f);
         }
         int xt = Mathf.FloorToInt(xpK * 12f);
         if (xpK > 0f && xpK < 1f && xt != lastXPTick)
         {
             lastXPTick = xt;
-            Play(st.resultsTick, 0.35f, 1f + xpK * 0.8f);
+            Play(st.resultsTick, 0.7f, 1f + xpK * 0.8f);
         }
         int ct = Mathf.FloorToInt(crK * 12f);
         if (!info.creditsDropped && crK > 0f && crK < 1f && ct != lastCreditTick)
         {
             lastCreditTick = ct;
-            Play(st.resultsTick, 0.35f, 1.2f + crK * 0.8f);
+            Play(st.cashPickupSound != null ? st.cashPickupSound : st.resultsTick, 0.45f, 1.1f + crK * 0.5f); // coins, climbing
         }
         if (crK >= 1f && !cashLanded)
         {
             cashLanded = true;
-            Play(st.resultsCash, 0.8f);
+            Play(st.resultsCash, 1f);
             creditsValue.rectTransform.localScale = Vector3.one * 1.3f;
         }
         creditsValue.rectTransform.localScale = Vector3.Lerp(creditsValue.rectTransform.localScale, Vector3.one, 1f - Mathf.Exp(-10f * Time.unscaledDeltaTime));
@@ -310,6 +312,7 @@ public class CrimeStoppedCard : MonoBehaviour
 
     // The bar fills from your old XP to your new XP, rolling over (LEVEL UP!) for each level gained
     private int shownLevel = -1;
+    private int lastBarTick = -1;
 
     private void AnimateXP()
     {
@@ -325,6 +328,13 @@ public class CrimeStoppedCard : MonoBehaviour
         float from = seg == 0 ? info.oldXP : 0f;
         float to = seg < levelsUp ? max : info.newXP;
         SetBar(Mathf.Lerp(from, to, 1f - Mathf.Pow(1f - k, 2f)), max);
+        // The bar ticks as it fills, climbing in pitch
+        int barTick = seg * 10 + Mathf.FloorToInt(k * 10f);
+        if (k < 1f && barTick != lastBarTick && to > from)
+        {
+            lastBarTick = barTick;
+            Play(MultiplayerUIStyle.Current.resultsTick, 0.5f, 0.9f + k * 0.7f);
+        }
 
         if (level != shownLevel)
         {
@@ -332,7 +342,7 @@ public class CrimeStoppedCard : MonoBehaviour
             {
                 levelUp.text = "LEVEL UP!";
                 levelUp.rectTransform.localScale = Vector3.one * 1.4f;
-                Play(MultiplayerUIStyle.Current.resultsLevelUp != null ? MultiplayerUIStyle.Current.resultsLevelUp : info.levelUp, 0.9f);
+                Juice.LevelUp();
             }
             shownLevel = level;
             levelText.text = "LEVEL " + level;

@@ -46,6 +46,18 @@ public class FirstShift : MonoBehaviour
     // Gear step: tried both weapons?
     private bool sawGun, sawBaton;
 
+    // Finishing a step: green and a chime for a moment before the next
+    private bool doneLatched, completing;
+    private float completeAge;
+    private const float CompleteHold = 1.3f;
+
+    // How long a card stays up at least, so it can be read (about 16 characters a second)
+    private float ReadSeconds()
+    {
+        int chars = title.text.Length + body.text.Length + tip.text.Length;
+        return Mathf.Clamp(chars / 16f, 5f, 14f);
+    }
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Init()
     {
@@ -200,7 +212,7 @@ public class FirstShift : MonoBehaviour
         calloutTitle.text = text.ToUpperInvariant();
         calloutKicker.text = kicker;
         calloutAge = 0f;
-        Juice.Objective();
+        Juice.TutorialPop();
     }
 
     private void Advance()
@@ -210,7 +222,7 @@ public class FirstShift : MonoBehaviour
         scripted = null;
         GameSave.SetInt(StepKey, step >= Step.Finished ? Done : (int)step);
         GameSave.Save();
-        doneFlash = 1f;
+        doneFlash = 0f; // the green was on the finished card; the new one starts gold
         Show();
     }
 
@@ -286,11 +298,11 @@ public class FirstShift : MonoBehaviour
     private void Update()
     {
         if (canvas == null) return;
-        stepAge += Time.deltaTime;
-
         bool busy = PauseMenu.IsPausedNow || CrimeStoppedCard.AnyOpen || ProgressScreen.IsOpen || OfficersScreen.IsOpen
                     || StationScreen.IsOpen || SettingsScreen.BlocksEscape || OnlineOverlay.IsOpen
-                    || (LocalPlayer.Map != null && LocalPlayer.Map.isMapOpen && step != Step.GoToCrime && step != Step.Heat);
+                    || (LocalPlayer.Map != null && LocalPlayer.Map.isMapOpen);
+        if (!busy)
+            stepAge += Time.deltaTime; // time behind the map or a menu doesn't count as reading
         group.alpha = Mathf.MoveTowards(group.alpha, busy || LocalPlayer.Transform == null ? 0f : 1f, Time.unscaledDeltaTime * 5f);
 
         // Slides in from the right the first time
@@ -299,7 +311,7 @@ public class FirstShift : MonoBehaviour
         card.anchoredPosition = new Vector2(-24f + ease * (CardW + 60f), 110f);
 
         // A short green flash when a step ticks off, then the new step pulses gold for a few seconds
-        doneFlash = Mathf.MoveTowards(doneFlash, 0f, Time.unscaledDeltaTime * 2f);
+        doneFlash = completing ? 1f : Mathf.MoveTowards(doneFlash, 0f, Time.unscaledDeltaTime * 4f);
         float pulse = stepAge < 5f ? 0.5f + 0.5f * Mathf.Sin(stepAge * 8f) : 0f;
         card.localScale = Vector3.one * (1f + 0.06f * doneFlash + 0.02f * pulse);
         stripe.color = Color.Lerp(Gold, Green, doneFlash);
@@ -314,8 +326,32 @@ public class FirstShift : MonoBehaviour
         calloutGroup.alpha = busy ? 0f : Mathf.Min(inK, outK);
         callout.localScale = Vector3.one * Mathf.Lerp(1.25f, 1f, inK);
 
-        if (stepAge < 0.6f) return; // let the new step be read first
-        if (Complete())
+        // Done: the card turns green with a chime and holds a moment, then the next one pops up in gold
+        if (completing)
+        {
+            if (busy) return;
+            completeAge += Time.unscaledDeltaTime;
+            if (completeAge < CompleteHold) return;
+            completing = false;
+            doneLatched = false;
+            doneFlash = 0f;
+        }
+        else
+        {
+            // Remember the moment a step is done, but give the card time to be read first
+            if (stepAge > 0.6f && !doneLatched && Complete())
+                doneLatched = true;
+            if (!doneLatched || stepAge < ReadSeconds() || busy)
+                return;
+            if (step < Step.Finished)
+            {
+                completing = true;
+                completeAge = 0f;
+                counter.text = "DONE";
+                Juice.TutorialDone();
+                return;
+            }
+        }
         {
             if (step >= Step.Finished)
             {

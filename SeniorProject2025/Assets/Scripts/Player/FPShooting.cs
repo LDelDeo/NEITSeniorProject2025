@@ -759,6 +759,7 @@ public class FPShooting : MonoBehaviour
         if (hitmarkerRoutine != null)
             StopCoroutine(hitmarkerRoutine);
         CountHit();
+        if (currentWeapon == WeaponType.Melee) Juice.BatonHit(false);
 
         // A small X at the crosshair (yellow on a headshot); baton hits and headshots freeze a few frames
         Juice.Hit(markerHeadshot, false, null);
@@ -779,6 +780,7 @@ public class FPShooting : MonoBehaviour
             hitmarkerImage.enabled = false;
         }
         CountHit();
+        if (currentWeapon == WeaponType.Melee) Juice.BatonHit(true);
         if (hittingCivilian)
             ShiftStats.Civilians++;
         else

@@ -626,7 +626,10 @@ public class HudTheme : MonoBehaviour
             delay += 0.25f;
         }
         if (data != null && seenLevel > 0 && data.level > seenLevel)
-            AddPop("LEVEL UP!", Gold, new Vector2(Pad + 46f, -Pad - 60f), delay, 34f);
+            {
+                AddPop("LEVEL UP!", Gold, new Vector2(Pad + 46f, -Pad - 60f), delay, 34f);
+                Juice.LevelUp();
+            }
         seenXP = ShiftStats.XP;
         seenCredits = ShiftStats.Credits;
         if (data != null) seenLevel = data.level;
