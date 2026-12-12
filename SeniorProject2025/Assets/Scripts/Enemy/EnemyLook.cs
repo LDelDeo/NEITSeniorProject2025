@@ -27,7 +27,12 @@ public class EnemyLook : MonoBehaviour
     private void Start()
     {
         Vector3 p = transform.position;
-        int seed = Mathf.RoundToInt(p.x * 3f) * 73856093 ^ Mathf.RoundToInt(p.z * 3f) * 19349663 ^ name.Length;
+        int seed = Mathf.RoundToInt(p.x * 3f) * 73856093 ^ Mathf.RoundToInt(p.z * 3f) * 19349663 ^ StableHash(name);
+        // Two people starting on the same spot (a respawn point, a route's start) got the same seed and
+        // walked around in the same clothes side by side: each later one on that spot rolls differently
+        seedUses.TryGetValue(seed, out int uses);
+        seedUses[seed] = uses + 1;
+        seed ^= uses * unchecked((int)2654435761u);
         var rng = new System.Random(seed);
         // Any colour, not a short list, so no two in a crew match
         Color shirt = Color.HSVToRGB((float)rng.NextDouble(), 0.35f + 0.5f * (float)rng.NextDouble(), 0.3f + 0.6f * (float)rng.NextDouble());
@@ -79,6 +84,19 @@ public class EnemyLook : MonoBehaviour
             StartCoroutine(AddEyesSoon());
     }
 
+    private static readonly System.Collections.Generic.Dictionary<int, int> seedUses = new System.Collections.Generic.Dictionary<int, int>();
+
+    // The same on every machine (string.GetHashCode isn't guaranteed to be)
+    private static int StableHash(string s)
+    {
+        unchecked
+        {
+            int h = 23;
+            foreach (char c in s) h = h * 31 + c;
+            return h;
+        }
+    }
+
     // How a model was split, to do the next one of it the same way
     private class Layout
     {
@@ -91,7 +109,7 @@ public class EnemyLook : MonoBehaviour
     private static readonly Dictionary<Mesh, Layout> splits = new Dictionary<Mesh, Layout>();
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetSplits() => splits.Clear();
+    private static void ResetSplits() { splits.Clear(); seedUses.Clear(); }
 
     private static Layout Remember(ClothesSplitter.Result found, Material[] mats, Material[] final, Mesh mesh)
     {

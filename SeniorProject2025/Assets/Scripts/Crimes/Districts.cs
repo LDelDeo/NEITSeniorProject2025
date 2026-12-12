@@ -251,6 +251,20 @@ public static class Districts
         }
     }
 
+    /// <summary>Testing (dev console): every district open and Cleaned Up, with its bonus.</summary>
+    public static void DebugCleanAll()
+    {
+        if (CrimeNet.IsClient) return;
+        Load();
+        for (int d = 0; d < Count; d++)
+        {
+            unlocked[d] = true;
+            SetHeat(d, 0f);
+        }
+        dirty = true;
+        SaveNow();
+    }
+
     // ---------------------------------------------------------------- Ticking (host)
 
     private static bool dirty;

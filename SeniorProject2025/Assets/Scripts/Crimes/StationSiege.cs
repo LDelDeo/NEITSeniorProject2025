@@ -241,6 +241,20 @@ public class StationSiege : MonoBehaviour
         hud.raycastTarget = false;
     }
 
+    /// <summary>Testing (dev console): start the Final Stand now, wherever you are.</summary>
+    public static bool DebugStart()
+    {
+        CrimeSpawner spawner = CrimeSpawner.Instance;
+        if (CrimeNet.IsClient || AnyActive || spawner == null)
+            return false;
+        int seed = Random.Range(1, int.MaxValue);
+        GameObject siege = Build(seed, spawner);
+        if (siege == null)
+            return false;
+        CrimeNet.HostSpawned(siege, Key, seed);
+        return true;
+    }
+
     // ---------------------------------------------------------------- Starting it (host / single player)
 
     /// <summary>Watches for the finale to be ready and starts it when you walk up to the station.</summary>
