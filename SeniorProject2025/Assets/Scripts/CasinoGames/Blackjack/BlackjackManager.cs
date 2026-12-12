@@ -142,7 +142,7 @@ public class BlackjackManager : MonoBehaviour
             // If the dealer also has blackjack it's a push
             bool dealerAlsoHas21 = Mathf.Min(dealerHand[0].value, 10) + Mathf.Min(hiddenDealerCard.value, 10) == 11 &&
                                    (dealerHand[0].value == 1 || hiddenDealerCard.value == 1);
-            yield return StartCoroutine(EndGame(!dealerAlsoHas21, tie: dealerAlsoHas21));
+            yield return StartCoroutine(EndGame(!dealerAlsoHas21, tie: dealerAlsoHas21, natural: true));
             yield break;
         }
 
@@ -212,7 +212,7 @@ public class BlackjackManager : MonoBehaviour
         UpdateCreditsUI();
     }
 
-    IEnumerator EndGame(bool playerWon, bool tie = false)
+    IEnumerator EndGame(bool playerWon, bool tie = false, bool natural = false)
     {
         gameOver = true;
         DisableMainButtons();
@@ -223,6 +223,15 @@ public class BlackjackManager : MonoBehaviour
         {
             resultText.text = "It's a tie! Bet returned.";
             playerData.AddCredits(currentBet);
+        }
+        else if (playerWon && natural)
+        {
+            // Blackjack (21 on the first two cards) pays 3:2: your bet back plus one and a half times it
+            int paid = currentBet + Mathf.FloorToInt(currentBet * 1.5f);
+            resultText.text = "BLACKJACK! Pays 3:2  +" + paid;
+            playerData.AddCredits(paid);
+            audioSource.PlayOneShot(winMoneySFX);
+            audioSource.PlayOneShot(placeBetSFX);
         }
         else if (playerWon)
         {

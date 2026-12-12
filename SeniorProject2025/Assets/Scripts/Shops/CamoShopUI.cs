@@ -104,11 +104,63 @@ public class CamoShopUI : MonoBehaviour
         shop = TechShop.Create(gameObject, "ARMORY", "WEAPON CAMO", CamoColor,
             () => playerData.credits, amount => playerData.SpendCredits(amount), ExitCamoShop,
             () => "LEVEL " + playerLevel);
-        shop.AddTab("CAMOS", "One finish for your pistol and baton.", CamoColor, items);
-        shop.AddTab("SHIELDS", "The glow of your riot shield. Teammates see it too.", ShieldColor, ShieldItems());
+        shop.AddTab("CAMOS", "One finish for your pistol and baton.", CamoColor, items, () => ShowShield(false));
+        shop.AddTab("SHIELDS", "The glow of your riot shield. Teammates see it too.", ShieldColor, ShieldItems(), () => ShowShield(true));
     }
 
     private static readonly Color ShieldColor = new Color(0.35f, 0.65f, 1f);
+
+    // The SHIELDS tab swaps the pistol and baton on the pedestal for a demo riot shield wearing the colour
+    private GameObject demoShield;
+
+    private void ShowShield(bool on)
+    {
+        if (on && demoShield == null)
+            BuildDemoShield();
+        if (demoShield != null)
+        {
+            demoShield.SetActive(on);
+            if (on) ShieldColors.Apply(demoShield, ShieldColors.Selected);
+        }
+        bool weapons = !on || demoShield == null;
+        if (showcaseGunRenderers != null)
+            foreach (MeshRenderer r in showcaseGunRenderers)
+                if (r != null) r.enabled = weapons;
+        if (showcaseBaton != null)
+            showcaseBaton.SetActive(weapons);
+    }
+
+    private void BuildDemoShield()
+    {
+        GameObject prefab = Resources.Load<GameObject>("ShieldDemo");
+        if (prefab == null || !gunMeasured)
+            return;
+        var holder = new GameObject("ShieldHolder");
+        holder.SetActive(false);
+        GameObject copy = Instantiate(prefab, holder.transform);
+        foreach (Animator a in copy.GetComponentsInChildren<Animator>(true)) DestroyImmediate(a); // its open/close animation would shrink it away
+        copy.transform.SetParent(null, false);
+        Destroy(holder);
+        copy.name = "DemoShield";
+        int layer = showcaseGunRenderers != null && showcaseGunRenderers.Count > 0 && showcaseGunRenderers[0] != null ? showcaseGunRenderers[0].gameObject.layer : 0;
+        foreach (Transform t in copy.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = layer;
+        foreach (Renderer r in copy.GetComponentsInChildren<Renderer>(true)) r.enabled = true;
+
+        // Stood up where the gun is, as tall as the pistol and baton together, facing the camera
+        float tall = Mathf.Max(gunBounds.size.x, gunBounds.size.y, gunBounds.size.z) * 1.5f;
+        copy.transform.localScale = new Vector3(tall * 0.75f, tall, 1f);
+        copy.transform.position = gunBounds.center;
+        Camera cam = Camera.main;
+        if (cam != null)
+        {
+            Vector3 toCam = cam.transform.position - gunBounds.center;
+            toCam.y = 0f;
+            if (toCam.sqrMagnitude > 0.0001f)
+                copy.transform.rotation = Quaternion.LookRotation(-toCam.normalized, Vector3.up); // a quad shows its face along -forward
+        }
+        copy.SetActive(true);
+        demoShield = copy;
+    }
 
     private List<TechShop.Item> ShieldItems()
     {
@@ -129,7 +181,8 @@ public class CamoShopUI : MonoBehaviour
                 lockReason = () => playerLevel >= requiredLevel ? null : "Reach level " + requiredLevel,
                 unlockProgress = () => playerLevel / (float)Mathf.Max(1, requiredLevel),
                 onBought = () => GameSave.SetInt(key, 1),
-                onEquip = () => GameSave.SetInt(ShieldColors.SelectedKey, index),
+                onEquip = () => { GameSave.SetInt(ShieldColors.SelectedKey, index); ShieldColors.Apply(demoShield, index); },
+                onPreview = () => ShieldColors.Apply(demoShield, index),
             });
         }
         return items;

@@ -199,6 +199,8 @@ public class TechShop : MonoBehaviour
         audioSource = gameObject.AddComponent<AudioSource>();
         audioSource.playOnAwake = false;
         audioSource.ignoreListenerPause = true;
+        audioSource.priority = 0; // never the voice dropped when the scene has lots of sounds going (the buy sound only played sometimes)
+        audioSource.spatialBlend = 0f;
 
         canvas = RuntimeUI.CreateOverlayCanvas("TechShopCanvas", 150);
         canvas.transform.SetParent(transform, false);

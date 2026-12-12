@@ -10,7 +10,7 @@ public static class UpgradeLevels
 {
     public const int MaxDamageLevel = 10;
     public const int MaxHealthLevel = 10;
-    public const int MaxAmmoLevel = 50; // was 99 (a 214-round magazine was overkill)
+    public const int MaxAmmoLevel = 30; // 10 nodes of 3 (was 99, then 50)
 
     public const float BaseMaxHealth = 200f;
     public const float HealthPerLevel = 30f; // level 10 = 500 HP
@@ -38,7 +38,7 @@ public static class UpgradeLevels
 
     public static int Cost(int currentLevel) => Costs[Mathf.Clamp(currentLevel, 0, Costs.Length - 1)];
 
-    /// <summary>Ammo has 50 small levels: 50 for the first, then 20 more for each one after.</summary>
+    /// <summary>Ammo has 30 small levels: 50 for the first, then 20 more for each one after.</summary>
     public static int AmmoCost(int currentLevel) => 50 + 20 * Mathf.Max(0, currentLevel);
 
     /// <summary>The ammo level, capped. A save from when ammo went to 99 is brought down to the new cap

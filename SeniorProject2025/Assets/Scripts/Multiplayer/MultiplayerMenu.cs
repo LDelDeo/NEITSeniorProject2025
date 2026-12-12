@@ -388,12 +388,13 @@ public class MultiplayerMenu : MonoBehaviour
         }
         saveCardMoved = show;
         // Officer card: 420 wide, 70 in from the right edge; save card: 400 wide, centred on its position.
-        // After PLAY it slides in from the right just behind the officer card; on BACK it glides home.
+        // After PLAY it glides over from where it is to just left of the officer card (it used to jump off
+        // screen and slide all the way back in); on BACK it glides home.
         Vector2 target = show ? new Vector2(-70f - 420f - 20f - 200f, saveCardHome.y) : saveCardHome;
-        saveFrom = show ? new Vector2(saveCardHome.x + CardSlideDistance + 500f, saveCardHome.y) : saveCard.anchoredPosition;
+        saveFrom = saveCard.anchoredPosition;
         saveTo = target;
-        saveSlideStart = Time.unscaledTime + (show ? 0.12f : 0f);
-        saveSlideFades = show;
+        saveSlideStart = Time.unscaledTime;
+        saveSlideFades = false;
         saveSliding = true;
         if (saveGroup == null)
             saveGroup = saveCard.GetComponentInParent<CanvasGroup>();

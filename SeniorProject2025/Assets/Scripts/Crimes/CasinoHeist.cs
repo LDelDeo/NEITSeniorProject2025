@@ -83,6 +83,38 @@ public class CasinoHeist : MonoBehaviour
         return fallback;
     }
 
+    // The armoured bank truck parked in the casino's lot (null if there isn't one): the gang hits it
+    private static Vector3? BankTruck(Vector3 casino)
+    {
+        Vector3? best = null;
+        float bestD = 120f * 120f;
+        foreach (Transform t in FindObjectsByType<Transform>(FindObjectsSortMode.None))
+        {
+            if (!t.name.StartsWith("ArmoredCar", System.StringComparison.OrdinalIgnoreCase)) continue;
+            Vector3 d = t.position - casino;
+            d.y = 0f;
+            if (d.sqrMagnitude < bestD) { bestD = d.sqrMagnitude; best = t.position; }
+        }
+        return best;
+    }
+
+    // Around the truck: 5-13 m from it, on the NavMesh, open sky
+    private static bool TruckSpot(Vector3 truck, System.Random rng, out Vector3 spot)
+    {
+        for (int tries = 0; tries < 16; tries++)
+        {
+            float angle = (float)rng.NextDouble() * Mathf.PI * 2f;
+            float dist = 5f + (float)rng.NextDouble() * 8f;
+            Vector3 p = truck + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * dist;
+            if (!NavMesh.SamplePosition(p, out NavMeshHit hit, 3f, NavMesh.AllAreas)) continue;
+            if (Physics.Raycast(hit.position + Vector3.up * 2.2f, Vector3.up, 40f, ~0, QueryTriggerInteraction.Ignore)) continue;
+            spot = hit.position;
+            return true;
+        }
+        spot = default;
+        return false;
+    }
+
     // The casino's parking lot: the biggest flat "Parking" piece near it (null if there's none)
     private static Bounds? ParkingLot(Vector3 casino)
     {
@@ -145,6 +177,7 @@ public class CasinoHeist : MonoBehaviour
         System.Random rng = new System.Random(seed);
         Bounds building = CasinoFootprint();
         Bounds? lot = ParkingLot(at.Value);
+        Vector3? truck = BankTruck(at.Value);
 
         for (int w = 0; w < WaveMakeup.GetLength(0); w++)
         {
@@ -157,8 +190,10 @@ public class CasinoHeist : MonoBehaviour
                 for (int i = 0; i < WaveMakeup[w, kind]; i++)
                 {
                     GameObject source = pool[(w * 3 + i) % pool.Count];
-                    Vector3 p = lot.HasValue && LotSpot(lot.Value, rng, out Vector3 inLot)
-                        ? inLot // in the casino's parking lot
+                    Vector3 p = truck.HasValue && TruckSpot(truck.Value, rng, out Vector3 byTruck)
+                        ? byTruck // around the bank truck in the lot
+                        : lot.HasValue && LotSpot(lot.Value, rng, out Vector3 inLot)
+                        ? inLot // elsewhere in the casino's parking lot
                         : OutsideSpot(at.Value, building, w, rng); // on the street, never inside
                     GameObject orc = Instantiate(source, p, Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f), group.transform);
                     orc.SetActive(true);
@@ -185,7 +220,7 @@ public class CasinoHeist : MonoBehaviour
             // camera, so the icon doesn't cover it) and just north of it, not underneath
             TMPro.TextMeshPro tmp = label.GetComponent<TMPro.TextMeshPro>();
             float tall = tmp != null ? tmp.rectTransform.sizeDelta.y : 10f;
-            label.transform.position += Vector3.up * 2f + Vector3.forward * tall * 1.6f;
+            label.transform.position += Vector3.up * 2f + Vector3.forward * tall * 0.85f; // just above the cards icon (1.6 sat too far up)
             if (tmp != null) tmp.sortingOrder = 50;
         }
     }

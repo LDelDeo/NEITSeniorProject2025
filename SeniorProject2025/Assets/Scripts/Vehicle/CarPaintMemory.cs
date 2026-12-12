@@ -86,6 +86,10 @@ public class CarPaintMemory : MonoBehaviour
         if (n.Contains("glass") || n.Contains("window") || n.Contains("light") || n.Contains("tire")
             || n.Contains("tyre") || n.Contains("wheel") || n.Contains("rubber") || n.Contains("chrome"))
             return true;
+        // The shared accent colours (tail lights, neon trim): the Morgane GT3 has more red triangles
+        // than body ones, so paint went on its lights instead of the body
+        if (n == "red" || n.StartsWith("neon"))
+            return true;
         // Transparent materials are glass
         return m.HasProperty("_Surface") && m.GetFloat("_Surface") > 0.5f;
     }

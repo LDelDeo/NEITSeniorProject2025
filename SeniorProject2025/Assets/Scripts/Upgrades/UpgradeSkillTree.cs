@@ -17,7 +17,7 @@ public class UpgradeSkillTree : MonoBehaviour
     private enum Branch { Firearm, Baton, Vitality, Ammo }
     private const int Branches = 4;
     private const int NodesPerBranch = 10;
-    private const int AmmoPerNode = 5; // ammo has 50 small levels: each node holds five of them
+    private const int AmmoPerNode = 3; // ammo has 30 small levels: each node holds three of them
 
     private static readonly string[] BranchNames = { "FIREARM", "BATON", "VITALITY", "AMMO" };
     private static readonly string[] BranchBlurb =

@@ -54,7 +54,12 @@ public static class ShieldColors
 
     private static readonly int DotsId = Shader.PropertyToID("_DotsColor");
     private static readonly int BorderId = Shader.PropertyToID("_BorderColor");
-    private static MaterialPropertyBlock block;
+
+    // Each shield renderer's own material (made the first time it's coloured), and the shared one it
+    // started with. (A property block didn't take on the barrier shader, so the colour never showed.)
+    private static Material plain;
+    private static readonly System.Collections.Generic.Dictionary<Renderer, Material> originals =
+        new System.Collections.Generic.Dictionary<Renderer, Material>();
 
     /// <summary>Colours every barrier renderer under <paramref name="shield"/> (0 puts the normal look back).</summary>
     public static void Apply(GameObject shield, int index)
@@ -62,29 +67,38 @@ public static class ShieldColors
         if (shield == null)
             return;
         index = Mathf.Clamp(index, 0, Count - 1);
-        if (block == null)
-            block = new MaterialPropertyBlock();
         foreach (Renderer r in shield.GetComponentsInChildren<Renderer>(true))
         {
-            Material m = r.sharedMaterial;
-            if (m == null || !m.HasProperty(DotsId))
-                continue;
-            if (index == 0)
+            if (!originals.TryGetValue(r, out Material original) || original == null)
             {
-                r.SetPropertyBlock(null);
-                continue;
+                original = r.sharedMaterial;
+                // A copy of a shield that was already coloured (a teammate's, copied from yours) starts from the plain one
+                if (original != null && original.name.EndsWith("(shield colour)") && plain != null)
+                    original = plain;
+                if (original == null || !original.HasProperty(DotsId))
+                    continue;
+                originals[r] = original;
+                if (plain == null) plain = original;
+                r.sharedMaterial = new Material(original) { name = original.name + " (shield colour)" };
             }
-            Color glow = Glows[index];
-            r.GetPropertyBlock(block);
-            block.SetColor(DotsId, glow);
-            if (m.HasProperty(BorderId))
+            Material mine = r.sharedMaterial;
+            if (mine == null || mine == original)
             {
-                Color border = m.GetColor(BorderId);
-                Color s = Swatch(index);
-                float level = Mathf.Max(border.r, border.g, border.b);
-                block.SetColor(BorderId, new Color(s.r * level, s.g * level, s.b * level, border.a));
+                mine = new Material(original) { name = original.name + " (shield colour)" };
+                r.sharedMaterial = mine;
             }
-            r.SetPropertyBlock(block);
+            mine.SetColor(DotsId, index == 0 ? original.GetColor(DotsId) : Glows[index]);
+            if (original.HasProperty(BorderId))
+            {
+                Color border = original.GetColor(BorderId);
+                if (index != 0)
+                {
+                    Color s = Swatch(index);
+                    float level = Mathf.Max(border.r, border.g, border.b);
+                    border = new Color(s.r * level, s.g * level, s.b * level, border.a);
+                }
+                mine.SetColor(BorderId, border);
+            }
         }
     }
 }

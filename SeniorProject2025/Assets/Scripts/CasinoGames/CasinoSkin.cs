@@ -79,7 +79,7 @@ public class CasinoSkin : MonoBehaviour
         if (bj != null)
             skin.StartCoroutine(FixLayoutSoon(() =>
             {
-                MoveToScreenPoint(bj.resultText != null ? bj.resultText.rectTransform : null, new Vector2(0.7f, 0.5f));
+                MoveToScreenPoint(bj.resultText != null ? bj.resultText.rectTransform : null, new Vector2(0.8f, 0.5f)); // right of the cards
                 // The dealer's card poked up under the header: slide it and its score down together
                 float down = BelowHeaderBy(bj.dealerHandArea as RectTransform, Screen.height * 0.905f);
                 Slide(bj.dealerHandArea as RectTransform, down);
@@ -247,10 +247,21 @@ public class CasinoSkin : MonoBehaviour
                 o.effectColor = new Color(color.r, color.g, color.b, 0.8f);
                 o.effectDistance = new Vector2(2f, -2f);
             }
+            // The HUD font in the bet boxes too (they kept the scene's old font)
+            TMP_FontAsset hudFont = MultiplayerUIStyle.Current.mainFont;
+            if (hudFont != null)
+                field.fontAsset = hudFont;
             if (field.textComponent != null)
+            {
+                if (hudFont != null) { field.textComponent.font = hudFont; field.textComponent.fontSharedMaterial = hudFont.material; }
                 field.textComponent.color = Color.white;
+                field.textComponent.fontStyle = FontStyles.Bold;
+            }
             if (field.placeholder is TMP_Text ph)
+            {
+                if (hudFont != null) { ph.font = hudFont; ph.fontSharedMaterial = hudFont.material; }
                 ph.color = new Color(1f, 1f, 1f, 0.4f);
+            }
             field.caretColor = color;
             field.customCaretColor = true;
             field.selectionColor = new Color(color.r, color.g, color.b, 0.35f);
