@@ -65,10 +65,51 @@ public class CashBags : MonoBehaviour
     {
         if (amount <= 0 || NetworkPlayer.Local == null)
             return;
-        Vector2 offset = Random.insideUnitCircle.normalized * Random.Range(2f, 4f);
-        Vector3 spot = near + new Vector3(offset.x, 0f, offset.y);
-        spot = OntoGround(spot);
-        NetworkPlayer.Local.DropCashRpc(spot, amount);
+        NetworkPlayer.Local.DropCashRpc(OpenSpot(near), amount);
+    }
+
+    // A spot out in the open a few metres from the scene: never inside a building or behind a wall
+    // from it (a random offset used to put piles in the middle of buildings). If the scene point
+    // itself is inside something, it starts from where you're standing instead.
+    private static Vector3 OpenSpot(Vector3 near)
+    {
+        Vector3 from = OntoGround(near);
+        Transform me = LocalPlayer.Transform;
+        if (Blocked(from) && me != null && (me.position - near).sqrMagnitude < 60f * 60f)
+            from = me.position;
+
+        float start = Random.Range(0f, 360f);
+        for (int i = 0; i < 12; i++)
+        {
+            float angle = (start + i * 30f) * Mathf.Deg2Rad;
+            float dist = i < 6 ? Random.Range(2f, 4f) : Random.Range(1f, 2f);
+            Vector3 spot = from + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * dist;
+            if (Wall(from + Vector3.up, spot + Vector3.up))
+                continue;
+            Vector3 ground = OntoGround(spot);
+            if (Mathf.Abs(ground.y - from.y) > 1.5f || Blocked(ground))
+                continue;
+            return ground;
+        }
+        return from;
+    }
+
+    // Is there something solid (not a car or a person) in the way between two points?
+    private static bool Wall(Vector3 a, Vector3 b)
+    {
+        foreach (RaycastHit hit in Physics.RaycastAll(a, b - a, Vector3.Distance(a, b), ~0, QueryTriggerInteraction.Ignore))
+            if (hit.rigidbody == null && hit.collider.GetComponentInParent<CharacterController>() == null)
+                return true;
+        return false;
+    }
+
+    // Is a person-sized space standing on this spot inside something solid?
+    private static bool Blocked(Vector3 ground)
+    {
+        foreach (Collider c in Physics.OverlapCapsule(ground + Vector3.up * 0.5f, ground + Vector3.up * 1.6f, 0.3f, ~0, QueryTriggerInteraction.Ignore))
+            if (c.attachedRigidbody == null && c.GetComponentInParent<CharacterController>() == null)
+                return true;
+        return false;
     }
 
     // Down onto the real ground: skips cars, people and anything else that moves (they have a

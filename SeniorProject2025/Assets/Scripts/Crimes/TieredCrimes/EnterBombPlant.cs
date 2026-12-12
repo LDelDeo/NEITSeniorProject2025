@@ -20,10 +20,22 @@ public class EnterBombPlant : MonoBehaviour
     private void Start()
     {
         countdownText.text = "";
+        // The timer turns to face you, like the casino table names
+        if (countdownText.GetComponent<BillboardingText>() == null)
+            countdownText.gameObject.AddComponent<BillboardingText>();
 
         crimeCompletion = FindFirstObjectByType<CrimeCompletion>();
-        wireCut = FindFirstObjectByType<WireCut>();
+        wireCut = TheWireGame();
         playerHealth = LocalPlayer.Health;
+    }
+
+    // The wire game the bomb actually opens (Minigames' own): there's more than one WireCut in
+    // the scene, and watching another one meant a correct cut was never seen, so the bomb stayed
+    // and asked for the wires again and again
+    private static WireCut TheWireGame()
+    {
+        Minigames m = Minigames.Find();
+        return m != null && m.cutWireGame != null ? m.cutWireGame : FindFirstObjectByType<WireCut>();
     }
 
     private int shownSeconds = int.MinValue;
@@ -34,6 +46,8 @@ public class EnterBombPlant : MonoBehaviour
     {
         if (timerEnded)
             return;
+        if (wireCut == null || wireCut != TheWireGame())
+            wireCut = TheWireGame();
 
         // Defused without the timer having started (e.g. you drove into the area and the trigger
         // never saw you on foot): still this bomb's win, so the win screen shows instead of

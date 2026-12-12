@@ -215,7 +215,7 @@ public class FPShooting : MonoBehaviour
 
         if (crosshair != null)
             crosshair.Tick(currentWeapon, onTarget, isReloading, fpController.isSprinting, playerStats.isBlocking,
-                currentWeapon == WeaponType.Gun && playerStats.bullets <= LowAmmoWarning);
+                currentWeapon == WeaponType.Gun && playerStats.bullets <= LowAmmoWarning, isInNoWeaponZone);
     }
 
     private static bool IsBatonTarget(Collider col)

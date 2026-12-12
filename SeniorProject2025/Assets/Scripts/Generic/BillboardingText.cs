@@ -12,6 +12,8 @@ public class BillboardingText : MonoBehaviour
 
     void Update()
     {
+        // The camera changes (on foot / in the car / respawning): keep facing whichever one is live
+        if (cameraToFace == null || !cameraToFace.isActiveAndEnabled) cameraToFace = Camera.main;
         if (cameraToFace == null) return;
 
         // Make the object face the camera

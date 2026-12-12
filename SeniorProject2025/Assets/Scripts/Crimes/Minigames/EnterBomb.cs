@@ -13,7 +13,7 @@ public class EnterBomb : MonoBehaviour
             return;
 
         Minigames minigames = Minigames.Find();
-        if (minigames != null)
-            minigames.cutWireGameStart();
+        if (minigames != null && (minigames.cutWireGame == null || !minigames.cutWireGame.IsOpen))
+            minigames.cutWireGameStart(); // (not again while it's already up)
     }
 }

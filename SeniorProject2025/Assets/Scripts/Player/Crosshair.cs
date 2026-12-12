@@ -119,14 +119,15 @@ public class Crosshair : MonoBehaviour
     public void Swing() => swingPulse = 1f;
 
     /// <summary>Called every frame by FPShooting.</summary>
-    public void Tick(FPShooting.WeaponType weapon, bool onTarget, bool reloading, bool sprinting, bool blocking, bool lowAmmo)
+    public void Tick(FPShooting.WeaponType weapon, bool onTarget, bool reloading, bool sprinting, bool blocking, bool lowAmmo, bool safeZone = false)
     {
         float dt = Time.unscaledDeltaTime;
         bool gun = weapon == FPShooting.WeaponType.Gun;
         bool baton = weapon == FPShooting.WeaponType.Melee;
 
         // Settings > Gameplay
-        bool show = GameSettings.On(GameSettings.Crosshair) && weapon != FPShooting.WeaponType.None;
+        // In a safe zone (no weapon out) just the dot shows, to aim at people and counters
+        bool show = GameSettings.On(GameSettings.Crosshair) && (weapon != FPShooting.WeaponType.None || safeZone);
         float size = GameSettings.Get(GameSettings.CrosshairSize);
         root.localScale = new Vector3(size, size, 1f);
         float targetAlpha = !show ? 0f : blocking ? 0.3f : 1f;

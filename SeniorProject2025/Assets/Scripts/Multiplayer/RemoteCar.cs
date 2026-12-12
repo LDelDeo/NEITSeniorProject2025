@@ -29,6 +29,9 @@ public class RemoteCar : MonoBehaviour
     private string shownName;
     private Camera cachedCamera;
     private Transform mapIcon; // the car's icon on the map, kept upright like your own (CarMapMarker)
+    private Transform[] spinWheels; // the wheel meshes, rolled by how far the car moves
+    private Vector3 lastSpinAt;
+    private bool spinStarted;
 
     // ---------------------------------------------------------------- Building
 
@@ -93,6 +96,11 @@ public class RemoteCar : MonoBehaviour
             defaultBody = cars.defaultCar;
             sharedWheels = cars.wheels;
         }
+        CarController drive = copy.GetComponentInChildren<CarController>(true);
+        if (drive != null)
+            spinWheels = System.Array.FindAll(drive.WheelTransforms, w => w != null);
+        if ((spinWheels == null || spinWheels.Length == 0) && sharedWheels != null)
+            spinWheels = System.Array.ConvertAll(System.Array.FindAll(sharedWheels, w => w != null), w => w.transform);
         EnterCarScript enter = copy.GetComponentInChildren<EnterCarScript>(true);
         if (enter != null)
             lights = enter.carLights;
@@ -194,6 +202,7 @@ public class RemoteCar : MonoBehaviour
     // The tag stays upright above the car and faces your camera
     void LateUpdate()
     {
+        SpinWheels();
         if (mapIcon != null && mapIcon.gameObject.activeSelf)
             mapIcon.rotation = Quaternion.Euler(90f, 0f, 0f); // same as CarMapMarker on your own car
         if (nameTag == null)
@@ -207,6 +216,44 @@ public class RemoteCar : MonoBehaviour
         t.position = transform.position + Vector3.up * TagHeight;
         if (cachedCamera != null)
             t.rotation = cachedCamera.transform.rotation;
+    }
+
+    private float wheelRadius;
+
+    // The copy has no wheel colliders turning its wheels (it's moved by hand: a teammate's car or
+    // an officer on a call), so roll the wheel meshes by how far it went along its length.
+    private void SpinWheels()
+    {
+        if (spinWheels == null || spinWheels.Length == 0)
+            return;
+        Vector3 now = transform.position;
+        if (!spinStarted)
+        {
+            spinStarted = true;
+            lastSpinAt = now;
+            foreach (Transform w in spinWheels)
+                foreach (Renderer r in w.GetComponentsInChildren<Renderer>())
+                    wheelRadius = Mathf.Max(wheelRadius, r.bounds.extents.y);
+            if (wheelRadius < 0.15f || wheelRadius > 1f)
+                wheelRadius = 0.35f;
+            return;
+        }
+        Vector3 moved = now - lastSpinAt;
+        lastSpinAt = now;
+        if (moved.sqrMagnitude > 100f)
+            return; // jumped there
+        float along = Vector3.Dot(moved, transform.forward);
+        if (Mathf.Abs(along) < 0.0005f)
+            return;
+        float degrees = along / wheelRadius * Mathf.Rad2Deg;
+        Vector3 axis = transform.right;
+        foreach (Transform w in spinWheels)
+            if (w != null && w.gameObject.activeInHierarchy)
+            {
+                // round the hub (the middle of the tyre), in case the mesh pivot is off-centre
+                Renderer tyre = w.GetComponentInChildren<Renderer>();
+                w.RotateAround(tyre != null ? tyre.bounds.center : w.position, axis, degrees);
+            }
     }
 
     // ---------------------------------------------------------------- Showing

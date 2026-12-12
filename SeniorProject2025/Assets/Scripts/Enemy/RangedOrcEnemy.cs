@@ -149,15 +149,38 @@ public class RangedOrcEnemy : MonoBehaviour
             return;
 
         GameObject projectile = Instantiate(projectilePrefab, firePoint.position, Quaternion.identity);
-        Vector3 direction = (EnemyTargets.AimPoint(playerTransform) - firePoint.position).normalized;
-
         if (projectile.TryGetComponent(out Rigidbody rb))
         {
-            rb.linearVelocity = direction * projectileSpeed;
+            rb.linearVelocity = Lob(firePoint.position, EnemyTargets.AimPoint(playerTransform), rb.useGravity);
             EnemySync.ReportShot(this, firePoint.position, rb.linearVelocity); // teammates see it too
         }
 
         if (projectile.TryGetComponent(out BoulderProjectile boulder))
             boulder.SetOwner(this); // Pass this enemy as the source of damage
+    }
+
+    // A throw that lands on the player: aimed up enough to make up for the boulder falling on the way
+    // (aimed straight at them it dropped at their feet), and a little ahead of where they're running
+    private Vector3 Lob(Vector3 from, Vector3 target, bool falls)
+    {
+        Rigidbody body = playerTransform != null ? playerTransform.GetComponentInParent<Rigidbody>() : null;
+        Vector3 moving = body != null ? body.linearVelocity : Vector3.zero;
+        moving.y = 0f;
+        float v = projectileSpeed, g = falls ? -Physics.gravity.y : 0f;
+        Vector3 velocity = (target - from).normalized * v;
+        for (int pass = 0; pass < 2; pass++)
+        {
+            Vector3 d = target - from;
+            Vector3 flat = new Vector3(d.x, 0f, d.z);
+            float h = flat.magnitude;
+            if (h < 0.5f || g <= 0f)
+                return d.normalized * v;
+            float disc = v * v * v * v - g * (g * h * h + 2f * d.y * v * v);
+            float angle = disc >= 0f ? Mathf.Atan((v * v - Mathf.Sqrt(disc)) / (g * h)) : Mathf.PI / 4f; // out of reach: as far as it goes
+            velocity = flat / h * (v * Mathf.Cos(angle)) + Vector3.up * (v * Mathf.Sin(angle));
+            float time = h / Mathf.Max(0.1f, v * Mathf.Cos(angle));
+            target += moving * time * (pass == 0 ? 0.6f : 0f); // lead them a bit, once
+        }
+        return velocity;
     }
 }

@@ -14,6 +14,7 @@ public class UiSounds : MonoBehaviour
     private static UiSounds instance;
     private AudioSource source;
     private AudioClip hover;
+    private AudioClip click;
     private Selectable last;
     private readonly List<RaycastResult> hits = new List<RaycastResult>();
     private PointerEventData pointer;
@@ -42,6 +43,8 @@ public class UiSounds : MonoBehaviour
         source.priority = 0;
         hover = Resources.Load<AudioClip>("SFX/UI/ButtonHover");
         if (hover != null) hover.LoadAudioData();
+        click = Resources.Load<AudioClip>("SFX/UI/ButtonClick");
+        if (click != null) click.LoadAudioData();
     }
 
     /// <summary>The hover sound, once.</summary>
@@ -50,6 +53,14 @@ public class UiSounds : MonoBehaviour
         UiSounds s = Ensure();
         if (s.hover != null)
             s.source.PlayOneShot(s.hover, 0.5f);
+    }
+
+    /// <summary>The click sound, once.</summary>
+    public static void Click()
+    {
+        UiSounds s = Ensure();
+        if (s.click != null)
+            s.source.PlayOneShot(s.click, 0.6f);
     }
 
     private void Update()
@@ -72,6 +83,12 @@ public class UiSounds : MonoBehaviour
             if (r.gameObject == null) continue;
             over = r.gameObject.GetComponentInParent<Selectable>();
             break; // only the top-most thing under the cursor
+        }
+        if (over != null && Input.GetMouseButtonDown(0) && over.IsInteractable() && over.isActiveAndEnabled)
+        {
+            UIButtonSound mine = over.GetComponent<UIButtonSound>();
+            if (mine == null || mine.clickSound == null || mine.audioSource == null)
+                Click();
         }
         if (over == last)
             return;

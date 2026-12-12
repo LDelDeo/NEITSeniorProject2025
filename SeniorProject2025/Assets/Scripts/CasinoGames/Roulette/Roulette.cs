@@ -91,14 +91,28 @@ public class Roulette : MonoBehaviour
         else
             rouletteWheel.SetTrigger("isRedTrig");
 
-        // Win or lose
-        if ((isBlack && wheelColor == 0) || (!isBlack && wheelColor == 1))
-            playerData.AddCredits(betSize);
-        else
-            playerData.SpendCredits(betSize);
+        // The bet goes on the table now; a win is paid when the wheel stops (it used to pay out,
+        // or take the money, before the wheel had even started turning)
+        playerData.SpendCredits(betSize);
+        UpdateBalanceDisplay();
+        bool won = (isBlack && wheelColor == 0) || (!isBlack && wheelColor == 1);
+        pendingWin = won ? betSize * 2 : 0;
 
         StartCoroutine(UpdateResultText());
     }
+
+    private int pendingWin;
+
+    private void PayPending()
+    {
+        if (pendingWin <= 0 || playerData == null)
+            return;
+        playerData.AddCredits(pendingWin);
+        pendingWin = 0;
+    }
+
+    // Leaving the table mid-spin still pays a winning bet
+    private void OnDisable() => PayPending();
 
     private void UpdateBalanceDisplay()
     {
@@ -109,6 +123,7 @@ public class Roulette : MonoBehaviour
     {
         yield return new WaitForSeconds(3f); // Wait for the wheel spin animation
 
+        PayPending();
         bool landedBlack = wheelColor == 0;
         string landedName = landedBlack ? "Black" : "Red";
 

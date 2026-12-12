@@ -42,6 +42,9 @@ public class CarController : MonoBehaviour
     [SerializeField] private Transform frontLeftWheelTransform, frontRightWheelTransform;
     [SerializeField] private Transform rearLeftWheelTransform, rearRightWheelTransform;
 
+    /// <summary>The four wheel meshes (a copy of this car spins them itself, see RemoteCar).</summary>
+    public Transform[] WheelTransforms => new[] { frontLeftWheelTransform, frontRightWheelTransform, rearLeftWheelTransform, rearRightWheelTransform };
+
     [Header("UI")]
     [SerializeField] private TMP_Text speedText;
 
@@ -477,13 +480,22 @@ public class CarController : MonoBehaviour
         }
     }
 
+    private float easeCap;
+
     private void CapMaxSpeedWithFriction()
     {
         float frictionFactor = Mathf.Lerp(0.75f, 1f, currentForwardStiffness / 2.0f);
         float adjustedMaxSpeed = maxSpeed * frictionFactor * (boosting ? BoostTopSpeed : 1f);
-        // Coming off a boost, ease back down instead of snapping to the normal top speed
-        if (!boosting && rb.linearVelocity.magnitude > adjustedMaxSpeed)
-            adjustedMaxSpeed = Mathf.Max(adjustedMaxSpeed, rb.linearVelocity.magnitude - 6f * Time.fixedDeltaTime);
+        // Coming off a boost, ease back down instead of snapping to the normal top speed. The
+        // limit itself comes down (not just "a bit under your speed"), or the engine kept pushing
+        // you back up to it and holding Shift with the boost empty still did 50 mph.
+        if (boosting)
+            easeCap = rb.linearVelocity.magnitude;
+        else
+        {
+            easeCap = Mathf.Min(easeCap, rb.linearVelocity.magnitude) - 6f * Time.fixedDeltaTime;
+            adjustedMaxSpeed = Mathf.Max(adjustedMaxSpeed, easeCap);
+        }
 
         if (rb.linearVelocity.magnitude > adjustedMaxSpeed)
         {

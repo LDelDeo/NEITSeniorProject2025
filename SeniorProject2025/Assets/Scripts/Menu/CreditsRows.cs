@@ -11,7 +11,7 @@ using UnityEngine.UI;
 public class CreditsRows : MonoBehaviour
 {
     // The menu canvas is 800 x 600
-    private const float RowWidth = 330f, RowHeight = 54f, RowStep = 68f, TopY = 150f, ColumnX = 150f;
+    private const float RowWidth = 330f, RowHeight = 54f, RowStep = 68f, TopY = 100f, ColumnX = 150f;
     private const float SlideSeconds = 0.6f, Stagger = 0.12f, SlideFrom = 420f;
 
     private readonly List<RectTransform> rows = new List<RectTransform>();
