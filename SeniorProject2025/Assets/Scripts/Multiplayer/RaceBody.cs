@@ -241,13 +241,13 @@ public class RaceBody : MonoBehaviour
         return false;
     }
 
-    // Orc skin is the green "lambert5" material; elf and goblin skin is the body material
+    // Orc skin is the green "lambert5" material; elf and goblin skin is the elf's body material
+    // (the same rule as the enemies, see ClothesSplitter.IsSkin)
     private bool IsSkin(Material m)
     {
-        string n = m.name;
         if (race == Races.Race.Orc)
-            return n.Contains("MorganOrcs") && n.Contains("lambert5");
-        return n.Contains("HumanBody") || n.Contains("SexyBoot_standardSurface");
+            return m.name.Contains("MorganOrcs") && m.name.Contains("lambert5");
+        return ClothesSplitter.IsSkin(m);
     }
 
     private static float Height(SkinnedMeshRenderer[] renderers)

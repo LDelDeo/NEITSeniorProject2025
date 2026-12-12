@@ -30,6 +30,9 @@ public class EnterCarScript : MonoBehaviour
     public DebugConsole debugConsole;
     public AudioSource sirenAudioSource;
     public AudioClip siren;
+    /// <summary>How loud the siren plays (your car; the hired officers' cars use it too). It was ten times
+    /// louder on the officers' cars and drowned everything out.</summary>
+    public const float SirenVolume = 0.045f;
     public Animator gunAnim;
     public Animator exitCarText;
     private float carYaw;
@@ -116,6 +119,7 @@ public class EnterCarScript : MonoBehaviour
         {
             sirenAudioSource.clip = siren;
             sirenAudioSource.loop = true;
+            sirenAudioSource.volume = SirenVolume;
             sirenAudioSource.Play();
         }
     }

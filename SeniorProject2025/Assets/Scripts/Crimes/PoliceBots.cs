@@ -497,6 +497,21 @@ public class PoliceBotCar : MonoBehaviour
             me.OfficerCarStateRpc(Tier, 0, look, Vector3.zero, 0f);
     }
 
+    /// <summary>Where your officer of this tier is while out on a call (for the map), if they are.</summary>
+    public static bool TryFind(int tier, out Vector3 position, out bool onScene)
+    {
+        foreach (PoliceBotCar b in all)
+            if (b != null && b.Tier == tier && b.whose.Length == 0 && b.gameObject.activeInHierarchy)
+            {
+                position = b.officer != null ? b.officer.transform.position : b.transform.position;
+                onScene = b.working;
+                return true;
+            }
+        position = Vector3.zero;
+        onScene = false;
+        return false;
+    }
+
     /// <summary>Is an officer on the way to (or working) this crime?</summary>
     public static bool IsAssigned(GameObject crime)
     {
@@ -596,9 +611,15 @@ public class PoliceBotCar : MonoBehaviour
         float best = float.MaxValue;
         foreach (RaycastHit h in hits)
         {
-            if (h.rigidbody != null && !h.rigidbody.isKinematic)
-                continue; // other cars, the player
+            // Only the ground: anything with a body (traffic, parked cars, the player, crates) is
+            // skipped. Traffic cars are kinematic, so the car used to land on their roofs and float.
+            if (h.rigidbody != null || h.collider.GetComponentInParent<NPCCarRoute>() != null)
+                continue;
             if (h.transform.IsChildOf(transform))
+                continue;
+            // Not overhead things (sign gantries, lamp arms, the underside of a bridge) or walls:
+            // the highest flat surface no more than a kerb above the wheels
+            if (h.point.y > p.y - groundOffset + 1.2f || Vector3.Angle(h.normal, Vector3.up) > 40f)
                 continue;
             if (h.distance < best)
             {
@@ -630,9 +651,9 @@ public class PoliceBotCar : MonoBehaviour
                 a.loop = true;
                 a.spatialBlend = 1f;
                 a.rolloffMode = AudioRolloffMode.Linear;
-                a.minDistance = 8f;
-                a.maxDistance = 90f;
-                a.volume = 0.6f;
+                a.minDistance = 6f;
+                a.maxDistance = 70f;
+                a.volume = EnterCarScript.SirenVolume * 1.5f; // a touch louder than your own, since it fades with distance
                 a.dopplerLevel = 0f;
                 a.Play();
             }
@@ -744,10 +765,69 @@ public class PoliceBotCar : MonoBehaviour
             ? Quaternion.LookRotation(heading.normalized, roadNormal)
             : Quaternion.LookRotation(flat.normalized);
         float angle = Quaternion.Angle(transform.rotation, look);
-        float s = speed * (angle > 60f ? 0.4f : angle > 25f ? 0.7f : 1f);
+        float s = speed * (angle > 60f ? 0.4f : angle > 25f ? 0.7f : 1f) * TrafficAhead();
         transform.rotation = Quaternion.RotateTowards(transform.rotation, look, 200f * Time.deltaTime);
         transform.position = Vector3.MoveTowards(transform.position, target, s * Time.deltaTime);
         SitOnRoad();
+    }
+
+    private float trafficTimer, trafficFactor = 1f, stuckFor, passingFor;
+    private static readonly Collider[] nearby = new Collider[32];
+
+    // Slows down and waits behind a car in its lane instead of driving through it (it used to go
+    // straight through traffic). Something that never moves (a car parked across the road) is
+    // passed after a few seconds, so the officer still gets there.
+    private float TrafficAhead()
+    {
+        if (passingFor > 0f)
+        {
+            passingFor -= Time.deltaTime;
+            return 1f;
+        }
+        if ((trafficTimer -= Time.deltaTime) <= 0f)
+        {
+            trafficTimer = 0.15f;
+            trafficFactor = 1f;
+            Vector3 fwd = transform.forward;
+            fwd.y = 0f;
+            if (fwd.sqrMagnitude > 0.0001f)
+            {
+                fwd.Normalize();
+                Vector3 right = Vector3.Cross(Vector3.up, fwd);
+                Vector3 me = transform.position;
+                int n = Physics.OverlapSphereNonAlloc(me + fwd * 7f + Vector3.up, 7f, nearby, ~0, QueryTriggerInteraction.Ignore);
+                float gap = float.MaxValue;
+                for (int i = 0; i < n; i++)
+                {
+                    Collider c = nearby[i];
+                    Rigidbody rb = c.attachedRigidbody;
+                    if (rb == null || c.transform.IsChildOf(transform))
+                        continue;
+                    if (rb.GetComponentInParent<NPCCarRoute>() == null && rb.GetComponentInParent<CarController>() == null)
+                        continue; // only cars (traffic, the player's car)
+                    Vector3 d = rb.worldCenterOfMass - me;
+                    d.y = 0f;
+                    float ahead = Vector3.Dot(d, fwd);
+                    if (ahead < 1f || Mathf.Abs(Vector3.Dot(d, right)) > 2.2f)
+                        continue; // beside or behind: another lane
+                    gap = Mathf.Min(gap, ahead - 4.6f); // nose to tail
+                }
+                if (gap < float.MaxValue)
+                    trafficFactor = Mathf.Clamp01((gap - 1f) / 6f);
+            }
+        }
+        if (trafficFactor < 0.05f)
+        {
+            stuckFor += Time.deltaTime;
+            if (stuckFor > 6f)
+            {
+                stuckFor = 0f;
+                passingFor = 2.5f;
+            }
+        }
+        else
+            stuckFor = 0f;
+        return trafficFactor;
     }
 
     // The officer gets out and stands by the car, facing the crime

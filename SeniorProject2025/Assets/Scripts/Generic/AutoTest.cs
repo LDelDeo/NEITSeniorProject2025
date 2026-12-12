@@ -26,6 +26,9 @@ public class AutoTest : MonoBehaviour
     private bool loadingShots; // just capture the loading screen backgrounds
     private bool crosshairShots; // just capture the crosshair in each state
     private bool menuShots; // the main menu officer card, then the crosshair
+    private bool sfxTest; // play each sound effect and measure what reaches the listener
+    private bool lookTest; // photograph each enemy and NPC model in the city, close up
+    private bool mapTest; // the minimap and big map with officers on duty
     private string step = "start";
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -43,6 +46,9 @@ public class AutoTest : MonoBehaviour
         at.loadingShots = flag.Contains("loadshots");
         at.crosshairShots = flag.Contains("xhair");
         at.menuShots = flag.Contains("menushots");
+        at.sfxTest = flag.Contains("sfxtest");
+        at.lookTest = flag.Contains("looktest");
+        at.mapTest = flag.Contains("maptest");
         if (at.menuShots) at.crosshairShots = true;
     }
 
@@ -71,8 +77,107 @@ public class AutoTest : MonoBehaviour
         Debug.Log("[AutoTest] " + s);
     }
 
+    // Why sounds go missing in the city: voices in use, and a plain sound with and without the rest muted
+    private IEnumerator SfxDiag()
+    {
+        var all = FindObjectsByType<AudioSource>(FindObjectsSortMode.None);
+        int playing = all.Count(a => a.isPlaying);
+        var cfg = AudioSettings.GetConfiguration();
+        Note($"diag: sources {all.Length}, playing {playing}, real voices {cfg.numRealVoices}, virtual {cfg.numVirtualVoices}, dsp {cfg.dspBufferSize}, speaker {cfg.speakerMode}");
+        foreach (AudioListener l in FindObjectsByType<AudioListener>(FindObjectsSortMode.None))
+        {
+            var filters = l.GetComponents<Behaviour>().Where(b => b is AudioLowPassFilter || b is AudioHighPassFilter || b is AudioReverbFilter || b is AudioEchoFilter || b is AudioDistortionFilter || b is AudioChorusFilter).Select(b => b.GetType().Name + (b.enabled ? "(on)" : "(off)"));
+            Note($"diag: listener on {l.name} enabled {l.isActiveAndEnabled} filters [{string.Join(",", filters)}]");
+        }
+        AudioClip clip = MultiplayerUIStyle.Current.resultsCash;
+        var buf = new float[1024];
+        for (int pass = 0; pass < 2; pass++)
+        {
+            var muted = new List<AudioSource>();
+            if (pass == 1)
+                foreach (AudioSource a in all) if (a != null && a.isPlaying && !a.mute) { a.mute = true; muted.Add(a); }
+            yield return Wait(0.5f);
+            var go = new GameObject("DiagSound");
+            AudioSource s = go.AddComponent<AudioSource>();
+            s.spatialBlend = 0f; s.priority = 0; s.clip = clip; s.Play();
+            float peak = 0f;
+            for (float t = 0f; t < 0.6f; t += Time.unscaledDeltaTime)
+            {
+                AudioListener.GetOutputData(buf, 0);
+                foreach (float v in buf) peak = Mathf.Max(peak, Mathf.Abs(v));
+                yield return null;
+            }
+            Note($"diag: plain sound, {(pass == 1 ? muted.Count + " others muted" : "others playing")}: peak {peak:0.000}, isPlaying {s.isPlaying}, isVirtual {s.isVirtual}");
+            Destroy(go);
+            foreach (AudioSource a in muted) if (a != null) a.mute = false;
+        }
+    }
+
+    // Each sound effect in turn: how loud the listener's output gets in the half second after it
+    private IEnumerator SfxTest()
+    {
+        step = "sfx";
+        var tests = new (string name, System.Action play)[]
+        {
+            ("silence", () => { }),
+            ("Arrest (Handcuff Click + Arrest Chime)", () => Juice.Arrest(true)),
+            ("CrimeCleared (Crime Cleared)", () => Juice.CrimeCleared(false)),
+            ("CrimeCleared wrong (Crime Error)", () => Juice.CrimeCleared(true)),
+            ("BatonHit", () => Juice.BatonHit(false)),
+            ("BatonMiss (BatonMissWhoosh)", () => Juice.BatonMiss()),
+            ("TutorialPop", () => Juice.TutorialPop()),
+            ("TutorialDone", () => Juice.TutorialDone()),
+            ("EventAlert (Event Alert)", () => Juice.EventAlert()),
+            ("Purchase", () => Juice.Purchase()),
+            ("UiHover", () => UiSounds.Hover()),
+        };
+        var buf = new float[1024];
+        foreach (var (name, play) in tests)
+        {
+            yield return Wait(0.6f);
+            try { play(); } catch (System.Exception e) { Note($"sfx {name}: threw {e.Message}"); continue; }
+            float peak = 0f;
+            for (float t = 0f; t < 0.6f; t += Time.unscaledDeltaTime)
+            {
+                AudioListener.GetOutputData(buf, 0);
+                foreach (float v in buf) peak = Mathf.Max(peak, Mathf.Abs(v));
+                yield return null;
+            }
+            Note($"sfx {name}: output peak {peak:0.000} (listener volume {AudioListener.volume:0.00})");
+        }
+    }
+
     private IEnumerator Start()
     {
+        if (lookTest || mapTest)
+        {
+            yield return Wait(3f);
+            step = "load city";
+            LoadingScreenManager.Load(MultiplayerSession.GameScene);
+            float lt = 0f;
+            while (SceneManager.GetActiveScene().name != MultiplayerSession.GameScene && lt < 90f) { lt += Time.unscaledDeltaTime; yield return null; }
+            yield return Wait(12f);
+            if (mapTest) yield return MapTest(); else yield return LookTest();
+            Finish();
+            yield break;
+        }
+
+        if (sfxTest)
+        {
+            yield return Wait(3f);
+            yield return SfxTest();
+            step = "load city";
+            LoadingScreenManager.Load(MultiplayerSession.GameScene);
+            float st = 0f;
+            while (SceneManager.GetActiveScene().name != MultiplayerSession.GameScene && st < 90f) { st += Time.unscaledDeltaTime; yield return null; }
+            yield return Wait(14f);
+            Note("city: listeners " + FindObjectsByType<AudioListener>(FindObjectsSortMode.None).Length + ", enabled " + FindObjectsByType<AudioListener>(FindObjectsSortMode.None).Count(l => l.isActiveAndEnabled) + ", paused " + AudioListener.pause + ", timeScale " + Time.timeScale + ", juice " + (GameObject.Find("Juice") != null));
+            yield return SfxDiag();
+            yield return SfxTest();
+            Finish();
+            yield break;
+        }
+
         if (loadingShots || crosshairShots)
         {
             yield return Wait(3f);
@@ -888,6 +993,154 @@ public class AutoTest : MonoBehaviour
         Texture2D tex = ScreenCapture.CaptureScreenshotAsTexture();
         File.WriteAllBytes(Path.Combine(OutDir, name + ".png"), tex.EncodeToPNG());
         Destroy(tex);
+    }
+
+    // Each enemy and city NPC model, spawned beside the player with its AI off and its crime look on,
+    // photographed front and side
+    private IEnumerator LookTest()
+    {
+        string[] prefabs =
+        {
+            "Assets/Prefabs/NPCs/Goblins/GoblinGraffitiEnemy.prefab",
+            "Assets/Prefabs/NPCs/HumansElves/MeleeHumanEnemy.prefab",
+            "Assets/Prefabs/NPCs/HumansElves/RangedHumanEnemy.prefab",
+            "Assets/Prefabs/NPCs/Orcs/MeleeOrcEnemy.prefab",
+            "Assets/Prefabs/NPCs/Orcs/RangedOrcEnemy.prefab",
+            "Assets/Prefabs/NPCs/CityNPCs/Elves/WalkingElfNPC.prefab",
+            "Assets/Prefabs/NPCs/CityNPCs/Orcs/IdleOrcNPC1.prefab",
+            "Assets/Prefabs/NPCs/CityNPCs/Orcs/WalkingOrcNPC.prefab",
+            "Assets/Prefabs/NPCs/Merchant/OrcMerchant.prefab",
+            "Assets/Prefabs/NPCs/Merchant/OrcMerchant 1.prefab",
+        };
+        Transform me = LocalPlayer.Transform;
+        if (me == null) { Note("looktest: no player"); yield break; }
+        var holder = new GameObject("LookTestHolder");
+        holder.SetActive(false);
+        var lamp = new GameObject("LookTestLight").AddComponent<Light>();
+        lamp.type = LightType.Directional;
+        lamp.intensity = 1.2f;
+        for (int i = 0; i < prefabs.Length; i++)
+        {
+            step = "look " + i;
+            GameObject src = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(prefabs[i]);
+            if (src == null) { Note("looktest: missing " + prefabs[i]); continue; }
+            Vector3 at = me.position + me.forward * 6f;
+            GameObject go = Instantiate(src, at, Quaternion.LookRotation(-me.forward), holder.transform);
+            bool melee = false, enemy = false;
+            foreach (MonoBehaviour mb in go.GetComponentsInChildren<MonoBehaviour>(true))
+            {
+                bool isEnemy = mb is MeleeHumanEnemy || mb is MeleeOrcEnemy || mb is RangedHumanEnemy || mb is RangedOrcEnemy || mb is GoblinGraffitiEnemy;
+                if (isEnemy) { enemy = true; melee |= mb is MeleeHumanEnemy; }
+                if (isEnemy || mb.GetType().Name.Contains("NPC") || mb.GetType().Name.Contains("Waypoint")) mb.enabled = false;
+            }
+            foreach (UnityEngine.AI.NavMeshAgent a in go.GetComponentsInChildren<UnityEngine.AI.NavMeshAgent>(true)) a.enabled = false;
+            foreach (Rigidbody rb in go.GetComponentsInChildren<Rigidbody>(true)) rb.isKinematic = true;
+            go.transform.SetParent(null, true);
+            go.SetActive(true);
+            if (enemy) EnemyLook.Apply(go, melee);
+            yield return Wait(1.5f);
+            int eyes = 0;
+            foreach (Transform t in go.GetComponentsInChildren<Transform>()) if (t.name.StartsWith("Eye")) eyes++;
+            Note($"looktest {src.name}: eyes added {eyes}");
+            Bounds b = new Bounds(go.transform.position + Vector3.up, Vector3.one);
+            bool any = false;
+            foreach (SkinnedMeshRenderer r in go.GetComponentsInChildren<SkinnedMeshRenderer>()) { if (!any) b = r.bounds; else b.Encapsulate(r.bounds); any = true; }
+            Animator an = go.GetComponentInChildren<Animator>();
+            Transform headBone = an != null && an.isHuman ? an.GetBoneTransform(HumanBodyBones.Head) : null;
+            if (headBone == null) foreach (Transform t in go.GetComponentsInChildren<Transform>()) if (t.name.EndsWith("Head") && !t.name.Contains("Ctrl")) { headBone = t; break; }
+            for (int side = 0; side < 3; side++)
+            {
+                if (side == 2 && headBone == null) break;
+                Vector3 dir = side == 1 ? go.transform.right : go.transform.forward;
+                Vector3 chest = side == 2 ? headBone.position + Vector3.up * 0.08f : b.center;
+                float away = side == 2 ? 0.9f : b.size.y * 1.45f;
+                lamp.transform.rotation = Quaternion.LookRotation(-dir + Vector3.down * 0.6f);
+                var camGo = new GameObject("LookTestCam");
+                Camera cam = camGo.AddComponent<Camera>();
+                cam.fieldOfView = 40f;
+                cam.nearClipPlane = 0.05f;
+                camGo.transform.position = chest + dir * away + Vector3.up * 0.1f;
+                camGo.transform.LookAt(chest);
+                var rt = new RenderTexture(600, 900, 24);
+                cam.targetTexture = rt;
+                yield return null; // end-of-frame never comes in batch mode
+                cam.Render();
+                RenderTexture.active = rt;
+                var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+                tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+                RenderTexture.active = null;
+                File.WriteAllBytes(Path.Combine(OutDir, $"look_{i:00}_{src.name}_{(side == 0 ? "front" : side == 1 ? "side" : "face")}.png"), tex.EncodeToPNG());
+                Destroy(tex);
+                cam.targetTexture = null;
+                Destroy(rt);
+                Destroy(camGo);
+            }
+            Destroy(go);
+            yield return null;
+        }
+        Destroy(lamp.gameObject);
+        Destroy(holder);
+    }
+
+    // The minimap and the big map with two officers on duty (map names over their icons, officer badges)
+    private IEnumerator MapTest()
+    {
+        GameSave.SetInt("PoliceBotHired1", 1);
+        GameSave.SetInt("PoliceBotDuty1", 1);
+        GameSave.SetInt("PoliceBotHired2", 1);
+        GameSave.SetInt("PoliceBotDuty2", 1);
+        yield return Wait(6f);
+        Camera mini = null, big = null;
+        foreach (Camera c in FindObjectsByType<Camera>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            if (c.GetComponent<MinimapFollow>() != null) mini = c;
+        Note("maptest: minimap camera " + (mini != null) + (mini != null && mini.targetTexture != null ? " rt " + mini.targetTexture.width : ""));
+        if (mini != null) yield return CamShot("map_minimap", mini);
+        // and over the police station, to see its name over its badge
+        foreach (TMPro.TextMeshPro t in FindObjectsByType<TMPro.TextMeshPro>(FindObjectsSortMode.None))
+            if (mini != null && t.text != null && t.text.ToUpperInvariant().Contains("STATION"))
+            {
+                Vector3 keep = mini.transform.position;
+                Vector3 sc = t.GetComponent<Renderer>().bounds.center;
+                Note("maptest: station label pivot " + t.transform.position + " text middle " + sc);
+                mini.transform.position = new Vector3(sc.x, keep.y, sc.z);
+                yield return CamShot("map_minimap_station", mini);
+                Vector3 o = sc + new Vector3(25f, 0f, -25f);
+                mini.transform.position = new Vector3(o.x, keep.y, o.z);
+                yield return CamShot("map_minimap_station2", mini);
+                mini.transform.position = keep;
+                break;
+            }
+        if (LocalPlayer.Map != null)
+        {
+            LocalPlayer.Map.isMapOpen = true;
+            yield return Wait(1.5f);
+            foreach (Camera c in FindObjectsByType<Camera>(FindObjectsSortMode.None))
+                if (c.name == "MapCamera") big = c;
+            Note("maptest: map camera " + (big != null));
+            if (big != null) yield return CamShot("map_big", big);
+            LocalPlayer.Map.isMapOpen = false;
+        }
+        foreach (Transform t in FindObjectsByType<Transform>(FindObjectsSortMode.None))
+            if (t.name.StartsWith("OfficerMarker")) Note("maptest: " + t.name + " at " + t.GetChild(0).position + " label '" + t.GetComponentInChildren<TMPro.TextMeshPro>().text.Replace("\n", " | ") + "'");
+    }
+
+    private IEnumerator CamShot(string name, Camera cam)
+    {
+        RenderTexture keep = cam.targetTexture;
+        var rt = new RenderTexture(1024, 1024, 24);
+        cam.targetTexture = rt;
+        bool was = cam.enabled;
+        cam.Render();
+        RenderTexture.active = rt;
+        var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+        tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+        RenderTexture.active = null;
+        cam.targetTexture = keep;
+        cam.enabled = was;
+        File.WriteAllBytes(Path.Combine(OutDir, name + ".png"), tex.EncodeToPNG());
+        Destroy(tex);
+        Destroy(rt);
+        yield return null;
     }
 
     // A camera of our own looking at the first wave of a crime, rendered off screen

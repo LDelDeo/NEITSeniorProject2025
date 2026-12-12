@@ -53,13 +53,7 @@ public class EnemyLook : MonoBehaviour
     }
 
     // Skin (and the boots that share the body's material) keeps its colour
-    private static bool IsSkin(Material m)
-    {
-        string n = m.name;
-        if (n.Contains("MorganOrcs"))
-            return n.Contains("lambert5");
-        return n.Contains("HumanBody") || n.Contains("SexyBoot_standardSurface") || n.Contains("SkinTone");
-    }
+    private static bool IsSkin(Material m) => ClothesSplitter.IsSkin(m);
 
     private static Shader lit;
 
@@ -108,17 +102,41 @@ public class EnemyLook : MonoBehaviour
 
         Vector3 up = transform.up, fwd = transform.forward, right = transform.right;
         var points = new List<Vector3>();
-        var baked = new Mesh();
+        var tris = new List<int>();
         foreach (SkinnedMeshRenderer r in GetComponentsInChildren<SkinnedMeshRenderer>())
         {
-            if (r.sharedMesh == null || !r.sharedMesh.isReadable)
+            Mesh mesh = r.sharedMesh;
+            if (mesh == null || !mesh.isReadable)
                 continue;
-            r.BakeMesh(baked, true);
-            Matrix4x4 toWorld = Matrix4x4.TRS(r.transform.position, r.transform.rotation, Vector3.one);
-            foreach (Vector3 v in baked.vertices)
-                points.Add(toWorld.MultiplyPoint3x4(v));
+            // Skinned by hand from the bones: BakeMesh put these models (scaled rigs under scaled
+            // parents) metres away from where they stand, so the eyes never found the face
+            Transform[] bones = r.bones;
+            Matrix4x4[] binds = mesh.bindposes;
+            var skin = new Matrix4x4[bones.Length];
+            for (int b = 0; b < bones.Length; b++)
+                skin[b] = bones[b] != null && b < binds.Length ? bones[b].localToWorldMatrix * binds[b] : r.localToWorldMatrix;
+            Vector3[] verts = mesh.vertices;
+            BoneWeight[] weights = mesh.boneWeights;
+            int first = points.Count;
+            for (int v = 0; v < verts.Length; v++)
+            {
+                if (v >= weights.Length || bones.Length == 0)
+                {
+                    points.Add(r.localToWorldMatrix.MultiplyPoint3x4(verts[v]));
+                    continue;
+                }
+                BoneWeight w = weights[v];
+                Vector3 p = Vector3.zero;
+                float sum = 0f;
+                if (w.weight0 > 0f && w.boneIndex0 < skin.Length) { p += skin[w.boneIndex0].MultiplyPoint3x4(verts[v]) * w.weight0; sum += w.weight0; }
+                if (w.weight1 > 0f && w.boneIndex1 < skin.Length) { p += skin[w.boneIndex1].MultiplyPoint3x4(verts[v]) * w.weight1; sum += w.weight1; }
+                if (w.weight2 > 0f && w.boneIndex2 < skin.Length) { p += skin[w.boneIndex2].MultiplyPoint3x4(verts[v]) * w.weight2; sum += w.weight2; }
+                if (w.weight3 > 0f && w.boneIndex3 < skin.Length) { p += skin[w.boneIndex3].MultiplyPoint3x4(verts[v]) * w.weight3; sum += w.weight3; }
+                points.Add(sum > 0.0001f ? p / sum : r.localToWorldMatrix.MultiplyPoint3x4(verts[v]));
+            }
+            foreach (int i in mesh.triangles)
+                tris.Add(first + i);
         }
-        Destroy(baked);
         if (points.Count == 0)
             return;
 
@@ -136,7 +154,7 @@ public class EnemyLook : MonoBehaviour
         }
 
         float eyeH = headH + 0.45f * size;
-        float apart = 0.14f * size, band = 0.07f * size, radius = 0.06f * size;
+        float apart = 0.14f * size, radius = 0.06f * size;
         if (eyeMaterial == null)
         {
             Shader lit = Shader.Find("Universal Render Pipeline/Lit");
@@ -150,26 +168,27 @@ public class EnemyLook : MonoBehaviour
 
         for (int side = -1; side <= 1; side += 2)
         {
-            // The front of the face at this eye: the furthest-forward point near it
+            // The front of the face at this eye: a ray from in front of the face back towards the head
+            // finds the first surface it meets (the low-poly faces have too few corners near an eye
+            // to find the face from its corners, which left the assault elves without eyes)
             Vector3 centre = head.position + right * (side * apart);
-            float best = float.MinValue;
-            foreach (Vector3 v in points)
-            {
-                Vector3 d = v - head.position;
-                if (Mathf.Abs(Vector3.Dot(d, right) - side * apart) > band || Mathf.Abs(Vector3.Dot(v, up) - eyeH) > band)
-                    continue;
-                best = Mathf.Max(best, Vector3.Dot(d, fwd));
-            }
-            if (best <= 0f)
+            float reach = 8f * size;
+            Vector3 origin = centre + up * (eyeH - headH) + fwd * reach;
+            float hit = float.MaxValue;
+            for (int t = 0; t + 2 < tris.Count; t += 3)
+                if (Ray(origin, -fwd, points[tris[t]], points[tris[t + 1]], points[tris[t + 2]], out float d) && d < hit)
+                    hit = d;
+            float best = reach - hit; // how far in front of the head the face is
+            if (hit == float.MaxValue || best <= 0f)
             {
                 Debug.Log("[EnemyLook] no face found in front of " + name + "'s head");
-                continue; // no face found in front of the head
+                continue;
             }
             Vector3 at = centre + up * (eyeH - headH) + fwd * (best - radius * 0.35f);
 
             GameObject eye = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             eye.name = side < 0 ? "EyeLeft" : "EyeRight";
-            Destroy(eye.GetComponent<Collider>());
+            if (Application.isPlaying) Destroy(eye.GetComponent<Collider>()); else DestroyImmediate(eye.GetComponent<Collider>());
             eye.transform.SetPositionAndRotation(at, Quaternion.LookRotation(fwd, up));
             eye.transform.localScale = new Vector3(radius * 2f, radius * 2.3f, radius);
             eye.transform.SetParent(head, true);
@@ -178,5 +197,23 @@ public class EnemyLook : MonoBehaviour
             if (eyeMaterial != null) er.sharedMaterial = eyeMaterial;
             er.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
+    }
+
+    // Where a ray meets a triangle (either side), as a distance along the ray
+    private static bool Ray(Vector3 o, Vector3 dir, Vector3 a, Vector3 b, Vector3 c, out float dist)
+    {
+        dist = 0f;
+        Vector3 e1 = b - a, e2 = c - a, p = Vector3.Cross(dir, e2);
+        float det = Vector3.Dot(e1, p);
+        if (Mathf.Abs(det) < 1e-9f) return false;
+        float inv = 1f / det;
+        Vector3 s = o - a;
+        float u = Vector3.Dot(s, p) * inv;
+        if (u < 0f || u > 1f) return false;
+        Vector3 q = Vector3.Cross(s, e1);
+        float v = Vector3.Dot(dir, q) * inv;
+        if (v < 0f || u + v > 1f) return false;
+        dist = Vector3.Dot(e2, q) * inv;
+        return dist > 0f;
     }
 }

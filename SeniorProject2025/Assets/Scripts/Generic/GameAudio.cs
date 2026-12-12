@@ -40,6 +40,10 @@ public static class GameAudio
         foreach (GameObject root in scene.GetRootGameObjects())
             foreach (AudioSource source in root.GetComponentsInChildren<AudioSource>(true))
             {
+                // Only 64 sounds can play at once: the city's ambience, NPCs and cars must not take a
+                // voice from the gameplay sounds (arrests, hits, UI), which play at the top priority
+                if (source.priority < 64)
+                    source.priority = 64;
                 string n = source.gameObject.name;
                 if ((n == "Music" || n == "MusicManager") && source.GetComponent<MusicManager>() == null)
                     source.volume *= music;

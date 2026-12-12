@@ -125,6 +125,15 @@ public static class BatchTasks
     /// <summary>The main menu officer card and customiser, then the crosshair/gun shots.</summary>
     public static void MenuShotsAndQuit() => StartAutoTest(true, extra: " menushots");
 
+    /// <summary>Plays each sound effect on the menu and logs how loud the output gets (Logs/AutoTest/log.txt).</summary>
+    public static void SfxTestAndQuit() => StartAutoTest(true, extra: " sfxtest");
+
+    /// <summary>Photographs each enemy and NPC model in the city (AutoTest "looktest").</summary>
+    public static void LookTestAndQuit() => StartAutoTest(true, extra: " looktest");
+
+    /// <summary>The minimap and big map with two officers on duty (AutoTest "maptest").</summary>
+    public static void MapTestAndQuit() => StartAutoTest(true, extra: " maptest");
+
     /// <summary>A Windows build to play, in Builds/ClockedIn (zip that folder to share it).</summary>
     public static void BuildRelease() => BuildTo("Builds/ClockedIn/cLocked In.exe");
 

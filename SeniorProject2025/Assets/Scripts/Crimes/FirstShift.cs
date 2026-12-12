@@ -35,6 +35,7 @@ public class FirstShift : MonoBehaviour
     private bool hasStart;
     private int startXP = -1;
     private bool stoppedAlready;
+    private int startStation = -1; // the station level when the upgrade step started
 
     // The call-out in the middle of the screen when a step starts
     private CanvasGroup calloutGroup;
@@ -190,7 +191,7 @@ public class FirstShift : MonoBehaviour
                 break;
             case Step.Station:
                 title.text = "Upgrade your station";
-                body.text = "Head back to the police station (on the compass) and talk to the upgrade officer. Open PRECINCT: each station level costs credits, needs a player level, adds officer slots and opens the next district.";
+                body.text = "Head back to the police station (on the compass) and talk to the upgrade officer. Buy the next level under PRECINCT: each station level costs credits, needs a player level, adds officer slots and opens the next district.";
                 tip.text = "The skill tree there buys more damage and health, which the higher tiers need.";
                 break;
             case Step.Officers:
@@ -268,7 +269,9 @@ public class FirstShift : MonoBehaviour
                 // Done once you've looked at the map (the Heat is on it), or after a good read
                 return (LocalPlayer.Map != null && LocalPlayer.Map.isMapOpen && stepAge > 2f) || stepAge > 40f;
             case Step.Station:
-                return StationScreen.IsOpen || SceneManager.GetActiveScene().name.Contains("Upgrade");
+                // Done when an upgrade is actually bought, not when the precinct screen is opened
+                if (startStation < 0) startStation = Station.Level;
+                return Station.Level > startStation || Station.Level >= Station.MaxLevel;
             case Step.Officers:
                 return OfficersScreen.ShowingOfficers;
             default:

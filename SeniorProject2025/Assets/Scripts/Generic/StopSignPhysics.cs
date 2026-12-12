@@ -105,7 +105,18 @@ public class StopSignPhysics : MonoBehaviour
             clangLoaded = true;
             clang = Juice.Sfx("SignHit");
         }
-        if (clang != null)
-            AudioSource.PlayClipAtPoint(clang, transform.position, 0.9f);
+        if (clang == null)
+            return;
+        // Like PlayClipAtPoint, but at the top priority so the city's background sounds can't drown it
+        var go = new GameObject("SignHit");
+        go.transform.position = transform.position;
+        AudioSource a = go.AddComponent<AudioSource>();
+        a.clip = clang;
+        a.volume = 0.9f;
+        a.spatialBlend = 1f;
+        a.minDistance = 4f;
+        a.priority = 0;
+        a.Play();
+        Destroy(go, clang.length + 0.1f);
     }
 }

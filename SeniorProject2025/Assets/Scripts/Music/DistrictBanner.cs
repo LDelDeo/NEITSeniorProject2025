@@ -23,6 +23,13 @@ public class DistrictBanner : MonoBehaviour
     private Image stripeImage, heatFillImage, heatBack;
     private float age = -1f;
 
+    /// <summary>How much of the space under the compass the banner takes right now (0 to 1), so the
+    /// city event countdown (PAYDAY ...) can slide down out of its way.</summary>
+    public static float Room { get; private set; }
+
+    /// <summary>Where the banner card ends (from the top of the screen, in canvas units).</summary>
+    public const float Bottom = Top - H;
+
     public static void Show(string districtName)
     {
         if (instance == null)
@@ -146,12 +153,14 @@ public class DistrictBanner : MonoBehaviour
         {
             group.alpha = 0f;
             age = -1f;
+            Room = 0f;
             return;
         }
 
         // Hidden behind menus and the big map like the rest of the HUD
         bool hidden = PauseMenu.IsPausedNow || (LocalPlayer.Map != null && LocalPlayer.Map.isMapOpen) || CrimeStoppedCard.AnyOpen;
         group.alpha = hidden ? 0f : alpha;
+        Room = hidden ? 0f : alpha;
         card.anchoredPosition = new Vector2(0f, Top + y);
 
         // The stripe grows to full height, the name eases in from the left, the Heat bar fills

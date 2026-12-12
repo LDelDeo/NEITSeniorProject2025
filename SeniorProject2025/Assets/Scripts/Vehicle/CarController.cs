@@ -155,6 +155,7 @@ public class CarController : MonoBehaviour
             boostClipIsOwn = own != null;
             boostAudio = gameObject.AddComponent<AudioSource>();
             boostAudio.playOnAwake = false;
+            boostAudio.priority = 0; // a gameplay sound: never loses its voice to the city's background sounds
             boostAudio.clip = clip;
             boostAudio.loop = !boostClipIsOwn;
             boostAudio.pitch = boostClipIsOwn ? 1f : 1.9f;

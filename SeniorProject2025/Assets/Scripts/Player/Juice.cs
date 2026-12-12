@@ -165,7 +165,9 @@ public class Juice : MonoBehaviour
     public static AudioClip Sfx(string name)
     {
         AudioClip c = Resources.Load<AudioClip>("SFX/New SFX/" + name);
-        return c != null ? c : Resources.Load<AudioClip>("SFX/" + name);
+        if (c == null) c = Resources.Load<AudioClip>("SFX/" + name);
+        if (c != null && c.loadState != AudioDataLoadState.Loaded) c.LoadAudioData(); // ready before its first play
+        return c;
     }
 
     /// <summary>A baton swing that hits nothing: a whoosh (BatonMissWhoosh, if it exists).</summary>
@@ -271,7 +273,7 @@ public class Juice : MonoBehaviour
         source.playOnAwake = false;
         source.spatialBlend = 0f;
         source.ignoreListenerPause = false;
-        source.priority = 16; // feedback sounds win a voice over the city's background sounds
+        source.priority = 0; // feedback sounds always win a voice over the city's background sounds
         MakeSounds();
     }
 

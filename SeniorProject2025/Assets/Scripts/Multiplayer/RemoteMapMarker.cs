@@ -148,7 +148,7 @@ public class RemoteMapMarker : MonoBehaviour
         label.transform.SetPositionAndRotation(above, facing);
     }
 
-    private static Camera FindMapCamera(int layer)
+    internal static Camera FindMapCamera(int layer)
     {
         Camera best = null;
         foreach (Camera cam in Camera.allCameras)

@@ -25,6 +25,26 @@ public static class ClothesSplitter
         public readonly List<Material> made = new List<Material>();   // new materials, to destroy later
     }
 
+    private static readonly System.Text.RegularExpressions.Regex ElfSkin =
+        new System.Text.RegularExpressions.Regex(@"elves( \d+)?_lambert2", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    /// <summary>
+    /// Whether a material is a character's skin, which keeps its own colour (never the shirt's).
+    /// Orcs: the green "lambert5". Goblins: "GoblinGreen". Elves: "elves_lambert2" (their whole body
+    /// under the clothes, arms included, so missing it painted the arms the shirt colour). Humans:
+    /// "HumanBody" / "SkinTone", and the boots that share the body's material.
+    /// </summary>
+    public static bool IsSkin(Material m)
+    {
+        if (m == null)
+            return false;
+        string n = m.name;
+        if (n.Contains("MorganOrcs"))
+            return n.Contains("lambert5");
+        return n.Contains("HumanBody") || n.Contains("SexyBoot_standardSurface") || n.Contains("SkinTone")
+            || n.Contains("GoblinGreen") || ElfSkin.IsMatch(n);
+    }
+
     /// <param name="materials">The renderer's own material copies (from renderer.materials).</param>
     /// <param name="leaveAlone">Parts that are never clothes (the skin).</param>
     /// <param name="skeleton">The whole model: where to find the hips, neck and feet when this part

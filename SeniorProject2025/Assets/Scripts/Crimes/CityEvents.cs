@@ -260,7 +260,11 @@ public class CityEventBanner : MonoBehaviour
             pillText.text = "<color=#" + ColorUtility.ToHtmlStringRGB(c) + ">" + CityEvents.Title(CityEvents.Current)
                             + "</color>  " + (s / 60) + ":" + (s % 60).ToString("00");
             // Below the bounty banner when there is one
-            pill.anchoredPosition = new Vector2(0f, MultiplayerSession.IsOnline && Bounty.Holder != null ? -199f : -132f);
+            float y = MultiplayerSession.IsOnline && Bounty.Holder != null ? -199f : -132f;
+            // Slides down out of the way while an ENTERING district sign shows (they overlapped),
+            // and back up after; the sign's own fade drives it, so it moves with the sign
+            float clash = Mathf.Max(0f, y + 20f - (DistrictBanner.Bottom - 10f));
+            pill.anchoredPosition = new Vector2(0f, y - clash * DistrictBanner.Room);
             // Pulses in the last 10 seconds
             float pulse = s <= 10 ? 1f + 0.06f * Mathf.Sin(Time.unscaledTime * 10f) : 1f;
             pill.localScale = Vector3.one * pulse;
