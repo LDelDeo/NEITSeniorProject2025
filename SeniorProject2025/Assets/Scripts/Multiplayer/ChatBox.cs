@@ -66,6 +66,24 @@ public class ChatBox : MonoBehaviour
 
     void Update()
     {
+        // Back on the main menu (or loading): no chat at all, and old lines are gone
+        bool inGame = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == MultiplayerSession.GameScene;
+        if (canvas.gameObject.activeSelf != inGame)
+        {
+            if (!inGame)
+            {
+                if (typing)
+                    Close();
+                foreach (Line l in lines)
+                    if (l.text != null)
+                        Destroy(l.text.gameObject);
+                lines.Clear();
+            }
+            canvas.gameObject.SetActive(inGame);
+        }
+        if (!inGame)
+            return;
+
         // Offline there's no typing, but police department announcements still show and fade
         bool online = MultiplayerSession.IsOnline;
         if (!online && typing)

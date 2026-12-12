@@ -113,6 +113,12 @@ public class CamoShopUI : MonoBehaviour
     // The SHIELDS tab swaps the pistol and baton on the pedestal for a demo riot shield wearing the colour
     private GameObject demoShield;
 
+    private void OnDestroy()
+    {
+        if (demoShield != null)
+            Destroy(demoShield);
+    }
+
     private void ShowShield(bool on)
     {
         if (on && demoShield == null)
@@ -142,6 +148,9 @@ public class CamoShopUI : MonoBehaviour
         copy.transform.SetParent(null, false);
         Destroy(holder);
         copy.name = "DemoShield";
+        // In the armory's own scene: opened on top of the city it landed in the city scene, so it stayed
+        // behind after you left and showed up on the next visit (camo tab) and in the garage
+        UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(copy, gameObject.scene);
         int layer = showcaseGunRenderers != null && showcaseGunRenderers.Count > 0 && showcaseGunRenderers[0] != null ? showcaseGunRenderers[0].gameObject.layer : 0;
         foreach (Transform t in copy.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = layer;
         foreach (Renderer r in copy.GetComponentsInChildren<Renderer>(true)) r.enabled = true;

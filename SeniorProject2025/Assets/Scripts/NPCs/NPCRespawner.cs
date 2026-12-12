@@ -132,19 +132,45 @@ public class NPCRespawner : MonoBehaviour
                 if (src.spots.Count < 2)
                     continue;
                 int at = 1 + (i + extra * 2) % (src.spots.Count - 1);
-                var walker = new Walker { template = src.template, rotation = src.rotation };
+                // A different person (another route's model) on this route: copies of the route's own walker
+                // looked like twins walking side by side
+                GameObject look = OtherModel(i + extra * 7 + 1, src.template, originals);
+                GameObject tpl = Instantiate(look, src.spots[0], src.rotation, templates);
+                tpl.name = look.name + " (extra)";
+                NPCWaypoints own = src.template.GetComponent<NPCWaypoints>(), copied = tpl.GetComponent<NPCWaypoints>();
+                if (own != null && copied != null) copied.waypoints = own.waypoints;
+                var walker = new Walker { template = tpl, rotation = src.rotation };
                 walker.spots.AddRange(src.spots);
                 walkers.Add(walker);
                 Vector3 spot = src.spots[at];
                 if (NavMesh.SamplePosition(spot, out NavMeshHit hit, 3f, NavMesh.AllAreas))
                     spot = hit.position;
-                GameObject npc = Instantiate(src.template, spot, src.rotation);
-                npc.name = src.template.name + " (extra)";
+                GameObject npc = Instantiate(tpl, spot, src.rotation);
+                npc.name = tpl.name;
                 NPCWaypoints route = npc.GetComponent<NPCWaypoints>();
                 if (route != null) route.startIndex = at; // (spot 0 is its start, spot k is waypoint k-1: head for the next one)
                 walker.current = npc;
                 walker.currentRagdoll = npc.GetComponent<NPCRagdoll>();
             }
+    }
+
+    // The first walker template from position 'from' on whose body is a different model than 'not'
+    private GameObject OtherModel(int from, GameObject not, int originals)
+    {
+        Mesh mine = BodyMesh(not);
+        for (int k = 0; k < originals; k++)
+        {
+            GameObject t = walkers[(from + k) % originals].template;
+            if (t != null && t != not && BodyMesh(t) != mine && t.GetComponent<NPCWaypoints>() != null)
+                return t;
+        }
+        return not;
+    }
+
+    private static Mesh BodyMesh(GameObject g)
+    {
+        SkinnedMeshRenderer r = g != null ? g.GetComponentInChildren<SkinnedMeshRenderer>(true) : null;
+        return r != null ? r.sharedMesh : null;
     }
 
     void Update()

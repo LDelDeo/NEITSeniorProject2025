@@ -114,7 +114,7 @@ public class FPShooting : MonoBehaviour
         PullGunIntoView();
         SwitchWeapon(WeaponType.Melee);
         BatonCamos.Apply(melee, BatonCamos.Selected); // same camo as the pistol (camo shop)
-        if (shieldAnim != null) ShieldColors.Apply(shieldAnim.gameObject, ShieldColors.Selected); // weapon painter SHIELDS tab
+        // shield colour: picked up in Update (weapon painter SHIELDS tab)
 
         playerStats.bullets = GameSave.GetInt("Bullets", GetMaxBullets());
         playerStats.playerRangedDamage = LoadRangedDamage();
@@ -136,9 +136,22 @@ public class FPShooting : MonoBehaviour
     private int shownBullets = int.MinValue;
     private WeaponType shownWeapon;
     private int shownShieldCooldownTenths = -1;
+    private int appliedShieldColor = -1;
+    private float shieldColorCheck;
 
     private void Update()
     {
+        // The weapon painter opens on top of the city (Start doesn't run again): pick up a new shield colour
+        if ((shieldColorCheck -= Time.unscaledDeltaTime) <= 0f)
+        {
+            shieldColorCheck = 0.5f;
+            int shield = ShieldColors.Selected;
+            if (shield != appliedShieldColor && shieldAnim != null)
+            {
+                appliedShieldColor = shield;
+                ShieldColors.Apply(shieldAnim.gameObject, shield);
+            }
+        }
         if (playerStats.bullets != shownBullets || currentWeapon != shownWeapon)
         {
             shownBullets = playerStats.bullets;
