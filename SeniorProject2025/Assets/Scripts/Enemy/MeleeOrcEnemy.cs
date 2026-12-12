@@ -56,6 +56,8 @@ public class MeleeOrcEnemy : MonoBehaviour
     private void Update()
     {
         playerTransform = EnemyTargets.Pick(transform.position, playerTransform); // online: nearest teammate on foot
+        if (!isHostile && playerTransform != null && Notices(playerTransform.transform.position))
+            BecomeHostile();
         if (playerTransform == null || isKnockedBack || !isHostile)
             return;
 
@@ -110,6 +112,26 @@ public class MeleeOrcEnemy : MonoBehaviour
             agent.SetDestination(playerTransform.transform.position);
             animator.SetBool("isMoving", true);
         }
+    }
+
+    // Melee orcs used to wait until you stepped into the crime's trigger (right on top of them).
+    // Now they notice you on foot from further off, if they can see you.
+    private const float NoticeRange = 20f;
+    private float noticeTimer;
+
+    private bool Notices(Vector3 target)
+    {
+        if ((noticeTimer -= Time.deltaTime) > 0f) return false;
+        noticeTimer = 0.25f;
+        Vector3 eye = transform.position + Vector3.up * 1.6f;
+        Vector3 to = target + Vector3.up * 1.2f - eye;
+        if (to.sqrMagnitude > NoticeRange * NoticeRange) return false;
+        EnterCarScript car = LocalPlayer.Car;
+        if (car != null && car.isInCar && target == LocalPlayer.Transform.position) return false; // not while you drive past
+        foreach (RaycastHit h in Physics.RaycastAll(eye, to.normalized, to.magnitude, ~0, QueryTriggerInteraction.Ignore))
+            if (h.rigidbody == null && !h.transform.IsChildOf(transform) && h.collider.GetComponentInParent<CharacterController>() == null)
+                return false; // a wall in the way
+        return true;
     }
 
     public void BecomeHostile()

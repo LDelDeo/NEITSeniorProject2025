@@ -16,6 +16,7 @@ public class NPCRespawner : MonoBehaviour
 {
     private const float RespawnDelay = 30f;   // after a pedestrian dies
     private const float RetryInterval = 2f;   // while every spot is in view
+    private const int ExtraPerRoute = 1;      // extra walkers on each pedestrian's route
 
     private class Walker
     {
@@ -120,6 +121,30 @@ public class NPCRespawner : MonoBehaviour
                         walker.spots.Add(w.transform.position);
             walkers.Add(walker);
         }
+
+        // More people on the streets: each route gets more walkers, starting at other points along
+        // it (the same on every machine, so co-op lines them up by number like the others)
+        int originals = walkers.Count;
+        for (int extra = 0; extra < ExtraPerRoute; extra++)
+            for (int i = 0; i < originals; i++)
+            {
+                Walker src = walkers[i];
+                if (src.spots.Count < 2)
+                    continue;
+                int at = 1 + (i + extra * 2) % (src.spots.Count - 1);
+                var walker = new Walker { template = src.template, rotation = src.rotation };
+                walker.spots.AddRange(src.spots);
+                walkers.Add(walker);
+                Vector3 spot = src.spots[at];
+                if (NavMesh.SamplePosition(spot, out NavMeshHit hit, 3f, NavMesh.AllAreas))
+                    spot = hit.position;
+                GameObject npc = Instantiate(src.template, spot, src.rotation);
+                npc.name = src.template.name + " (extra)";
+                NPCWaypoints route = npc.GetComponent<NPCWaypoints>();
+                if (route != null) route.startIndex = at; // (spot 0 is its start, spot k is waypoint k-1: head for the next one)
+                walker.current = npc;
+                walker.currentRagdoll = npc.GetComponent<NPCRagdoll>();
+            }
     }
 
     void Update()

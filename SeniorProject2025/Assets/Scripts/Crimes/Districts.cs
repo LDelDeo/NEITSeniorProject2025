@@ -246,7 +246,7 @@ public static class Districts
             cleaned[d] = true;
             int bonus = CleanedUpBonus[d];
             if (LocalPlayer.Data != null) LocalPlayer.Data.AddCredits(bonus);
-            MultiplayerToast.Show(Names[d] + " is CLEANED UP!  +$" + bonus + ". A trophy is waiting at the station.");
+            MultiplayerToast.Show(Names[d] + " is CLEANED UP!  +$" + bonus + "!");
             dirty = true;
         }
     }

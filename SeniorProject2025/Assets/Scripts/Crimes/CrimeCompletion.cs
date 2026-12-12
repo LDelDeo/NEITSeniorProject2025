@@ -24,8 +24,8 @@ public class CrimeCompletion : MonoBehaviour
 
     // Credits are rolled in a range each time (min and max, both included), so no two payouts are the same
     [Header("Credits ranges (min, max)")]
-    public Vector2Int tierOneCreditsRange = new Vector2Int(20, 35);
-    public Vector2Int tierTwoCreditsRange = new Vector2Int(80, 120);
+    public Vector2Int tierOneCreditsRange = new Vector2Int(35, 55); // was 20-35
+    public Vector2Int tierTwoCreditsRange = new Vector2Int(130, 180); // was 80-120
     public Vector2Int tierThreeCreditsRange = new Vector2Int(600, 900); // big payday: tier 3 is where upgrades get paid for
 
     // Each read rolls a new amount (the crime scripts read these once when the crime is stopped)
@@ -212,6 +212,7 @@ public class CrimeCompletion : MonoBehaviour
         {
             if (crime.GetComponent<PursuitCrime>() != null) return "Reckless Driving";
             if (crime.GetComponent<CasinoHeist>() != null) return "Casino Heist";
+            if (crime.GetComponent<StationSiege>() != null) return "Final Stand";
             string n = CrimesHud.NameForTag(crime.tag);
             if (n != "a crime") return n;
         }

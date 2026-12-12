@@ -29,6 +29,7 @@ public class AutoTest : MonoBehaviour
     private bool sfxTest; // play each sound effect and measure what reaches the listener
     private bool lookTest; // photograph each enemy and NPC model in the city, close up
     private bool mapTest; // the minimap and big map with officers on duty
+    private bool perfTest; // frame time and where it goes, standing in the city
     private string step = "start";
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -49,6 +50,7 @@ public class AutoTest : MonoBehaviour
         at.sfxTest = flag.Contains("sfxtest");
         at.lookTest = flag.Contains("looktest");
         at.mapTest = flag.Contains("maptest");
+        at.perfTest = flag.Contains("perftest");
         if (at.menuShots) at.crosshairShots = true;
     }
 
@@ -149,7 +151,7 @@ public class AutoTest : MonoBehaviour
 
     private IEnumerator Start()
     {
-        if (lookTest || mapTest)
+        if (lookTest || mapTest || perfTest)
         {
             yield return Wait(3f);
             step = "load city";
@@ -157,7 +159,7 @@ public class AutoTest : MonoBehaviour
             float lt = 0f;
             while (SceneManager.GetActiveScene().name != MultiplayerSession.GameScene && lt < 90f) { lt += Time.unscaledDeltaTime; yield return null; }
             yield return Wait(12f);
-            if (mapTest) yield return MapTest(); else yield return LookTest();
+            if (perfTest) { yield return PerfTest(); yield return SiegeCheck(); } else if (mapTest) yield return MapTest(); else yield return LookTest();
             Finish();
             yield break;
         }
@@ -1083,6 +1085,118 @@ public class AutoTest : MonoBehaviour
     }
 
     // The minimap and the big map with two officers on duty (map names over their icons, officer badges)
+    // Averages and worst frames over a while in the city, split by engine stage and by script
+    // The Final Stand: built at the station, the first wave sent in, the HUD up
+    private IEnumerator SiegeCheck()
+    {
+        step = "siege";
+        CrimeSpawner spawner = CrimeSpawner.Instance;
+        GameObject siege = spawner != null ? StationSiege.Build(777, spawner) : null;
+        if (siege == null) { Note("siege: couldn't build"); yield break; }
+        Vector3 station = PoliceDispatch.StationPosition();
+        int total = 0, roofed = 0; float near = float.MaxValue, far = 0f;
+        var sizes = new System.Text.StringBuilder();
+        foreach (Transform wave in siege.transform)
+        {
+            if (!wave.name.StartsWith("Wave")) continue;
+            sizes.Append(wave.childCount).Append(' ');
+            foreach (Transform e in wave)
+            {
+                total++;
+                float d = Vector3.Distance(e.position, station);
+                near = Mathf.Min(near, d); far = Mathf.Max(far, d);
+                if (Physics.Raycast(e.position + Vector3.up * 2.2f, Vector3.up, 40f, ~0, QueryTriggerInteraction.Ignore)) roofed++;
+            }
+        }
+        Note("siege: " + total + " enemies, waves " + sizes + ", " + roofed + " under a roof, " + near.ToString("0") + "-" + far.ToString("0") + " m from the station at " + station);
+        yield return Wait(11f);
+        int awake = 0;
+        foreach (Transform wave in siege.transform)
+            if (wave.gameObject.activeSelf) awake += wave.childCount;
+        Note("siege after 11 s: " + awake + " sent in, active " + StationSiege.AnyActive);
+        Destroy(siege);
+        yield return null;
+    }
+
+    private IEnumerator PerfTest()
+    {
+        string[] markers =
+        {
+            "PlayerLoop", "Update.ScriptRunBehaviourUpdate", "PreLateUpdate.ScriptRunBehaviourLateUpdate",
+            "FixedUpdate.ScriptRunBehaviourFixedUpdate", "FixedUpdate.PhysicsFixedUpdate", "PostLateUpdate.FinishFrameRendering",
+            "Inl_RenderCameraStack", "RenderPipelineManager.DoRenderLoop_Internal()", "GC.Collect", "GC.Alloc",
+            "Director.ProcessFrame", "PreLateUpdate.DirectorUpdateAnimationBegin", "Animators.Update", "MeshSkinning.Update",
+            "Gfx.WaitForPresentOnGfxThread", "Shadows.RenderShadowMaps", "NavMeshManager", "AI.NavMeshManager",
+        };
+        var recs = new List<Unity.Profiling.ProfilerRecorder>();
+        foreach (string m in markers)
+            recs.Add(Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Internal, m, 600));
+        var gc = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Memory, "GC Allocated In Frame", 600);
+        // Per script: time Update of each MonoBehaviour type is impossible without deep profiling, so
+        // count the live objects of the busiest kinds instead
+        var frames = new List<float>();
+        var sums = new double[markers.Length];
+        var maxes = new double[markers.Length];
+        double gcSum = 0, gcMax = 0;
+        int n = 0;
+        for (float t = 0f; t < 25f; t += Time.unscaledDeltaTime)
+        {
+            yield return null;
+            frames.Add(Time.unscaledDeltaTime * 1000f);
+            for (int i = 0; i < recs.Count; i++)
+            {
+                if (!recs[i].Valid) continue;
+                double v = recs[i].LastValue / 1e6;
+                sums[i] += v;
+                maxes[i] = System.Math.Max(maxes[i], v);
+            }
+            if (gc.Valid) { gcSum += gc.LastValue; gcMax = System.Math.Max(gcMax, gc.LastValue); }
+            n++;
+        }
+        frames.Sort();
+        Note($"perftest: {n} frames, median {frames[frames.Count / 2]:F2} ms, 95% {frames[(int)(frames.Count * 0.95f)]:F2} ms, worst {frames[frames.Count - 1]:F2} ms");
+        for (int i = 0; i < markers.Length; i++)
+            Note($"perftest {markers[i]}: {(recs[i].Valid ? $"avg {sums[i] / n:F2} ms, max {maxes[i]:F2} ms" : "n/a")}");
+        Note($"perftest GC alloc per frame: avg {gcSum / n / 1024:F1} KB, max {gcMax / 1024:F1} KB");
+        var counts = new Dictionary<string, int>();
+        foreach (MonoBehaviour mb in FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None))
+        {
+            if (mb == null || !mb.isActiveAndEnabled) continue;
+            string k = mb.GetType().Name;
+            counts[k] = counts.TryGetValue(k, out int c) ? c + 1 : 1;
+        }
+        var list = new List<KeyValuePair<string, int>>(counts);
+        list.Sort((a, b) => b.Value.CompareTo(a.Value));
+        for (int i = 0; i < Mathf.Min(25, list.Count); i++)
+            Note($"perftest scripts: {list[i].Key} x{list[i].Value}");
+        Note($"perftest renderers {FindObjectsByType<Renderer>(FindObjectsSortMode.None).Length}, skinned {FindObjectsByType<SkinnedMeshRenderer>(FindObjectsSortMode.None).Length}, animators {FindObjectsByType<Animator>(FindObjectsSortMode.None).Length}, lights {FindObjectsByType<Light>(FindObjectsSortMode.None).Length}, rigidbodies {FindObjectsByType<Rigidbody>(FindObjectsSortMode.None).Length}, audio {FindObjectsByType<AudioSource>(FindObjectsSortMode.None).Length}, particles {FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None).Length}");
+        // Physics again with the pedestrians switched off, then also the traffic, to see who costs what
+        int physIdx = System.Array.IndexOf(markers, "FixedUpdate.PhysicsFixedUpdate");
+        var peds = new List<GameObject>();
+        foreach (NPCRagdoll r in FindObjectsByType<NPCRagdoll>(FindObjectsSortMode.None)) { peds.Add(r.gameObject); r.gameObject.SetActive(false); }
+        yield return PhysicsPhase(recs[physIdx], "no pedestrians");
+        var cars = new List<GameObject>();
+        foreach (NPCCarRoute c in FindObjectsByType<NPCCarRoute>(FindObjectsSortMode.None)) { cars.Add(c.gameObject); c.gameObject.SetActive(false); }
+        yield return PhysicsPhase(recs[physIdx], "no pedestrians or traffic");
+        foreach (GameObject g in peds) if (g != null) g.SetActive(true);
+        foreach (GameObject g in cars) if (g != null) g.SetActive(true);
+        foreach (var r in recs) r.Dispose();
+        gc.Dispose();
+    }
+
+    private IEnumerator PhysicsPhase(Unity.Profiling.ProfilerRecorder rec, string label)
+    {
+        yield return Wait(1f);
+        double sum = 0, max = 0; int n = 0;
+        for (float t = 0f; t < 8f; t += Time.unscaledDeltaTime)
+        {
+            yield return null;
+            if (!rec.Valid) continue;
+            double v = rec.LastValue / 1e6; sum += v; max = System.Math.Max(max, v); n++;
+        }
+        Note($"perftest physics, {label}: avg {(n > 0 ? sum / n : 0):F2} ms, max {max:F2} ms, rigidbodies {FindObjectsByType<Rigidbody>(FindObjectsSortMode.None).Length}");
+    }
+
     private IEnumerator MapTest()
     {
         GameSave.SetInt("PoliceBotHired1", 1);

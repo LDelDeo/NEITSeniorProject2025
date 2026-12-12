@@ -44,7 +44,7 @@ public class LoadingScreenManager : MonoBehaviour
         "Headshots do double damage. A red marker means the kill.",
         "Hire officers at the station to handle crimes for you.",
         "Higher tier crimes pay more, but they bite back.",
-        "Ranks unlock perks: faster reloads, cheaper medical bills, better casino luck.",
+        "Ranks unlock perks: cheaper medical bills, faster reloads, better casino luck.",
         "Watch the banner: city events double your XP or your pay for a while.",
         "Ram a reckless driver to fill the BUSTED meter faster.",
         "Upgrades at the station make every shift easier.",

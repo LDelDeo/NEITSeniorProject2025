@@ -90,6 +90,7 @@ public class PlayerHealth : MonoBehaviour
 
         // The death fade and hospital bill, in the HUD style
         DeathSkin.Ensure(this);
+        AudioTrim.Trim(blockSound); // ready before the first hit
     }
 
     void Update()
@@ -198,7 +199,7 @@ public class PlayerHealth : MonoBehaviour
         if (playerStats.isBlocking)
         {
             if (blockSound != null && ShieldAudioSource != null)
-                ShieldAudioSource.PlayOneShot(blockSound, 5f);
+                ShieldAudioSource.PlayOneShot(AudioTrim.Trim(blockSound), 5f); // (trimmed: it used to land late)
 
             playerStats.blockAmt++;
             UpdateShieldIcons();

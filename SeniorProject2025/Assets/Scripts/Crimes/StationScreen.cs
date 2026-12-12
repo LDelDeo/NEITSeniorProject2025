@@ -190,7 +190,12 @@ public class StationScreen : MonoBehaviour
     }
 
     public static Color HeatColor(float heat) =>
-        heat >= 60f ? new Color(1f, 0.35f, 0.3f) : heat >= Districts.UnlockHeat ? new Color(1f, 0.7f, 0.3f) : new Color(0.4f, 0.9f, 0.5f);
+        heat >= 60f ? new Color(1f, 0.35f, 0.3f) : heat >= Districts.UnlockHeat ? new Color(1f, 0.7f, 0.3f) : new Color(1f, 0.92f, 0.4f);
+
+    /// <summary>Green once the district is Cleaned Up; otherwise the heat colour (yellow when cool).</summary>
+    public static Color DistrictColor(int d) =>
+        Districts.IsUnlocked(d) && Districts.IsCleanedUp(d) ? DistrictColorCleaned : HeatColor(Districts.Heat(d));
+    public static readonly Color DistrictColorCleaned = new Color(0.4f, 0.9f, 0.5f);
 
     private void Refresh()
     {
@@ -227,8 +232,8 @@ public class StationScreen : MonoBehaviour
             float heat = Districts.Heat(d);
             dEdge[d].color = open ? Districts.Colors[d] : new Color(0.3f, 0.3f, 0.35f);
             dHeat[d].text = open ? heat.ToString("0") : "-";
-            dHeat[d].color = open ? HeatColor(heat) : Dim;
-            dBar[d].color = open ? HeatColor(heat) : new Color(1f, 1f, 1f, 0.2f);
+            dHeat[d].color = open ? DistrictColor(d) : Dim;
+            dBar[d].color = open ? DistrictColor(d) : new Color(1f, 1f, 1f, 0.2f);
             dBar[d].rectTransform.sizeDelta = new Vector2(320f * (open ? heat / 100f : 0f), 16f);
 
             if (!open)

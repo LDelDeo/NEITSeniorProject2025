@@ -380,13 +380,13 @@ public class PauseScreen : MonoBehaviour
             else if (Districts.IsCleanedUp(d))
             {
                 districtHeat.text = "CLEANED UP  /  HEAT " + Mathf.RoundToInt(Districts.Heat(d));
-                heatBar.color = StationScreen.HeatColor(Districts.Heat(d));
+                heatBar.color = StationScreen.DistrictColor(d);
                 SetBar(heatBar, Districts.Heat(d) / 100f);
             }
             else
             {
                 districtHeat.text = Districts.Themes[d].ToUpperInvariant() + "  /  HEAT " + Mathf.RoundToInt(Districts.Heat(d));
-                heatBar.color = StationScreen.HeatColor(Districts.Heat(d));
+                heatBar.color = StationScreen.DistrictColor(d);
                 SetBar(heatBar, Districts.Heat(d) / 100f);
             }
         }

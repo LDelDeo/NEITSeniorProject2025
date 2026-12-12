@@ -258,8 +258,16 @@ public class FPController : MonoBehaviour
             fpShooting.gunAnim.SetBool("IsSprintingBool", false);
     }
 
+    // Held still while movement is off (frozenBody), then given back as it was
+    private bool frozenBody;
+
     void OnEnable()
     {
+        if (frozenBody && body != null)
+        {
+            body.isKinematic = false;
+            frozenBody = false;
+        }
         CharacterController cc = GetComponent<CharacterController>();
         if (cc != null)
             cc.enabled = true;
@@ -282,6 +290,9 @@ public class FPController : MonoBehaviour
         {
             body.linearVelocity = Vector3.zero;
             body.angularVelocity = Vector3.zero;
+            // ... and keep it from sliding down a slope on its own (writing a ticket on a hill)
+            body.isKinematic = true;
+            frozenBody = true;
         }
     }
 }

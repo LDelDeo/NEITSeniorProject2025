@@ -585,6 +585,9 @@ public class MultiplayerMenu : MonoBehaviour
         RuntimeUI.Text("NameLabel", p, "NAME", 30, center, new Vector2(-780, -370), new Vector2(120, 64), TextAlignmentOptions.Left);
         nameField = RuntimeUI.InputField("NameField", p, "Player", center, new Vector2(-490, -370), new Vector2(420, 64), MultiplayerSession.MaxNameLength);
         nameField.onEndEdit.AddListener(_ => SaveName());
+        // Saved as you type too: closing the menu or starting a room before the field lost focus
+        // used to throw the new name away
+        nameField.onValueChanged.AddListener(v => { if (nameField.isFocused) MultiplayerSession.PlayerName = v; });
         RuntimeUI.Button("DoneButton", p, "DONE", center, new Vector2(0, -370), new Vector2(300, 80), CloseLook);
         lookPanel.SetActive(false);
     }

@@ -1,0 +1,295 @@
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.SceneManagement;
+
+/// <summary>
+/// The finale: once every district is Cleaned Up and the station is fully upgraded, the whole city
+/// turns on the police. Orcs and humans from every gang march on the station, a new wave every
+/// minute for ten minutes, each bigger than the last. Hold out until the clock runs out and the city
+/// is yours (a big payday, and it counts towards completion). Single player: go down and the
+/// station falls; try again a minute later. Online the squad keeps going while anyone is standing.
+///
+/// Built like the casino heist: every wave is made at the start (hidden) from a seed, so online the
+/// host's enemy sync covers all of them, and each machine sends the waves in on the clock.
+/// </summary>
+public class StationSiege : MonoBehaviour
+{
+    public const string Key = "StationSiege";
+    public const string WonKey = "StationSiegeWon";
+
+    public const float Duration = 600f;      // ten minutes
+    private const int Waves = 10;            // one a minute
+    private const float FirstWaveDelay = 8f; // a moment to get ready
+    private const float StartDistance = 35f; // walk up to the station to begin
+    private const float CreditsReward = 10000f;
+    private const float XPMultiplier = 5f;
+
+    private static readonly List<StationSiege> active = new List<StationSiege>();
+    public static bool AnyActive => active.Count > 0;
+
+    public static bool Won => GameSave.GetInt(WonKey, 0) == 1;
+
+    /// <summary>All four districts Cleaned Up and the station at its top level.</summary>
+    public static bool Ready()
+    {
+        if (Station.Level < Station.MaxLevel)
+            return false;
+        for (int d = 0; d < Districts.Count; d++)
+            if (!Districts.IsCleanedUp(d))
+                return false;
+        return true;
+    }
+
+    // ---------------------------------------------------------------- Building
+
+    private readonly List<List<GameObject>> waves = new List<List<GameObject>>();
+    private float clock;
+    private int sent;          // waves sent in so far
+    private bool over;
+    private CrimeCompletion completion;
+    private TextMeshProUGUI hud;
+    private Canvas canvas;
+
+    public static GameObject Build(int seed, CrimeSpawner spawner)
+    {
+        if (spawner == null)
+            return null;
+        Vector3 station = PoliceDispatch.StationPosition();
+
+        // Every gang: orcs from the armed robbery, humans and elves from the street fight and the deal
+        var pools = new List<List<GameObject>>();
+        void Pool<T>(GameObject prefab) where T : Component
+        {
+            if (prefab == null) return;
+            var list = new List<GameObject>();
+            foreach (T e in prefab.GetComponentsInChildren<T>(true))
+            {
+                // Only the fully set up ones: a few spares in the crime prefabs have no animator
+                Animator a = e.GetComponentInChildren<Animator>(true);
+                if (a != null && a.runtimeAnimatorController != null) list.Add(e.gameObject);
+            }
+            if (list.Count > 0) pools.Add(list);
+        }
+        Pool<MeleeOrcEnemy>(spawner.armedRobberyPrefab);
+        Pool<RangedOrcEnemy>(spawner.armedRobberyPrefab);
+        Pool<MeleeHumanEnemy>(spawner.streetFightPrefab);
+        Pool<RangedHumanEnemy>(spawner.drugDealPrefab);
+        Pool<MeleeHumanEnemy>(spawner.vandalismPrefab);
+        if (pools.Count == 0)
+            return null;
+
+        GameObject root = new GameObject("StationSiege");
+        root.transform.position = station;
+        StationSiege siege = root.AddComponent<StationSiege>();
+        System.Random rng = new System.Random(seed);
+
+        for (int w = 0; w < Waves; w++)
+        {
+            GameObject group = new GameObject("Wave" + (w + 1));
+            group.transform.SetParent(root.transform, false);
+            var list = new List<GameObject>();
+            int count = 5 + w + w / 3; // 5, 6, 7, 9, 10, 11, 13, 14, 15, 17
+            for (int i = 0; i < count; i++)
+            {
+                List<GameObject> pool = pools[(i + w) % pools.Count];
+                GameObject source = pool[rng.Next(pool.Count)];
+                Vector3 p = Spot(station, w, rng);
+                GameObject enemy = Instantiate(source, p, Quaternion.LookRotation(Flat(station - p)), group.transform);
+                enemy.name = source.name + " (siege)";
+                MeleeHumanEnemy human = enemy.GetComponent<MeleeHumanEnemy>();
+                if (human != null) human.crimeScript = null; // belongs to no street fight
+                enemy.SetActive(true);
+                list.Add(enemy);
+            }
+            group.SetActive(false);
+            siege.waves.Add(list);
+        }
+        siege.AddMapMarker(spawner);
+        return root;
+    }
+
+    private static Vector3 Flat(Vector3 v)
+    {
+        v.y = 0f;
+        return v.sqrMagnitude > 0.001f ? v.normalized : Vector3.forward;
+    }
+
+    // From every side of the station, on the street (NavMesh, open sky), further out later on
+    private static Vector3 Spot(Vector3 station, int wave, System.Random rng)
+    {
+        Vector3 fallback = station;
+        for (int tries = 0; tries < 20; tries++)
+        {
+            float angle = (float)rng.NextDouble() * Mathf.PI * 2f;
+            float dist = 45f + wave * 3f + (float)rng.NextDouble() * 35f;
+            Vector3 p = station + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * dist;
+            if (!NavMesh.SamplePosition(p, out NavMeshHit hit, 10f, NavMesh.AllAreas))
+                continue;
+            p = hit.position;
+            fallback = p;
+            if (!Physics.Raycast(p + Vector3.up * 2.2f, Vector3.up, 40f, ~0, QueryTriggerInteraction.Ignore))
+                return p;
+        }
+        return fallback;
+    }
+
+    private void AddMapMarker(CrimeSpawner spawner)
+    {
+        ColorLoop loop = spawner.armedRobberyPrefab != null ? spawner.armedRobberyPrefab.GetComponentInChildren<ColorLoop>(true) : null;
+        MapLabel label = MapLabel.Create(transform, "FINAL STAND", loop, 1.4f);
+        if (label != null)
+        {
+            label.transform.position += Vector3.up * 2f;
+            TextMeshPro tmp = label.GetComponent<TextMeshPro>();
+            if (tmp != null) tmp.sortingOrder = 50;
+        }
+    }
+
+    // ---------------------------------------------------------------- Running
+
+    private void Awake() => active.Add(this);
+
+    private void OnDestroy()
+    {
+        active.Remove(this);
+        if (canvas != null)
+            Destroy(canvas.gameObject);
+    }
+
+    private void Start()
+    {
+        completion = FindFirstObjectByType<CrimeCompletion>();
+        BuildHud();
+        MultiplayerToast.Show("FINAL STAND! Every gang in the city is coming for the station. Hold out for 10 minutes!");
+    }
+
+    private static bool Alive(GameObject e) => e != null && !e.CompareTag("Untagged");
+
+    private void Update()
+    {
+        if (over)
+            return;
+        clock += Time.deltaTime;
+
+        // A new wave each minute (the first after a short breath)
+        while (sent < waves.Count && clock >= FirstWaveDelay + sent * (Duration - FirstWaveDelay) / Waves)
+            Send(sent++);
+
+        int alive = 0;
+        for (int w = 0; w < sent; w++)
+            foreach (GameObject e in waves[w])
+                if (Alive(e)) alive++;
+
+        float left = Mathf.Max(0f, Duration - clock);
+        if (hud != null)
+            hud.text = "FINAL STAND   <b>" + Mathf.FloorToInt(left / 60f) + ":" + Mathf.FloorToInt(left % 60f).ToString("00") + "</b>\n<size=70%>WAVE "
+                       + Mathf.Max(1, sent) + " OF " + waves.Count + "   |   " + alive + " HOSTILE" + (alive == 1 ? "" : "S") + "</size>";
+
+        if (clock >= Duration)
+        {
+            Win();
+            return;
+        }
+
+        // Single player: you went down, and the station fell
+        PlayerStats stats = LocalPlayer.Stats;
+        if (!MultiplayerSession.IsOnline && stats != null && stats.isRespawning)
+            Lose();
+    }
+
+    private void Send(int w)
+    {
+        if (w < 0 || w >= waves.Count || waves[w].Count == 0)
+            return;
+        waves[w][0].transform.parent.gameObject.SetActive(true);
+        if (!CrimeNet.IsClient) // the host (or single player) sends them at you; the sync covers teammates
+            foreach (GameObject e in waves[w])
+                if (Alive(e))
+                    e.SendMessage("BecomeHostile", SendMessageOptions.DontRequireReceiver);
+        if (w > 0)
+            MultiplayerToast.Show(w + 1 == waves.Count ? "FINAL WAVE! Hold the line!" : "Wave " + (w + 1) + " of " + waves.Count + " incoming!");
+    }
+
+    private void Win()
+    {
+        over = true;
+        GameSave.SetInt(WonKey, 1);
+        GameSave.Save();
+        MultiplayerToast.Show("YOU HELD THE STATION! The gangs are broken. The city is yours.");
+        if (completion != null)
+            completion.CrimeStopped(Mathf.RoundToInt(completion.tierThreeXP * XPMultiplier), Mathf.RoundToInt(CreditsReward), false, 4, gameObject);
+        Destroy(gameObject);
+    }
+
+    private void Lose()
+    {
+        over = true;
+        Watcher.Retry();
+        MultiplayerToast.Show("The station fell. Regroup and head back to the station to try again.");
+        Destroy(gameObject);
+    }
+
+    private void BuildHud()
+    {
+        canvas = RuntimeUI.CreateOverlayCanvas("FinalStandCanvas", 55);
+        hud = RuntimeUI.Text("FinalStand", canvas.transform, "", 40, new Vector2(0.5f, 1f), new Vector2(0f, -150f), new Vector2(900f, 110f));
+        hud.richText = true;
+        hud.color = new Color(1f, 0.45f, 0.35f);
+        hud.fontStyle = FontStyles.Bold;
+        hud.raycastTarget = false;
+    }
+
+    // ---------------------------------------------------------------- Starting it (host / single player)
+
+    /// <summary>Watches for the finale to be ready and starts it when you walk up to the station.</summary>
+    private class Watcher : MonoBehaviour
+    {
+        private static float retryAt;
+        private bool told;
+        private float checkTimer;
+
+        public static void Retry() => retryAt = Time.time + 60f;
+
+        private void Update()
+        {
+            if ((checkTimer -= Time.deltaTime) > 0f)
+                return;
+            checkTimer = 1f;
+            if (CrimeNet.IsClient || AnyActive || Won || Time.time < retryAt || !Ready())
+                return;
+            CrimeSpawner spawner = CrimeSpawner.Instance;
+            Transform me = LocalPlayer.Transform;
+            if (spawner == null || me == null)
+                return;
+
+            Vector3 station = PoliceDispatch.StationPosition();
+            if (!told)
+            {
+                told = true;
+                MultiplayerToast.Show("Every district is clean... and every gang is furious. Head to the police station for the FINAL STAND.");
+            }
+            if ((me.position - station).sqrMagnitude > StartDistance * StartDistance)
+                return;
+
+            int seed = Random.Range(1, int.MaxValue);
+            GameObject siege = Build(seed, spawner);
+            if (siege != null)
+                CrimeNet.HostSpawned(siege, Key, seed);
+        }
+    }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    private static void Init()
+    {
+        SceneManager.sceneLoaded += (scene, mode) => OnScene(scene);
+        OnScene(SceneManager.GetActiveScene());
+    }
+
+    private static void OnScene(Scene scene)
+    {
+        if (scene.name == MultiplayerSession.GameScene && FindFirstObjectByType<Watcher>() == null)
+            new GameObject("StationSiegeWatcher").AddComponent<Watcher>();
+    }
+}

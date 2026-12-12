@@ -213,6 +213,8 @@ public class NPCCarRoute : MonoBehaviour
             rb.MoveRotation(smoothedRotation);
         }
 
+        Unstick(direction);
+
         Vector3 flatPos = rb.position; flatPos.y = 0;
         Vector3 flatTarget = targetPos; flatTarget.y = 0;
 
@@ -220,6 +222,41 @@ public class NPCCarRoute : MonoBehaviour
             PickNextNode();
     }
 
+
+    // A car that should be driving but hasn't got anywhere for a while (its nose caught where a
+    // sloped road meets a flat one, on the DelDedria bank) is lifted a little and pushed on; after
+    // longer it is put back on the road at the waypoint it was heading for.
+    private Vector3 stuckFrom;
+    private float stuckFor;
+
+    private void Unstick(Vector3 direction)
+    {
+        if (moveSpeed < 0.5f)
+        {
+            stuckFor = 0f;
+            return;
+        }
+        if ((rb.position - stuckFrom).sqrMagnitude > 1f)
+        {
+            stuckFrom = rb.position;
+            stuckFor = 0f;
+            return;
+        }
+        stuckFor += Time.fixedDeltaTime;
+        if (stuckFor > 8f && currentNode != null && SpawnVisibility.IsHidden(currentNode.transform.position, 2f, 5f, transform))
+        {
+            rb.position = currentNode.transform.position + Vector3.up * 0.5f;
+            if (direction.sqrMagnitude > 0.001f) rb.rotation = Quaternion.LookRotation(direction) * (hasToBeRotated ? Quaternion.Euler(0f, 90f, 0f) : Quaternion.identity);
+            rb.linearVelocity = Vector3.zero;
+            stuckFrom = rb.position;
+            stuckFor = 0f;
+        }
+        else if (stuckFor > 2.5f && Mathf.Repeat(stuckFor, 1f) < Time.fixedDeltaTime)
+        {
+            rb.position += Vector3.up * 0.35f + direction * 0.6f; // over the lip
+            rb.linearVelocity = Vector3.zero;
+        }
+    }
 
     // Steepest road the traffic will tilt onto; anything steeper is treated as a wall/kerb
     private const float MaxDriveSlope = 35f;

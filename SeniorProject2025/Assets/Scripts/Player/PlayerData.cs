@@ -202,6 +202,8 @@ public class PlayerData : MonoBehaviour
         FirstShift.ForgetSave();
         GameSave.DeleteKey("SelectedCamo");
         GameSave.DeleteKey(BatonCamos.SelectedKey);
+        GameSave.DeleteKey(ShieldColors.SelectedKey);
+        GameSave.DeleteKey(StationSiege.WonKey);
         GameSave.DeleteKey("HandsPlayedBJ");
         GameSave.DeleteKey("Tier1CrimesCompleted");
 

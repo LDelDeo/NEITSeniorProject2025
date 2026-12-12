@@ -133,6 +133,7 @@ public static class BatchTasks
 
     /// <summary>The minimap and big map with two officers on duty (AutoTest "maptest").</summary>
     public static void MapTestAndQuit() => StartAutoTest(true, extra: " maptest");
+    public static void PerfTestAndQuit() => StartAutoTest(true, extra: " perftest");
 
     /// <summary>A Windows build to play, in Builds/ClockedIn (zip that folder to share it).</summary>
     public static void BuildRelease() => BuildTo("Builds/ClockedIn/cLocked In.exe");

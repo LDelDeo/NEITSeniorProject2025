@@ -396,24 +396,49 @@ public class CarController : MonoBehaviour
 
     // The trail objects were placed by hand on each car body and several sat off to one side.
     // Keep each one right under its rear tyre instead (left or right by its name, or its side).
+    // The one-wheel Hanna-R7 has a single tyre in the middle: its trails all go there (two trails a
+    // car's width apart, under no wheel, made a messy double line behind it).
     private void PlaceSkidTrail(TrailRenderer trail)
     {
         if (!trail.gameObject.activeInHierarchy)
             return;
+        if (OnOneWheeler(trail.transform))
+        {
+            Vector3 l = RearPoint(rearLeftWheelCollider), r = RearPoint(rearRightWheelCollider);
+            trail.transform.position = (l + r) * 0.5f + transform.up * 0.02f;
+            return;
+        }
         string n = trail.name;
         bool left = n.Contains("Left") || (!n.Contains("Right") && transform.InverseTransformPoint(trail.transform.position).x < 0f);
         WheelCollider wheel = left ? rearLeftWheelCollider : rearRightWheelCollider;
         if (wheel == null)
             return;
-        Vector3 point;
+        trail.transform.position = RearPoint(wheel) + transform.up * 0.02f; // just above the road
+    }
+
+    private Vector3 RearPoint(WheelCollider wheel)
+    {
+        if (wheel == null)
+            return transform.position;
         if (wheel.GetGroundHit(out WheelHit hit))
-            point = hit.point;
-        else
+            return hit.point;
+        wheel.GetWorldPose(out Vector3 centre, out _);
+        return centre - transform.up * wheel.radius;
+    }
+
+    private Transform oneWheeler;
+    private bool lookedForOneWheeler;
+
+    // Is the Hanna-R7 the body being driven? (its trails may hang off the car, not the body)
+    private bool OnOneWheeler(Transform _)
+    {
+        if (!lookedForOneWheeler)
         {
-            wheel.GetWorldPose(out Vector3 centre, out _);
-            point = centre - transform.up * wheel.radius;
+            lookedForOneWheeler = true;
+            foreach (Transform c in GetComponentsInChildren<Transform>(true))
+                if (c.name == "Hanna-R7") { oneWheeler = c; break; }
         }
-        trail.transform.position = point + transform.up * 0.02f; // just above the road
+        return oneWheeler != null && oneWheeler.gameObject.activeInHierarchy;
     }
 
 

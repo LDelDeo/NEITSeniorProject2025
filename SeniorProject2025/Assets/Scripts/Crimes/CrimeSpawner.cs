@@ -160,6 +160,8 @@ public class CrimeSpawner : MonoBehaviour
 
     private void TrySpawnDue(int tier, ref float timer, float interval)
     {
+        if (StationSiege.AnyActive)
+            return; // the final stand: the whole city is at the station, no other crimes
         if (gapTimer > 0f || activeCount >= MaxActiveCrimes())
             return; // stays due; spawns as soon as there's room
 
@@ -426,6 +428,8 @@ public class CrimeSpawner : MonoBehaviour
                 if (heist != null && crimeSpawnerAudioSource != null && spawnCrimeSound != null)
                     crimeSpawnerAudioSource.PlayOneShot(spawnCrimeSound, 1.5f);
                 return heist;
+            case StationSiege.Key:
+                return StationSiege.Build(location, this);
             case PursuitCrime.Key:
                 GameObject car = PursuitCrime.Build(location, this);
                 if (car != null && crimeSpawnerAudioSource != null && spawnCrimeSound != null)

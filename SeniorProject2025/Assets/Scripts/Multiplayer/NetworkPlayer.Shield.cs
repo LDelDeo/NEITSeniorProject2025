@@ -112,6 +112,7 @@ public partial class NetworkPlayer
         holder.transform.localPosition = Vector3.Scale(holder.transform.localPosition, holder.transform.localScale);
 
         shieldVisual = holder;
+        appliedShield = -1; // colour it (UpdateLook)
     }
 
     private static void StripToVisuals(GameObject root)

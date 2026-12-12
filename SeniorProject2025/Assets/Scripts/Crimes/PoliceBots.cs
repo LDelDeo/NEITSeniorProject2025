@@ -424,6 +424,16 @@ public class PoliceDispatch : MonoBehaviour
                     if (d < bestSq) { bestSq = d; best = crime; }
                 }
             }
+            // Reckless drivers (Tier II): chased down by a Tier II or III officer
+            if (tier >= 2)
+                foreach (PursuitCrime p in PursuitCrime.Active)
+                {
+                    if (p == null || PoliceBotCar.IsAssigned(p.gameObject) || PlayerNear(p.transform.position)
+                        || Districts.Of(p.transform.position) != district)
+                        continue;
+                    float d = (p.transform.position - from).sqrMagnitude;
+                    if (d < bestSq) { bestSq = d; best = p.gameObject; }
+                }
             if (best != null)
                 busy[tier] = PoliceBotCar.Dispatch(from, best, tier, Speed, PoliceBots.WorkSeconds(tier), look, whose);
         }
@@ -465,7 +475,7 @@ public class PoliceDispatch : MonoBehaviour
 
     private static Vector3? station;
 
-    private static Vector3 StationPosition()
+    public static Vector3 StationPosition()
     {
         if (station == null)
         {
@@ -564,11 +574,37 @@ public class PoliceBotCar : MonoBehaviour
         {
             // No road route: the officer just gets there after the time it would take
             car.transform.position = crime.transform.position + Vector3.right * 6f;
-            car.SetActive(false);
+            // (It used to be switched off, so it never ticked and the officer never showed up)
+            bot.SitOnRoad(true);
+            bot.SetVisible(false);
             bot.workTimer = -Vector3.Distance(from, crime.transform.position) / speed;
             bot.working = true;
         }
         return bot;
+    }
+
+    private readonly List<Behaviour> hiddenParts = new List<Behaviour>();
+    private readonly List<Renderer> hiddenRenderers = new List<Renderer>();
+
+    // Hidden while it's "on the way" with no road to drive (only what was showing is switched back on)
+    private void SetVisible(bool on)
+    {
+        if (!on)
+        {
+            foreach (Renderer r in GetComponentsInChildren<Renderer>())
+                if (r.enabled) { r.enabled = false; hiddenRenderers.Add(r); }
+            foreach (Behaviour b in GetComponentsInChildren<Light>())
+                if (b.enabled) { b.enabled = false; hiddenParts.Add(b); }
+            foreach (Behaviour b in GetComponentsInChildren<AudioSource>())
+                if (b.enabled) { b.enabled = false; hiddenParts.Add(b); }
+            return;
+        }
+        foreach (Renderer r in hiddenRenderers) if (r != null) r.enabled = true;
+        foreach (Behaviour b in hiddenParts) if (b != null) b.enabled = true;
+        hiddenRenderers.Clear();
+        hiddenParts.Clear();
+        foreach (AudioSource a in GetComponentsInChildren<AudioSource>())
+            if (a.clip != null && a.loop && !a.isPlaying) a.Play();
     }
 
     private float groundOffset;
@@ -589,7 +625,8 @@ public class PoliceBotCar : MonoBehaviour
         bool any = false;
         foreach (Renderer r in model.GetComponentsInChildren<Renderer>())
         {
-            if (r is ParticleSystemRenderer || !r.enabled || !r.gameObject.activeInHierarchy) continue;
+            // Only real meshes: skid trails, particles and map sprites reach below the tyres and lifted the car
+            if (!(r is MeshRenderer || r is SkinnedMeshRenderer) || !r.enabled || !r.gameObject.activeInHierarchy) continue;
             float y = r.bounds.min.y - rig.transform.position.y;
             if (!any || y < bottom) { bottom = y; any = true; }
         }
@@ -733,7 +770,13 @@ public class PoliceBotCar : MonoBehaviour
                 Leave(); // you turned up: it's yours
                 return;
             }
+            bool wasAway = workTimer < 0f;
             workTimer += Time.deltaTime;
+            if (wasAway && workTimer >= 0f)
+            {
+                SetVisible(true); // arrived
+                StepOut();
+            }
             if (workTimer >= workSeconds)
                 Resolve();
             return;
@@ -745,6 +788,8 @@ public class PoliceBotCar : MonoBehaviour
                 Destroy(gameObject);
             else
             {
+                if (Chase())
+                    return;
                 working = true;
                 StepOut();
             }
@@ -915,6 +960,30 @@ public class PoliceBotCar : MonoBehaviour
         foreach (Light l in blue) if (l != null) l.enabled = !redOn;
     }
 
+    // A reckless driver doesn't wait: at the end of the route, if it's close it's caught (straight
+    // away, no standing around), otherwise drive on to where it is now. Returns true while chasing.
+    private bool Chase()
+    {
+        if (Crime == null || !Crime.TryGetComponent(out PursuitCrime pursuit))
+            return false;
+        if ((Crime.transform.position - transform.position).sqrMagnitude < 30f * 30f)
+        {
+            Resolve();
+            return true;
+        }
+        WaypointNode start = Nearest(transform.position), goal = Nearest(Crime.transform.position);
+        List<Vector3> route = start != null && goal != null ? Route(start, goal) : null;
+        if (route == null || route.Count == 0)
+        {
+            Resolve(); // no road there: call it caught rather than circling
+            return true;
+        }
+        path.Clear();
+        path.AddRange(route);
+        index = 0;
+        return true;
+    }
+
     private void Leave()
     {
         if (officer != null)
@@ -941,16 +1010,18 @@ public class PoliceBotCar : MonoBehaviour
         Crime = null;
         if (crime != null)
         {
-            string what = CrimesHud.NameForTag(crime.tag);
+            PursuitCrime pursuit = crime.GetComponent<PursuitCrime>();
+            string what = pursuit != null ? "Reckless Driving" : CrimesHud.NameForTag(crime.tag);
             string crimeTag = crime.tag;
-            RemoveCrime(crime);
+            if (pursuit != null) pursuit.OfficerCaught(); // pulled over and wrecked, like when you catch it
+            else RemoveCrime(crime);
 
             CrimeCompletion completion = FindFirstObjectByType<CrimeCompletion>();
             if (completion != null)
             {
                 // The officer's pay (half the crime's), split evenly between everyone in the squad
                 // Paid by the crime's tier (a Tier III officer on a parking ticket earns parking-ticket money)
-                int crimeTier = PoliceBots.TierOfTag(crimeTag, Tier);
+                int crimeTier = pursuit != null ? 2 : PoliceBots.TierOfTag(crimeTag, Tier);
                 int fullXP = crimeTier == 3 ? completion.tierThreeXP : crimeTier == 2 ? completion.tierTwoXP : completion.tierOneXP;
                 int fullCredits = crimeTier == 3 ? completion.tierThreeCredits : crimeTier == 2 ? completion.tierTwoCredits : completion.tierOneCredits;
                 int split = PoliceBots.SquadSize;

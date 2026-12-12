@@ -166,7 +166,7 @@ public class DistrictMapTint : MonoBehaviour
             }
             else
             {
-                Color heat = StationScreen.HeatColor(Districts.Heat(d));
+                Color heat = StationScreen.DistrictColor(d);
                 fill = new Color(heat.r, heat.g, heat.b, FillAlpha);
                 edge = new Color(heat.r, heat.g, heat.b, EdgeAlpha);
             }

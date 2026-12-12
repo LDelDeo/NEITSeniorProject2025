@@ -324,6 +324,8 @@ public class OfficersScreen : MonoBehaviour
             PlayClip(MultiplayerUIStyle.Current.resultsTick);
             Refresh();
         });
+        // Saved as you type too: closing the screen with the field still focused used to lose the name
+        nameField.onValueChanged.AddListener(v => { if (nameField.isFocused) PoliceBots.SetName(selected, v); });
         selName.fontStyle = FontStyles.Bold;
         selTier = RuntimeUI.Text("Tier", back.transform, "", 20, new Vector2(0.5f, 1f), new Vector2(0f, -74f), new Vector2(420f, 30f));
 

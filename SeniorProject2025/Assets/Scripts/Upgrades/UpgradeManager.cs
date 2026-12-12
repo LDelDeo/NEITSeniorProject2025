@@ -410,7 +410,7 @@ public class UpgradeManager : MonoBehaviour
     {
         gunLevel = GameSave.GetInt("GunLevel", 0);
         batonLevel = GameSave.GetInt("BatonLevel", 0);
-        ammoLevel = GameSave.GetInt("AmmoLevel", 0);
+        ammoLevel = UpgradeLevels.AmmoLevel;
         healthLevel = UpgradeLevels.HealthLevel;
         playerData.credits = GameSave.GetInt("Credits", 0);
 

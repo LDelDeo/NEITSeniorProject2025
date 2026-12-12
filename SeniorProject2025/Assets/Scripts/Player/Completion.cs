@@ -5,14 +5,16 @@ using UnityEngine;
 /// How much of the game a single player save has done, 0-100%, read straight from the save (so it
 /// works on the main menu too). Weighted parts:
 ///   Rank (level 15, Chief)            20
-///   Districts opened (3 more)         10
 ///   Districts cleaned up (all 4)      20
+///   Final Stand survived               5
 ///   Station fully upgraded            10
 ///   Skill tree (each branch maxed)    15
 ///   Every crime type stopped once     10
 ///   Officers hired (all 3)             5
 ///   Cars owned (all 5)                 5
 ///   Weapon camos owned (all 11)        5
+///   Shield colours owned (all 8)       5
+/// (Districts used to count when opened as well as cleaned up; only cleaning them up counts now.)
 /// </summary>
 public static class Completion
 {
@@ -55,14 +57,11 @@ public static class Completion
 
         Add("Levels gained", Mathf.Min(GameSave.GetInt("Level", 1), Ranks.ChiefLevel) - 1, Ranks.ChiefLevel - 1, 20f);
 
-        int opened = 0, cleaned = 0;
+        int cleaned = 0;
         for (int d = 0; d < Districts.Count; d++)
-        {
-            if (d > 0 && Districts.IsUnlocked(d)) opened++;
             if (Districts.IsCleanedUp(d)) cleaned++;
-        }
-        Add("Districts opened", opened, Districts.Count - 1, 10f);
         Add("Districts cleaned up", cleaned, Districts.Count, 20f);
+        Add("Final Stand survived", StationSiege.Won ? 1 : 0, 1, 5f);
 
         Add("Station", Station.Level - 1, Station.MaxLevel - 1, 10f);
 
@@ -70,7 +69,7 @@ public static class Completion
         float tree = (UpgradeLevels.GunLevel / (float)UpgradeLevels.MaxDamageLevel
                       + UpgradeLevels.BatonLevel / (float)UpgradeLevels.MaxDamageLevel
                       + UpgradeLevels.HealthLevel / (float)UpgradeLevels.MaxHealthLevel
-                      + Mathf.Clamp(GameSave.GetInt("AmmoLevel", 0), 0, UpgradeLevels.MaxAmmoLevel) / (float)UpgradeLevels.MaxAmmoLevel) / 4f;
+                      + UpgradeLevels.AmmoLevel / (float)UpgradeLevels.MaxAmmoLevel) / 4f;
         Add("Skill tree", Mathf.RoundToInt(tree * 100f), 100, 15f);
 
         int types = 0;
@@ -92,6 +91,8 @@ public static class Completion
         foreach (string c in Camos)
             if (GameSave.GetInt("Camo_Purchased_" + c, 0) == 1) camos++;
         Add("Weapon camos", Mathf.Max(camos, 1), Camos.Length, 5f); // the default is free
+
+        Add("Shield colours", ShieldColors.OwnedCount(), ShieldColors.Count, 5f); // the standard one is free
 
         return parts;
     }

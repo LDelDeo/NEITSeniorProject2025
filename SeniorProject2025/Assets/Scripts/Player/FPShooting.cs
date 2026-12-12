@@ -114,6 +114,7 @@ public class FPShooting : MonoBehaviour
         PullGunIntoView();
         SwitchWeapon(WeaponType.Melee);
         BatonCamos.Apply(melee, BatonCamos.Selected); // same camo as the pistol (camo shop)
+        if (shieldAnim != null) ShieldColors.Apply(shieldAnim.gameObject, ShieldColors.Selected); // weapon painter SHIELDS tab
 
         playerStats.bullets = GameSave.GetInt("Bullets", GetMaxBullets());
         playerStats.playerRangedDamage = LoadRangedDamage();
@@ -466,7 +467,7 @@ public class FPShooting : MonoBehaviour
         EndReloadSpeed();
     }
 
-    // Detective perk: the reload animation and sound play faster
+    // Sergeant perk: the reload animation and sound play faster
     private void EndReloadSpeed()
     {
         if (gunAnim != null)
@@ -505,7 +506,7 @@ public class FPShooting : MonoBehaviour
 
     public int GetMaxBullets()
     {
-        int ammoLevel = GameSave.GetInt("AmmoLevel", 0); // from UpgradeManager
+        int ammoLevel = UpgradeLevels.AmmoLevel; // from UpgradeManager (capped)
         return BaseMagazineSize + ammoLevel * BulletsPerAmmoLevel;
     }
 
@@ -527,7 +528,7 @@ public class FPShooting : MonoBehaviour
         gunAnim.SetTrigger("ReloadTrigger");
         isReloading = true;
 
-        float speed = (Ranks.FastReload ? Ranks.DetectiveReloadSpeed : 1f) * Races.ReloadSpeedMultiplier;
+        float speed = (Ranks.FastReload ? Ranks.SergeantReloadSpeed : 1f) * Races.ReloadSpeedMultiplier;
         gunAnim.speed = speed;
         gunAudio.pitch = speed;
         gunAudio.clip = reloadSound;
@@ -701,15 +702,27 @@ public class FPShooting : MonoBehaviour
         }
         if (IsHeadshot(hit))
             return true;
-        if (hit.collider == null || !IsOrcBody(hit.collider))
+        // Any part of an orc (its body capsule, or an arm or shoulder collider in front of the head,
+        // which used to be judged by the hit point only and miss real headshots): did the line pass
+        // through its head?
+        Transform orc = OrcRoot(hit.collider);
+        if (orc == null)
             return false;
-        Transform orc = hit.collider.transform;
         if (!FindBone(orc, "Head", out Transform h) || !FindBone(orc, "Neck", out Transform neck))
             return false;
         float neckToHead = Vector3.Distance(h.position, neck.position);
         Vector3 centre = h.position + (h.position - neck.position).normalized * neckToHead * 0.6f;
         float radius = Mathf.Max(0.22f, 1.4f * neckToHead);
         return DistanceToRay(ray, centre) < radius;
+    }
+
+    private static Transform OrcRoot(Collider c)
+    {
+        if (c == null) return null;
+        MeleeOrcEnemy m = c.GetComponentInParent<MeleeOrcEnemy>();
+        if (m != null) return m.transform;
+        RangedOrcEnemy r = c.GetComponentInParent<RangedOrcEnemy>();
+        return r != null ? r.transform : null;
     }
 
     private static bool IsHeadshot(RaycastHit hit)

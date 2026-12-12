@@ -105,6 +105,34 @@ public class CamoShopUI : MonoBehaviour
             () => playerData.credits, amount => playerData.SpendCredits(amount), ExitCamoShop,
             () => "LEVEL " + playerLevel);
         shop.AddTab("CAMOS", "One finish for your pistol and baton.", CamoColor, items);
+        shop.AddTab("SHIELDS", "The glow of your riot shield. Teammates see it too.", ShieldColor, ShieldItems());
+    }
+
+    private static readonly Color ShieldColor = new Color(0.35f, 0.65f, 1f);
+
+    private List<TechShop.Item> ShieldItems()
+    {
+        var items = new List<TechShop.Item>();
+        for (int i = 0; i < ShieldColors.Count; i++)
+        {
+            int index = i;
+            int requiredLevel = ShieldColors.RequiredLevels[i];
+            string key = ShieldColors.PurchasedPrefix + ShieldColors.Names[i];
+            items.Add(new TechShop.Item
+            {
+                name = ShieldColors.Names[i],
+                caption = i == 0 ? "Standard issue" : requiredLevel > 1 ? "Level " + requiredLevel + " shield" : "Riot shield",
+                swatch = ShieldColors.Swatch(i),
+                price = ShieldColors.Prices[i],
+                isOwned = () => ShieldColors.Owned(index),
+                isEquipped = () => ShieldColors.Selected == index,
+                lockReason = () => playerLevel >= requiredLevel ? null : "Reach level " + requiredLevel,
+                unlockProgress = () => playerLevel / (float)Mathf.Max(1, requiredLevel),
+                onBought = () => GameSave.SetInt(key, 1),
+                onEquip = () => GameSave.SetInt(ShieldColors.SelectedKey, index),
+            });
+        }
+        return items;
     }
 
     // ---------------------------------------------------------------- Showcase: pistol and baton

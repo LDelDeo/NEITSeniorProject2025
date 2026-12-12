@@ -7,8 +7,8 @@ public class MeleeHumanEnemy : MonoBehaviour
     [Header("Enemy Values")]
     private float health;
     // Tier 2 enemy: tougher than before (like the tier 3 orcs), so baton and health upgrades matter.
-    // A base baton needs 9 hits; a fully upgraded baton (11x) needs 1.
-    private float maxHealth = 9f;
+    // A base baton needs 12 hits, level 3 needs 3, a fully upgraded baton (11x) needs 2 (was 9 health).
+    private float maxHealth = 12f;
     private float attackDamage = 25.0f; // 4 hits with no health upgrades
     private bool isHostile = false;
 

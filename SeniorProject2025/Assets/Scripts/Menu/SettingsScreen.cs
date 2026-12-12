@@ -320,7 +320,7 @@ public class SettingsScreen : MonoBehaviour
     {
         Header("QUALITY");
         Choice("Quality Preset", GameSettings.Preset, GameSettings.PresetNames, _ => RefreshRows());
-        SliderRow("Render Resolution", GameSettings.RenderScale, 0.5f, 1f, false, v => Mathf.RoundToInt(v * 100f) + "%", AfterGraphicsChange);
+        SliderRow("Render Resolution", GameSettings.RenderScale, 0.5f, 1f, false, v => Mathf.RoundToInt(v * 100f) + (v < 0.99f ? "% (STP upscaling)" : "%"), AfterGraphicsChange);
         Choice("Anti-Aliasing", GameSettings.AntiAliasing, GameSettings.AntiAliasingNames, AfterGraphicsChange);
 
         Header("DETAIL");

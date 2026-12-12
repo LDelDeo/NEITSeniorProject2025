@@ -2,7 +2,8 @@ using UnityEngine;
 
 /// <summary>
 /// Police ranks from your level, each with a passive perk that stays once you reach it:
-///   Officer (1), Detective (5): faster reloads, Sergeant (10): half-price medical bills,
+///   Officer (1), Detective (5): half-price medical bills, Sergeant (10): faster reloads (the gun only
+///   matters once tier 3 crimes open, so reloads were a wasted first perk),
 ///   Chief (15): better casino odds (roulette and slots).
 /// Every rank and perk is on the CAREER screen (C, or the pause menu).
 /// </summary>
@@ -14,8 +15,8 @@ public static class Ranks
     public const int SergeantLevel = 10;
     public const int ChiefLevel = 15;
 
-    public const float DetectiveReloadSpeed = 1.35f;
-    public const float SergeantMedicalDiscount = 0.5f;
+    public const float SergeantReloadSpeed = 1.35f;
+    public const float DetectiveMedicalDiscount = 0.5f;
     public const float ChiefRouletteWinChance = 0.55f;
     public const float ChiefSlotsBonusChance = 0.15f;
 
@@ -33,19 +34,19 @@ public static class Ranks
     {
         switch (r)
         {
-            case Rank.Detective: return "Faster reloads";
-            case Rank.Sergeant: return "Medical bills half price";
+            case Rank.Detective: return "Medical bills half price";
+            case Rank.Sergeant: return "Faster reloads";
             case Rank.Chief: return "Better casino odds";
             default: return "";
         }
     }
 
-    public static bool FastReload => Current >= Rank.Detective;
-    public static bool MedicalDiscount => Current >= Rank.Sergeant;
+    public static bool FastReload => Current >= Rank.Sergeant;
+    public static bool MedicalDiscount => Current >= Rank.Detective;
     public static bool CasinoLuck => Current >= Rank.Chief || Races.CasinoLuck; // elves get it too
 
     public static int MedicalBillCost(int baseCost) =>
-        MedicalDiscount ? Mathf.RoundToInt(baseCost * (1f - SergeantMedicalDiscount)) : baseCost;
+        MedicalDiscount ? Mathf.RoundToInt(baseCost * (1f - DetectiveMedicalDiscount)) : baseCost;
 
     /// <summary>Your rank and every perk you have, for the pause menu.</summary>
     public static string Summary()

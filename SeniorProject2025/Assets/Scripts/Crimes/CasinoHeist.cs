@@ -83,6 +83,47 @@ public class CasinoHeist : MonoBehaviour
         return fallback;
     }
 
+    // The casino's parking lot: the biggest flat "Parking" piece near it (null if there's none)
+    private static Bounds? ParkingLot(Vector3 casino)
+    {
+        Bounds? best = null;
+        float bestArea = 0f;
+        foreach (MeshRenderer r in FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+        {
+            Bounds b = r.bounds;
+            if (b.size.y > 1.5f || b.size.x < 8f || b.size.z < 8f) continue;
+            Vector3 d = b.center - casino;
+            d.y = 0f;
+            if (d.sqrMagnitude > 110f * 110f) continue;
+            bool lot = false;
+            for (Transform t = r.transform; t != null && !lot; t = t.parent)
+                lot = t.name.ToLowerInvariant().Contains("parking");
+            if (!lot) continue;
+            float area = b.size.x * b.size.z;
+            if (area > bestArea) { bestArea = area; best = b; }
+        }
+        return best;
+    }
+
+    // A spot in the parking lot (on the NavMesh, open sky), so the orcs are inside the play area
+    // (around the building they could end up past the invisible wall at the city's edge)
+    private static bool LotSpot(Bounds lot, System.Random rng, out Vector3 spot)
+    {
+        for (int tries = 0; tries < 12; tries++)
+        {
+            Vector3 p = new Vector3(
+                Mathf.Lerp(lot.min.x + 2f, lot.max.x - 2f, (float)rng.NextDouble()),
+                lot.max.y + 0.5f,
+                Mathf.Lerp(lot.min.z + 2f, lot.max.z - 2f, (float)rng.NextDouble()));
+            if (!NavMesh.SamplePosition(p, out NavMeshHit hit, 3f, NavMesh.AllAreas)) continue;
+            if (Physics.Raycast(hit.position + Vector3.up * 2.2f, Vector3.up, 40f, ~0, QueryTriggerInteraction.Ignore)) continue;
+            spot = hit.position;
+            return true;
+        }
+        spot = default;
+        return false;
+    }
+
     /// <summary>Builds the heist. The seed places the orcs the same way on every machine.</summary>
     public static GameObject Build(int seed, CrimeSpawner spawner)
     {
@@ -103,6 +144,7 @@ public class CasinoHeist : MonoBehaviour
         CasinoHeist heist = root.AddComponent<CasinoHeist>();
         System.Random rng = new System.Random(seed);
         Bounds building = CasinoFootprint();
+        Bounds? lot = ParkingLot(at.Value);
 
         for (int w = 0; w < WaveMakeup.GetLength(0); w++)
         {
@@ -115,7 +157,9 @@ public class CasinoHeist : MonoBehaviour
                 for (int i = 0; i < WaveMakeup[w, kind]; i++)
                 {
                     GameObject source = pool[(w * 3 + i) % pool.Count];
-                    Vector3 p = OutsideSpot(at.Value, building, w, rng); // on the street, never inside
+                    Vector3 p = lot.HasValue && LotSpot(lot.Value, rng, out Vector3 inLot)
+                        ? inLot // in the casino's parking lot
+                        : OutsideSpot(at.Value, building, w, rng); // on the street, never inside
                     GameObject orc = Instantiate(source, p, Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f), group.transform);
                     orc.SetActive(true);
                     list.Add(orc);
@@ -134,7 +178,16 @@ public class CasinoHeist : MonoBehaviour
         if (loop == null && spawner.vandalismPrefab != null)
             loop = spawner.vandalismPrefab.GetComponentInChildren<ColorLoop>(true);
         // Text until it gets its own icon, a bit bigger: it's a big one
-        MapLabel.Create(transform, "HEIST", loop, 1.3f);
+        MapLabel label = MapLabel.Create(transform, "HEIST", loop, 1.3f);
+        if (label != null)
+        {
+            // The casino's own card icon sits right here: draw the text above it (nearer the map
+            // camera, so the icon doesn't cover it) and just north of it, not underneath
+            TMPro.TextMeshPro tmp = label.GetComponent<TMPro.TextMeshPro>();
+            float tall = tmp != null ? tmp.rectTransform.sizeDelta.y : 10f;
+            label.transform.position += Vector3.up * 2f + Vector3.forward * tall * 1.6f;
+            if (tmp != null) tmp.sortingOrder = 50;
+        }
     }
 
     private void Awake() => active.Add(this);

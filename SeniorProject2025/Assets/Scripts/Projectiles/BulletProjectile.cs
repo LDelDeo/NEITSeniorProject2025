@@ -80,7 +80,9 @@ public class BulletProjectile : MonoBehaviour
             transform.rotation = Quaternion.LookRotation(rb.linearVelocity);
     }
 
-    // Look ahead along this step's path: a wall in the way stops it before it can pass through
+    // Look ahead along this step's path: a wall in the way stops it before it can pass through, and
+    // you (any part of you, your shield too) in the way is a hit. Your shield and gun have their own
+    // colliders, which used to count as a wall: the bullet vanished with no hit and no shield sound.
     private void FixedUpdate()
     {
         if (rb == null)
@@ -91,18 +93,40 @@ public class BulletProjectile : MonoBehaviour
         if (step < 0.0001f)
             return;
         int n = Physics.RaycastNonAlloc(rb.position, v / v.magnitude, hits, step + 0.1f, ~0, QueryTriggerInteraction.Ignore);
-        float nearest = float.MaxValue;
+        float nearestWall = float.MaxValue, nearestPlayer = float.MaxValue;
+        GameObject hitPlayer = null;
         for (int i = 0; i < n; i++)
-            if (hits[i].distance < nearest && EnemyUtils.Blocks(hits[i].collider, shooter))
-                nearest = hits[i].distance;
-        if (nearest < float.MaxValue)
+        {
+            GameObject who = PlayerOf(hits[i].collider);
+            if (who != null)
+            {
+                if (hits[i].distance < nearestPlayer) { nearestPlayer = hits[i].distance; hitPlayer = who; }
+            }
+            else if (hits[i].distance < nearestWall && EnemyUtils.Blocks(hits[i].collider, shooter))
+                nearestWall = hits[i].distance;
+        }
+        if (hitPlayer != null && nearestPlayer <= nearestWall)
+            Hit(hitPlayer);
+        else if (nearestWall < float.MaxValue)
             Destroy(gameObject);
+    }
+
+    // You (or online, a teammate) if this collider is any part of you
+    private static GameObject PlayerOf(Collider c)
+    {
+        if (c == null)
+            return null;
+        if (c.CompareTag("Player"))
+            return LocalPlayer.GameObject;
+        Transform me = LocalPlayer.Transform;
+        if (me != null && c.transform.IsChildOf(me.root))
+            return LocalPlayer.GameObject;
+        return EnemyTargets.RemotePlayerOf(c);
     }
 
     private void OnTriggerEnter(Collider other)
     {
-        // You, or (online) a teammate's body
-        GameObject target = other.CompareTag("Player") ? LocalPlayer.GameObject : EnemyTargets.RemotePlayerOf(other);
+        GameObject target = PlayerOf(other);
         if (target == null)
         {
             // Into a wall or building
@@ -110,9 +134,13 @@ public class BulletProjectile : MonoBehaviour
                 Destroy(gameObject);
             return;
         }
+        Hit(target);
+    }
+
+    private void Hit(GameObject target)
+    {
         if (hasDealtDamage)
             return;
-
         hasDealtDamage = true;
 
         if (owner != null) // teammates' copies of a shot have no owner and are just for show

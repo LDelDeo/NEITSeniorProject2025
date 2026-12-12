@@ -17,7 +17,7 @@ public class UpgradeSkillTree : MonoBehaviour
     private enum Branch { Firearm, Baton, Vitality, Ammo }
     private const int Branches = 4;
     private const int NodesPerBranch = 10;
-    private const int AmmoPerNode = 10; // ammo has 99 small levels: each node holds ten of them
+    private const int AmmoPerNode = 5; // ammo has 50 small levels: each node holds five of them
 
     private static readonly string[] BranchNames = { "FIREARM", "BATON", "VITALITY", "AMMO" };
     private static readonly string[] BranchBlurb =
@@ -86,7 +86,7 @@ public class UpgradeSkillTree : MonoBehaviour
             case Branch.Firearm: return UpgradeLevels.GunLevel;
             case Branch.Baton: return UpgradeLevels.BatonLevel;
             case Branch.Vitality: return UpgradeLevels.HealthLevel;
-            default: return Mathf.Clamp(GameSave.GetInt("AmmoLevel", 0), 0, UpgradeLevels.MaxAmmoLevel);
+            default: return UpgradeLevels.AmmoLevel;
         }
     }
 

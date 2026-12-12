@@ -6,12 +6,16 @@ public class NPCWaypoints : MonoBehaviour
     [Header("Waypoints")]
     public GameObject[] waypoints;
     private int currentWaypointIndex = 0;
+    /// <summary>The waypoint to head for first (extra walkers start partway along the route).</summary>
+    [HideInInspector] public int startIndex;
     private NavMeshAgent agent;
 
     void Start()
     {
         agent = GetComponent<NavMeshAgent>();
         agent.updateRotation = true;
+        if (waypoints.Length > 0)
+            currentWaypointIndex = ((startIndex % waypoints.Length) + waypoints.Length) % waypoints.Length;
 
         if (waypoints.Length > 0 && agent.isActiveAndEnabled && agent.isOnNavMesh)
         {

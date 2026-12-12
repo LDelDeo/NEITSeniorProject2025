@@ -61,7 +61,7 @@ public class MapOverlay : MonoBehaviour
         group.blocksRaycasts = false;
 
         const float rowH = 84f, rowStep = 92f;
-        float height = 150f + Districts.Count * rowStep + 170f;
+        float height = 150f + Districts.Count * rowStep + 200f;
         Image panel = RuntimeUI.Panel("Districts", canvas.transform, new Vector2(0f, 0.5f), new Vector2(250f, 0f), new Vector2(440f, height), RuntimeUI.PanelColor);
         card = panel.rectTransform;
         RuntimeUI.Panel("Stripe", card, new Vector2(0f, 0.5f), new Vector2(3f, 0f), new Vector2(6f, height), Gold).raycastTarget = false;
@@ -96,10 +96,11 @@ public class MapOverlay : MonoBehaviour
         float keyY = -150f - Districts.Count * rowStep - 10f;
         TextMeshProUGUI keyHead = RuntimeUI.Text("KeyHead", card, "MAP KEY", 18, new Vector2(0f, 1f), new Vector2(220f, keyY), new Vector2(380f, 26f), TextAlignmentOptions.Left);
         keyHead.color = Dim;
-        Key("Calm (low Heat)", StationScreen.HeatColor(10f), keyY - 34f);
-        Key("Busy", StationScreen.HeatColor(50f), keyY - 64f);
-        Key("Hot (high Heat)", StationScreen.HeatColor(90f), keyY - 94f);
-        Key("Not on your beat yet", new Color(0.25f, 0.25f, 0.3f), keyY - 124f);
+        Key("Cleaned Up", StationScreen.DistrictColorCleaned, keyY - 34f);
+        Key("Calm (low Heat)", StationScreen.HeatColor(10f), keyY - 64f);
+        Key("Busy", StationScreen.HeatColor(50f), keyY - 94f);
+        Key("Hot (high Heat)", StationScreen.HeatColor(90f), keyY - 124f);
+        Key("Not on your beat yet", new Color(0.25f, 0.25f, 0.3f), keyY - 154f);
     }
 
     private void Key(string label, Color color, float y)
@@ -215,7 +216,7 @@ public class MapOverlay : MonoBehaviour
             float heat = Districts.Heat(d);
             bool unlocked = Districts.IsUnlocked(d);
             bool clean = unlocked && Districts.IsCleanedUp(d);
-            Color heatColor = StationScreen.HeatColor(heat);
+            Color heatColor = StationScreen.DistrictColor(d);
             string status = !unlocked ? "LOCKED" : clean ? "CLEANED UP" : "HEAT " + Mathf.RoundToInt(heat);
 
             if (rowStatus[d] != null)

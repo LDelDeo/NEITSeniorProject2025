@@ -9,7 +9,7 @@ using UnityEngine.SceneManagement;
 /// the name (tier, district, what they're doing).
 ///
 /// On a call they're shown where their car (or they, once out of it) really are. Between calls
-/// they have no body in the city, so the badge cruises the roads of the district they patrol.
+/// their squad car cruises the roads of the district they patrol, under the badge.
 /// Sized from your own map arrow, so they shrink and grow with it when the big map opens.
 /// </summary>
 public class OfficerMapMarkers : MonoBehaviour
@@ -27,6 +27,10 @@ public class OfficerMapMarkers : MonoBehaviour
         public Vector3 at;
         public bool placed;
         public WaypointNode from, to;
+        public GameObject car;       // their squad car cruising the district between calls
+        public float groundTimer;
+        public Vector3 roadNormal = Vector3.up;
+        public Light[] red, blue;
     }
 
     private readonly Marker[] markers = new Marker[PoliceBots.Tiers + 1];
@@ -55,6 +59,9 @@ public class OfficerMapMarkers : MonoBehaviour
         foreach (Marker m in markers)
             if (m != null && m.root != null)
                 Destroy(m.root);
+        foreach (Marker m in markers)
+            if (m != null && m.car != null)
+                Destroy(m.car);
     }
 
     private void LateUpdate()
@@ -92,6 +99,7 @@ public class OfficerMapMarkers : MonoBehaviour
             if (!show)
             {
                 if (m != null && m.root.activeSelf) m.root.SetActive(false);
+                if (m != null && m.car != null) { Destroy(m.car); m.car = null; }
                 continue;
             }
             if (m == null)
@@ -106,10 +114,12 @@ public class OfficerMapMarkers : MonoBehaviour
                 m.placed = true;
                 m.from = m.to = null; // back on patrol from wherever the call ends
                 doing = onScene ? "ON SCENE" : "RESPONDING";
+                if (m.car != null) { Destroy(m.car); m.car = null; } // the call has its own car
             }
             else
             {
                 Patrol(m, district);
+                DrivePatrolCar(m);
                 doing = "PATROLLING";
             }
 
@@ -158,6 +168,58 @@ public class OfficerMapMarkers : MonoBehaviour
     }
 
     // Between calls: drive the district's roads, node to node, never into another district
+    // The badge used to cruise with no car in the city, so officers looked invisible. Now their
+    // squad car (light bar on, no siren) drives the same roads under the badge.
+    private void DrivePatrolCar(Marker m)
+    {
+        if (!m.placed)
+            return;
+        if (m.car == null)
+        {
+            m.car = PoliceBotCar.BuildVisual(out _);
+            m.car.name = "PoliceOfficerCar (patrol)";
+            foreach (AudioSource a in m.car.GetComponentsInChildren<AudioSource>(true))
+                a.enabled = false;
+            m.red = m.blue = null;
+            m.groundTimer = 0f;
+            m.car.transform.position = m.at;
+        }
+        Transform t = m.car.transform;
+        Vector3 p = new Vector3(m.at.x, t.position.y, m.at.z);
+        if ((m.groundTimer -= Time.deltaTime) <= 0f)
+        {
+            m.groundTimer = 0.1f;
+            float top = m.at.y;
+            RaycastHit[] hits = Physics.RaycastAll(new Vector3(p.x, top + 4f, p.z), Vector3.down, 14f, ~0, QueryTriggerInteraction.Ignore);
+            float best = float.MaxValue;
+            foreach (RaycastHit h in hits)
+            {
+                if (h.rigidbody != null || h.transform.IsChildOf(t) || h.collider.GetComponentInParent<NPCCarRoute>() != null)
+                    continue;
+                if (h.point.y > top + 1.5f || Vector3.Angle(h.normal, Vector3.up) > 40f)
+                    continue;
+                if (h.distance < best)
+                {
+                    best = h.distance;
+                    p.y = h.point.y;
+                    m.roadNormal = Vector3.Angle(h.normal, Vector3.up) <= 35f ? h.normal : Vector3.up;
+                }
+            }
+            if (best == float.MaxValue)
+                p.y = m.at.y;
+        }
+        Vector3 heading = m.to != null ? m.to.transform.position - m.at : t.forward;
+        heading.y = 0f;
+        if (heading.sqrMagnitude > 0.01f)
+        {
+            Vector3 along = Vector3.ProjectOnPlane(heading.normalized, m.roadNormal);
+            Quaternion look = along.sqrMagnitude > 0.0001f ? Quaternion.LookRotation(along.normalized, m.roadNormal) : Quaternion.LookRotation(heading);
+            t.rotation = Quaternion.RotateTowards(t.rotation, look, 180f * Time.deltaTime);
+        }
+        t.position = p;
+        PoliceBotCar.Flash(t, ref m.red, ref m.blue);
+    }
+
     private void Patrol(Marker m, int district)
     {
         if (nodes == null || nodes.Length == 0)

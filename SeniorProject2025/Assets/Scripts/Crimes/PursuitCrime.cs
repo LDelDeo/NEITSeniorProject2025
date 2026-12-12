@@ -684,6 +684,17 @@ public class PursuitCrime : MonoBehaviour
 
     // ---------------------------------------------------------------- Ending
 
+    /// <summary>A hired officer caught it (the officer's pay goes out instead of yours).</summary>
+    public bool CaughtByOfficer { get; private set; }
+
+    public void OfficerCaught()
+    {
+        if (finished)
+            return;
+        CaughtByOfficer = true;
+        End(State.Busted);
+    }
+
     private void End(State how)
     {
         if (finished)
@@ -705,7 +716,7 @@ public class PursuitCrime : MonoBehaviour
             Destroy(mapMarker);
 
         bool online = MultiplayerSession.IsOnline;
-        bool paid = how == State.Busted && (!online || helped);
+        bool paid = how == State.Busted && !CaughtByOfficer && (!online || helped);
         if (paid)
         {
             CrimeCompletion completion = FindFirstObjectByType<CrimeCompletion>();
@@ -723,6 +734,8 @@ public class PursuitCrime : MonoBehaviour
                 });
             }
         }
+        else if (how == State.Busted && CaughtByOfficer)
+        { } // the officer's own message says so
         else if (how == State.Busted)
             MultiplayerToast.Show("Your team stopped the reckless driver!");
         else if (!online || helped)

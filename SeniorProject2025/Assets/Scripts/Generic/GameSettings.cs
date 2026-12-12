@@ -256,6 +256,7 @@ public static class GameSettings
     // at runtime would otherwise save into the project file
     private static bool savedOriginal;
     private static float originalScale, originalShadowDistance;
+    private static UpscalingFilterSelection originalFilter;
     private static int originalCascades = 2;
     private static Vector3 originalSplit4;
     private static Vector2 originalSplit3;
@@ -273,6 +274,7 @@ public static class GameSettings
         {
             savedOriginal = true;
             originalScale = asset.renderScale;
+            originalFilter = asset.upscalingFilter;
             originalShadowDistance = asset.shadowDistance;
             originalMsaa = asset.msaaSampleCount;
             originalShadowRes = asset.mainLightShadowmapResolution;
@@ -282,6 +284,9 @@ public static class GameSettings
         }
 
         asset.renderScale = Mathf.Clamp(Get(RenderScale), 0.5f, 1f);
+        // Below full resolution, upscale with STP (Unity's own temporal upscaler, the URP stand-in
+        // for DLSS): sharp at 67-77% scale for a good bit more frame rate
+        asset.upscalingFilter = asset.renderScale < 0.99f ? UpscalingFilterSelection.STP : originalFilter;
         int aa = GetInt(AntiAliasing);
         asset.msaaSampleCount = aa == 3 ? 2 : aa == 4 ? 4 : 1;
         int shadows = Mathf.Clamp(GetInt(Shadows), 0, ShadowResolutions.Length - 1);
@@ -331,6 +336,7 @@ public static class GameSettings
         if (asset == null || !savedOriginal)
             return;
         asset.renderScale = originalScale;
+        asset.upscalingFilter = originalFilter;
         asset.shadowDistance = originalShadowDistance;
         asset.msaaSampleCount = originalMsaa;
         asset.mainLightShadowmapResolution = originalShadowRes;

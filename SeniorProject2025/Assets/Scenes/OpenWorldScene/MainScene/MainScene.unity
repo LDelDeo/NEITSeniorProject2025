@@ -476132,8 +476132,8 @@ MonoBehaviour:
   tierOneXP: 100
   tierTwoXP: 250
   tierThreeXP: 600
-  tierOneCreditsRange: {x: 20, y: 35}
-  tierTwoCreditsRange: {x: 80, y: 120}
+  tierOneCreditsRange: {x: 35, y: 55}
+  tierTwoCreditsRange: {x: 130, y: 180}
   tierThreeCreditsRange: {x: 600, y: 900}
   failedXP: 5
   failedCredits: 0

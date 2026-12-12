@@ -32,24 +32,85 @@ public class EnemyLook : MonoBehaviour
         // Any colour, not a short list, so no two in a crew match
         Color shirt = Color.HSVToRGB((float)rng.NextDouble(), 0.35f + 0.5f * (float)rng.NextDouble(), 0.3f + 0.6f * (float)rng.NextDouble());
         Color pants = Color.HSVToRGB((float)rng.NextDouble(), 0.15f + 0.4f * (float)rng.NextDouble(), 0.12f + 0.45f * (float)rng.NextDouble());
+        // Orcs get their own shade of green too (they were all the one grey-green)
+        Color orcSkin = Color.HSVToRGB(0.2f + 0.16f * (float)rng.NextDouble(), 0.22f + 0.38f * (float)rng.NextDouble(), 0.42f + 0.3f * (float)rng.NextDouble());
 
         foreach (SkinnedMeshRenderer r in GetComponentsInChildren<SkinnedMeshRenderer>(true))
         {
             if (!r.gameObject.activeInHierarchy || r.sharedMesh == null)
                 continue;
             Material[] mats = r.materials; // our own copies
+            foreach (Material m in mats)
+                if (m != null && IsSkin(m) && m.name.StartsWith("MorganOrcs"))
+                    Tint(m, orcSkin);
             ownMaterials.AddRange(mats);
+            Mesh source = r.sharedMesh;
+            if (splits.TryGetValue(source, out Layout layout))
+            {
+                // Same model as one already done: share its split mesh (city people come by the
+                // dozen, and each used to make its own copy of the mesh)
+                if (layout == null)
+                    continue;
+                var list = new Material[layout.slots.Length];
+                for (int s = 0; s < list.Length; s++)
+                {
+                    Material m = mats[Mathf.Min(layout.slots[s], mats.Length - 1)];
+                    if (layout.roles[s] == 0) { list[s] = m; continue; }
+                    if (!layout.copied[s]) { Tint(m, layout.roles[s] == 1 ? shirt : pants); list[s] = m; continue; }
+                    Material made = new Material(m) { name = m.name + (layout.roles[s] == 1 ? " (shirt)" : " (pants)") };
+                    Tint(made, layout.roles[s] == 1 ? shirt : pants);
+                    ownMaterials.Add(made);
+                    list[s] = made;
+                }
+                if (layout.mesh != null) r.sharedMesh = layout.mesh;
+                r.sharedMaterials = list;
+                continue;
+            }
             ClothesSplitter.Result found = ClothesSplitter.Split(r, mats, i => mats[i] == null || IsSkin(mats[i]), null, transform);
+            splits[source] = Remember(found, mats, r.sharedMaterials, r.sharedMesh != source ? r.sharedMesh : null);
             if (found == null)
                 continue;
             foreach (Material m in found.shirts) Tint(m, shirt);
             foreach (Material m in found.pants) Tint(m, pants);
             ownMaterials.AddRange(found.made);
-            if (found.mesh != null) ownMeshes.Add(found.mesh);
         }
 
         if (addEyes)
             StartCoroutine(AddEyesSoon());
+    }
+
+    // How a model was split, to do the next one of it the same way
+    private class Layout
+    {
+        public Mesh mesh;      // the split mesh (shared), or null if the original was kept
+        public int[] slots;    // each final material slot: which original slot it comes from
+        public int[] roles;    // 0 kept as is, 1 shirt, 2 pants
+        public bool[] copied;  // a new material (a part cut out), or the original slot recoloured
+    }
+
+    private static readonly Dictionary<Mesh, Layout> splits = new Dictionary<Mesh, Layout>();
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetSplits() => splits.Clear();
+
+    private static Layout Remember(ClothesSplitter.Result found, Material[] mats, Material[] final, Mesh mesh)
+    {
+        if (found == null)
+            return null;
+        var l = new Layout { mesh = mesh, slots = new int[final.Length], roles = new int[final.Length], copied = new bool[final.Length] };
+        for (int s = 0; s < final.Length; s++)
+        {
+            Material m = final[s];
+            int src = System.Array.IndexOf(mats, m);
+            bool made = src < 0;
+            if (made && m != null)
+                for (int i = 0; i < mats.Length && src < 0; i++)
+                    if (mats[i] != null && m.name.StartsWith(mats[i].name)) src = i;
+            l.slots[s] = Mathf.Max(0, src);
+            l.roles[s] = found.shirts.Contains(m) ? 1 : found.pants.Contains(m) ? 2 : 0;
+            l.copied[s] = made;
+        }
+        return l;
     }
 
     // Skin (and the boots that share the body's material) keeps its colour
@@ -73,7 +134,6 @@ public class EnemyLook : MonoBehaviour
     private void OnDestroy()
     {
         foreach (Material m in ownMaterials) if (m != null) Destroy(m);
-        foreach (Mesh m in ownMeshes) if (m != null) Destroy(m);
     }
 
     // ---------------------------------------------------------------- Eyes
