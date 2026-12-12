@@ -13,7 +13,7 @@ using UnityEngine.SceneManagement;
 public class DevConsole : MonoBehaviour
 {
     // SHA-256 of the password (lowercase hex). To change it, hash the new one and paste it here.
-    private const string PasswordHash = "76f1bf6ee1317849bbfe58d09ee37229c23147df7981f3ceb684e39fbea592a4";
+    private const string PasswordHash = "f9817c14b57b05f91b8a746c23cef5a7c25bd19b9a393ccf6c8debdf2065da6c";
 
     private static bool unlocked;
 
