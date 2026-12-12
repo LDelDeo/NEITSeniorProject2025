@@ -283,47 +283,7 @@ public static class RaisedDistrict
         cleanOrigin = new Vector2(plateau.xMin - reach, plateau.yMin - reach);
         cleanW = Mathf.CeilToInt((plateau.width + 2f * reach) / CleanCell) + 1;
         cleanH = Mathf.CeilToInt((plateau.height + 2f * reach) / CleanCell) + 1;
-        var paved = new bool[cleanW, cleanH];
-        int pavedCells = 0;
-        foreach (Transform root in Roots())
-            foreach (MeshFilter mf in root.GetComponentsInChildren<MeshFilter>(false))
-            {
-                if (mf.sharedMesh == null || !UnderPaving(mf.transform)) continue;
-                Mesh m = mf.sharedMesh;
-                if (!m.isReadable) continue;
-                Vector3[] v = m.vertices;
-                int[] tri = m.triangles;
-                Matrix4x4 l2w = mf.transform.localToWorldMatrix;
-                var w = new Vector3[v.Length];
-                for (int i = 0; i < v.Length; i++) w[i] = l2w.MultiplyPoint3x4(v[i]);
-                for (int k = 0; k + 2 < tri.Length; k += 3)
-                    pavedCells += Rasterize(paved, w[tri[k]], w[tri[k + 1]], w[tri[k + 2]]);
-            }
-
-        // distance (in cells) to the nearest paved cell, two-pass chamfer
-        var dist = new float[cleanW, cleanH];
-        const float Big = 1e6f, Diag = 1.4142f;
-        for (int x = 0; x < cleanW; x++) for (int z = 0; z < cleanH; z++) dist[x, z] = paved[x, z] ? 0f : Big;
-        for (int z = 0; z < cleanH; z++)
-            for (int x = 0; x < cleanW; x++)
-            {
-                float d = dist[x, z];
-                if (x > 0) d = Mathf.Min(d, dist[x - 1, z] + 1f);
-                if (z > 0) d = Mathf.Min(d, dist[x, z - 1] + 1f);
-                if (x > 0 && z > 0) d = Mathf.Min(d, dist[x - 1, z - 1] + Diag);
-                if (x < cleanW - 1 && z > 0) d = Mathf.Min(d, dist[x + 1, z - 1] + Diag);
-                dist[x, z] = d;
-            }
-        for (int z = cleanH - 1; z >= 0; z--)
-            for (int x = cleanW - 1; x >= 0; x--)
-            {
-                float d = dist[x, z];
-                if (x < cleanW - 1) d = Mathf.Min(d, dist[x + 1, z] + 1f);
-                if (z < cleanH - 1) d = Mathf.Min(d, dist[x, z + 1] + 1f);
-                if (x < cleanW - 1 && z < cleanH - 1) d = Mathf.Min(d, dist[x + 1, z + 1] + Diag);
-                if (x > 0 && z < cleanH - 1) d = Mathf.Min(d, dist[x - 1, z + 1] + Diag);
-                dist[x, z] = d;
-            }
+        float[,] dist = PavedDistance(out bool[,] paved, out int pavedCells);
         cleanD = new float[cleanW, cleanH];
         float most = 0f;
         for (int x = 0; x < cleanW; x++)
@@ -376,6 +336,215 @@ public static class RaisedDistrict
         AssetDatabase.SaveAssets();
         padCells = null;
         Debug.Log($"[RaisedDistrict] Clean banks: {cleanMoved} moved, {cleanTilted} re-tilted, {cleanMeshes} meshes reshaped, {missingKinds} not in the old scene\n" + report);
+    }
+
+    // DelDedria (see the DelDedria zone boxes): its buildings on the bank up to Morgatelis tilt with the hill
+    private static readonly Rect[] TiltAreas =
+    {
+        Rect.MinMaxRect(128f, -277f, 323f, -55f),
+        Rect.MinMaxRect(30f, -226f, 128f, -92f),
+    };
+
+    /// <summary>
+    /// The DelDedria buildings on the bank up to Morgatelis stood level on flat pads cut into the hill.
+    /// This takes their pads away (the ground under and around them goes back to the plain slope, the
+    /// same way CleanBanks did for the roads) and tilts each building with the hill, its middle staying
+    /// where it was. Needs RAISE_OLD_SCENE (the flat city's MainScene) like CleanBanks.
+    /// Undo: revert MainScene, MainMenu, the NavMesh, MergedCityProps and the terrain in git, and delete
+    /// Assets/Generated/RaisedDistrict/BankHousesMeshes.asset.
+    /// </summary>
+    public static void TiltBankHousesBatch()
+    {
+        string old = System.Environment.GetEnvironmentVariable("RAISE_OLD_SCENE");
+        if (!LoadOriginalPads(old)) { Debug.LogError("[RaisedDistrict] No plateau in the original scene."); return; }
+        EditorSceneManager.OpenScene(MainScene, OpenSceneMode.Single);
+        report.Clear();
+        meshCount = 0; cleanMoved = cleanTilted = cleanMeshes = missingKinds = 0;
+        onSlope.Clear();
+        MergeCityProps.Unmerge(false);
+        Physics.SyncTransforms();
+
+        // The pads to take away: DelDedria buildings on the bank (not on the flat or up on the plateau)
+        var targets = new List<Pad>();
+        var keep = new List<Pad>();
+        foreach (Pad p in pads)
+        {
+            Vector2 c = p.rect.center;
+            float h = Hills(c.x, c.y);
+            bool inArea = false;
+            foreach (Rect a in TiltAreas) inArea |= a.Contains(c);
+            if (inArea && h > 0.05f && h < Lift - 0.05f) targets.Add(p);
+            else keep.Add(p);
+        }
+        report.AppendLine($"{targets.Count} bank pads in DelDedria");
+        if (targets.Count == 0) { Debug.LogError("[RaisedDistrict] No DelDedria bank pads found."); return; }
+
+        float reach = RampLength + PadMargin + PadFade + 5f;
+        cleanOrigin = new Vector2(plateau.xMin - reach, plateau.yMin - reach);
+        cleanW = Mathf.CeilToInt((plateau.width + 2f * reach) / CleanCell) + 1;
+        cleanH = Mathf.CeilToInt((plateau.height + 2f * reach) / CleanCell) + 1;
+        float[,] dist = PavedDistance(out bool[,] paved, out _);
+
+        // The ground now (the raise with every pad, then CleanBanks' fade onto the slope near paving)
+        BuildPadIndex();
+        var now = new float[cleanW, cleanH];
+        for (int x = 0; x < cleanW; x++)
+            for (int z = 0; z < cleanH; z++)
+            {
+                float wx = cleanOrigin.x + x * CleanCell, wz = cleanOrigin.y + z * CleanCell;
+                float h = Height(wx, wz), hills = Hills(wx, wz);
+                float w = 1f - Mathf.SmoothStep(0f, 1f, dist[x, z] * CleanCell / CleanFade);
+                if (InsidePad(wx, wz, 0.5f) && !paved[x, z]) w = 0f;
+                now[x, z] = h + w * (hills - h);
+            }
+        // ... and the same without the DelDedria bank pads
+        pads.Clear();
+        pads.AddRange(keep);
+        BuildPadIndex();
+        cleanD = new float[cleanW, cleanH];
+        float most = 0f;
+        for (int x = 0; x < cleanW; x++)
+            for (int z = 0; z < cleanH; z++)
+            {
+                float wx = cleanOrigin.x + x * CleanCell, wz = cleanOrigin.y + z * CleanCell;
+                float h = Height(wx, wz), hills = Hills(wx, wz);
+                float w = 1f - Mathf.SmoothStep(0f, 1f, dist[x, z] * CleanCell / CleanFade);
+                if (InsidePad(wx, wz, 0.5f) && !paved[x, z]) w = 0f;
+                float d = h + w * (hills - h) - now[x, z];
+                if (Mathf.Abs(d) < 1e-4f) continue;
+                cleanD[x, z] = d;
+                most = Mathf.Max(most, Mathf.Abs(d));
+            }
+        report.AppendLine($"largest ground change {most:0.00} m");
+
+        // The buildings standing on those pads (found before anything moves)
+        var tilt = new List<Transform>();
+        foreach (Transform root in Roots())
+            FindBuildingsOn(root, targets, tilt);
+
+        string oldPath = MeshAssetPath;
+        MeshAssetPath = "Assets/Generated/RaisedDistrict/BankHousesMeshes.asset";
+        PrepareMeshAsset();
+        MeshAssetPath = oldPath;
+
+        // Ground pieces, props and the terrain follow the ground change
+        foreach (Transform root in Roots())
+            CleanWalk(root);
+        foreach (Terrain terrain in Object.FindObjectsByType<Terrain>(FindObjectsSortMode.None))
+        {
+            TerrainData td = terrain.terrainData;
+            int res = td.heightmapResolution;
+            float[,] hm = td.GetHeights(0, 0, res, res);
+            Vector3 o = terrain.transform.position, size = td.size;
+            int changed = 0;
+            for (int z = 0; z < res; z++)
+                for (int x = 0; x < res; x++)
+                {
+                    float d = D(o.x + x * size.x / (res - 1), o.z + z * size.z / (res - 1));
+                    if (d == 0f) continue;
+                    hm[z, x] = Mathf.Clamp01(hm[z, x] + d / size.y);
+                    changed++;
+                }
+            KeepUnder(hm, res, o, size);
+            td.SetHeights(0, 0, hm);
+            EditorUtility.SetDirty(td);
+            report.AppendLine($"Terrain {terrain.name}: {changed} points reshaped");
+        }
+
+        // Each building tilts with the hill about the middle of its base (which is already at the
+        // slope's height there), settled a little into the ground so no edge floats
+        foreach (Transform t in tilt)
+        {
+            if (!TryBounds(t, out Bounds b)) continue;
+            Vector3 pivot = new Vector3(b.center.x, b.min.y, b.center.z);
+            Vector3 n = HillsNormal(b.center.x, b.center.z);
+            Quaternion q = Quaternion.FromToRotation(Vector3.up, n);
+            q.ToAngleAxis(out float ang, out Vector3 axis);
+            Undo.RecordObject(t, "Tilt bank houses");
+            if (ang > 0.05f && axis.sqrMagnitude > 0.5f) t.RotateAround(pivot, axis, ang);
+            t.position += Vector3.down * 0.12f;
+            report.AppendLine($"tilted {t.name} at ({b.center.x:0.0}, {b.center.z:0.0}) by {ang:0.0} deg");
+        }
+
+        AssetDatabase.SaveAssets();
+        MergeCityProps.Merge(false);
+        EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+        EditorSceneManager.SaveOpenScenes();
+        AssetDatabase.SaveAssets();
+        padCells = null;
+        cleanD = null;
+        Debug.Log($"[RaisedDistrict] Bank houses: {tilt.Count} buildings tilted, {cleanMoved} moved, {cleanMeshes} meshes reshaped\n" + report);
+    }
+
+    private static void FindBuildingsOn(Transform t, List<Pad> targets, List<Transform> found)
+    {
+        if (!t.gameObject.activeInHierarchy) return;
+        Kind kind = Classify(t, out Bounds b);
+        if (kind == Kind.Container)
+        {
+            foreach (Transform c in t) FindBuildingsOn(c, targets, found);
+            return;
+        }
+        if (kind != Kind.Building) return;
+        foreach (Pad p in targets)
+            if (DistanceOutside(p.rect, b.center.x, b.center.z) < 1f) { found.Add(t); return; }
+    }
+
+    // The plain slope's up direction (no pads)
+    private static Vector3 HillsNormal(float x, float z)
+    {
+        const float e = 1.5f;
+        float dx = Hills(x + e, z) - Hills(x - e, z);
+        float dz = Hills(x, z + e) - Hills(x, z - e);
+        return new Vector3(-dx, 2f * e, -dz).normalized;
+    }
+
+    // Which cells of the correction grid are paved (roads, sidewalks, lots), and each cell's distance
+    // in cells to the nearest paved one
+    private static float[,] PavedDistance(out bool[,] paved, out int pavedCells)
+    {
+        paved = new bool[cleanW, cleanH];
+        pavedCells = 0;
+        foreach (Transform root in Roots())
+            foreach (MeshFilter mf in root.GetComponentsInChildren<MeshFilter>(false))
+            {
+                if (mf.sharedMesh == null || !UnderPaving(mf.transform)) continue;
+                Mesh m = mf.sharedMesh;
+                if (!m.isReadable) continue;
+                Vector3[] v = m.vertices;
+                int[] tri = m.triangles;
+                Matrix4x4 l2w = mf.transform.localToWorldMatrix;
+                var w = new Vector3[v.Length];
+                for (int i = 0; i < v.Length; i++) w[i] = l2w.MultiplyPoint3x4(v[i]);
+                for (int k = 0; k + 2 < tri.Length; k += 3)
+                    pavedCells += Rasterize(paved, w[tri[k]], w[tri[k + 1]], w[tri[k + 2]]);
+            }
+        
+        // distance (in cells) to the nearest paved cell, two-pass chamfer
+        var dist = new float[cleanW, cleanH];
+        const float Big = 1e6f, Diag = 1.4142f;
+        for (int x = 0; x < cleanW; x++) for (int z = 0; z < cleanH; z++) dist[x, z] = paved[x, z] ? 0f : Big;
+        for (int z = 0; z < cleanH; z++)
+            for (int x = 0; x < cleanW; x++)
+            {
+                float d = dist[x, z];
+                if (x > 0) d = Mathf.Min(d, dist[x - 1, z] + 1f);
+                if (z > 0) d = Mathf.Min(d, dist[x, z - 1] + 1f);
+                if (x > 0 && z > 0) d = Mathf.Min(d, dist[x - 1, z - 1] + Diag);
+                if (x < cleanW - 1 && z > 0) d = Mathf.Min(d, dist[x + 1, z - 1] + Diag);
+                dist[x, z] = d;
+            }
+        for (int z = cleanH - 1; z >= 0; z--)
+            for (int x = cleanW - 1; x >= 0; x--)
+            {
+                float d = dist[x, z];
+                if (x < cleanW - 1) d = Mathf.Min(d, dist[x + 1, z] + 1f);
+                if (z < cleanH - 1) d = Mathf.Min(d, dist[x, z + 1] + 1f);
+                if (x < cleanW - 1 && z < cleanH - 1) d = Mathf.Min(d, dist[x + 1, z + 1] + Diag);
+                if (x > 0 && z < cleanH - 1) d = Mathf.Min(d, dist[x - 1, z + 1] + Diag);
+                dist[x, z] = d;
+            }
+        return dist;
     }
 
     private static bool UnderPaving(Transform t)

@@ -18,6 +18,10 @@ public class WireCut : MonoBehaviour
 
     public bool doneCorrectly;
 
+    /// <summary>When any wire game was last won (Time.time), so the bomb sees the win whichever
+    /// copy of this script the player used.</summary>
+    public static float LastDefusedAt = -100f;
+
     private string correctWire;
     private bool wireChosen;
     public AudioSource explosion;
@@ -77,6 +81,7 @@ public class WireCut : MonoBehaviour
         {
             feedbackText.text = "Success! You cut the right wire!";
             doneCorrectly = true;
+            LastDefusedAt = Time.time;
 
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;

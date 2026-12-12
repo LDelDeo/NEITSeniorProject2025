@@ -54,7 +54,7 @@ public class EnterBombPlant : MonoBehaviour
         // leaving you stuck with the controls off
         if (!timerStarted)
         {
-            if (wireCut != null && wireCut.doneCorrectly && LocalPlayer.Transform != null
+            if (Defused() && LocalPlayer.Transform != null
                 && (LocalPlayer.Transform.position - transform.position).sqrMagnitude < DefuseRange * DefuseRange)
                 timerStarted = true;
             else
@@ -69,10 +69,11 @@ public class EnterBombPlant : MonoBehaviour
             countdownText.text = secondsLeft.ToString();
         }
 
-        if (wireCut != null && wireCut.doneCorrectly)
+        if (Defused())
         {
             // Consume the result so the next bomb doesn't instantly count as defused
-            wireCut.doneCorrectly = false;
+            if (wireCut != null) wireCut.doneCorrectly = false;
+            WireCut.LastDefusedAt = -100f;
 
             crimeCompletion.CrimeStopped(crimeCompletion.tierThreeXP, crimeCompletion.tierThreeCredits, false, 3, gameObject);
             EndCrime();
@@ -84,6 +85,11 @@ public class EnterBombPlant : MonoBehaviour
             EndCrime();
         }
     }
+
+    // A correct cut just now, on the bomb's own wire game or any other copy of it
+    private bool Defused() =>
+        (wireCut != null && wireCut.doneCorrectly) || (Time.time - WireCut.LastDefusedAt < 3f && LocalPlayer.Transform != null
+            && (LocalPlayer.Transform.position - transform.position).sqrMagnitude < DefuseRange * DefuseRange);
 
     private void EndCrime()
     {
