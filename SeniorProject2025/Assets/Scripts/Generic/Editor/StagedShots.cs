@@ -71,7 +71,7 @@ public static class StagedShots
             return;
         }
         log = new StringBuilder();
-        var shots = new System.Action<int>[] { Shot0, Shot1, Shot2, Shot3, Shot4, Shot5, Shot6, Shot7, Shot8, Shot9, Shot10, Shot11, Shot12, Shot13, Shot14, Shot15, Shot16 };
+        var shots = new System.Action<int>[] { Shot0, Shot1, Shot2, Shot3, Shot4, Shot5, Shot6, Shot7, Shot8, Shot9, Shot10, Shot11, Shot12, Shot13, Shot14, Shot15, Shot16, Shot17, Shot18, Shot19 };
         try { Shot0(99); } catch { }
         Clear();
         for (int i = 0; i < shots.Length; i++)
@@ -185,6 +185,7 @@ public static class StagedShots
 
     // Keep only this many melee and ranged orcs from the staged crime, pulled towards the officers
     private static float RangedPose = 0.62f;
+    private static Vector3 coverC = new Vector3(-38.5f, 0f, 4.8f);
 
     private static void KeepOrcs(int melee, int ranged)
     {
@@ -200,8 +201,8 @@ public static class StagedShots
             if (!keep) { who.gameObject.SetActive(false); continue; }
             // close the gap: melee orcs right up on the officers, the thrower a little back
             Vector3 p = who.position;
-            p.x = isRanged ? -41.0f : (m == 1 ? -39.3f : -39.9f);
-            p.z = isRanged ? 4.9f : (m == 1 ? 3.6f : 6.0f);
+            p.x = coverC.x + (isRanged ? -2.5f : (m == 1 ? -0.8f : -1.4f));
+            p.z = coverC.z + (isRanged ? 0.1f : (m == 1 ? -1.2f : 1.2f));
             p.y = Ground(p);
             who.position = p;
             log.AppendLine($"  kept {who.name} at {p}");
@@ -209,6 +210,44 @@ public static class StagedShots
                 for (int i = 0; i < poses.Count; i++)
                     if (poses[i].go == a.gameObject) poses[i] = (a.gameObject, poses[i].clip, RangedPose * poses[i].clip.length);
         }
+    }
+
+    // The same fight in Morgatelis, on the street between its two towers, cameras low and looking up
+    private static void MorgScene()
+    {
+        coverC = new Vector3(-21f, 0f, -289f);
+        Vector3 c = P(coverC.x, coverC.z, 8f);
+        // the city's own walkers out of the shot
+        foreach (NPCWaypoints w in Object.FindObjectsByType<NPCWaypoints>(FindObjectsSortMode.None))
+            if ((w.transform.position - c).sqrMagnitude < 45f * 45f) w.gameObject.SetActive(false);
+        Crime(spawner.armedRobberyPrefab, c + new Vector3(-4.5f, 0f, 0f), 0.45f, D(1f, 0f));
+        KeepOrcs(2, 1);
+        Officer(c + new Vector3(1.9f, 0f, -1.5f), D(-1f, 0.1f), "HumanShooting1h_FBX", 0.25f, 0, true);
+        Officer(c + new Vector3(2.5f, 0f, 0.7f), D(-1f, -0.05f), "HumanShooting1h_FBX", 0.5f, 3, true);
+        Officer(c + new Vector3(1.2f, 0f, 2.1f), D(-1f, -0.35f), "HumanRun_FBX", 0.35f, 5, false);
+        Car(c + new Vector3(7.5f, 0f, -0.9f), D(-1f, 0.3f), true);
+        Car(c + new Vector3(10.5f, 0f, 2.0f), D(-1f, -0.45f), true);
+        SetTime(0.71f);
+        Dusk();
+        coverC = new Vector3(-38.5f, 0f, 4.8f);
+    }
+
+    private static void Shot17(int n) // from the south-east, low, looking up towards the north-west tower
+    {
+        MorgScene();
+        Render(n, Up(P(-16.9f, -293.1f, 8f), 0.5f), Up(P(-21.5f, -288.5f, 8f), 1.45f), 50f);
+    }
+
+    private static void Shot18(int n) // from behind the cruisers, looking west down the street at both towers
+    {
+        MorgScene();
+        Render(n, Up(P(-12.9f, -293.1f, 8f), 0.5f), Up(P(-21.5f, -289f, 8f), 1.5f), 50f);
+    }
+
+    private static void Shot19(int n) // from the north side, looking up past the fight at the south tower
+    {
+        MorgScene();
+        Render(n, Up(P(-16.3f, -285.6f, 8f), 0.5f), Up(P(-22f, -289.8f, 8f), 1.5f), 50f);
     }
 
     private static void Shot14(int n) // side-on, low: orcs left, officers right, cruisers behind
