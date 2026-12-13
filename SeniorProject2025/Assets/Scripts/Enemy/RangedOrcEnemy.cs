@@ -131,9 +131,29 @@ public class RangedOrcEnemy : MonoBehaviour
 
         Vector3 playerPos = playerTransform.transform.position;
         bool outOfRange = Vector3.Distance(transform.position, playerPos) > attackRange;
+        if ((sightTimer -= Time.deltaTime) <= 0f)
+        {
+            sightTimer = 0.25f;
+            canSee = ClearThrow(playerPos);
+        }
 
-        // Walk toward the player if out of range, otherwise stand still and throw
-        agent.destination = outOfRange ? playerPos : transform.position;
+        // Walk toward the player if out of range or behind a building, otherwise stand still and throw
+        agent.destination = outOfRange || !canSee ? playerPos : transform.position;
+    }
+
+    private float sightTimer;
+    private bool canSee = true;
+
+    // Nothing solid (a building, a wall, the ground) between the hand and the target
+    private bool ClearThrow(Vector3 target)
+    {
+        Vector3 from = firePoint != null ? firePoint.position : transform.position + Vector3.up * 2f;
+        Vector3 to = target + Vector3.up * 1.2f - from;
+        foreach (RaycastHit h in Physics.RaycastAll(from, to.normalized, to.magnitude, ~0, QueryTriggerInteraction.Ignore))
+            if (h.rigidbody == null && !h.transform.IsChildOf(transform) && h.collider.GetComponentInParent<CharacterController>() == null
+                && h.collider.GetComponentInParent<UnityEngine.AI.NavMeshAgent>() == null)
+                return false;
+        return true;
     }
 
     public void ShootProjectile()
@@ -145,8 +165,8 @@ public class RangedOrcEnemy : MonoBehaviour
             return;
         }
 
-        if (playerTransform == null)
-            return;
+        if (playerTransform == null || !canSee)
+            return; // no throwing through buildings
 
         GameObject projectile = Instantiate(projectilePrefab, firePoint.position, Quaternion.identity);
         if (projectile.TryGetComponent(out Rigidbody rb))

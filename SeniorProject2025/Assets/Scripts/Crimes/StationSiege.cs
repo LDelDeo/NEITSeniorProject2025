@@ -85,6 +85,7 @@ public class StationSiege : MonoBehaviour
         root.transform.position = station;
         StationSiege siege = root.AddComponent<StationSiege>();
         System.Random rng = new System.Random(seed);
+        goodSpots.Clear();
 
         for (int w = 0; w < Waves; w++)
         {
@@ -152,22 +153,32 @@ public class StationSiege : MonoBehaviour
     }
 
     // From every side of the station, on the street (NavMesh, open sky), further out later on
+    // (open street only: not under a roof, not inside a wall, and with a walkable way to the station)
+    private static readonly List<Vector3> goodSpots = new List<Vector3>();
+    private static readonly NavMeshPath path = new NavMeshPath();
+
     private static Vector3 Spot(Vector3 station, int wave, System.Random rng)
     {
-        Vector3 fallback = station;
-        for (int tries = 0; tries < 20; tries++)
+        NavMesh.SamplePosition(station, out NavMeshHit stationHit, 15f, NavMesh.AllAreas);
+        for (int tries = 0; tries < 40; tries++)
         {
             float angle = (float)rng.NextDouble() * Mathf.PI * 2f;
-            float dist = 45f + wave * 3f + (float)rng.NextDouble() * 35f;
+            float dist = Mathf.Min(45f + wave * 3f + (float)rng.NextDouble() * 35f, 90f);
             Vector3 p = station + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * dist;
-            if (!NavMesh.SamplePosition(p, out NavMeshHit hit, 10f, NavMesh.AllAreas))
+            if (!NavMesh.SamplePosition(p, out NavMeshHit hit, 6f, NavMesh.AllAreas))
                 continue;
             p = hit.position;
-            fallback = p;
-            if (!Physics.Raycast(p + Vector3.up * 2.2f, Vector3.up, 40f, ~0, QueryTriggerInteraction.Ignore))
-                return p;
+            if (Physics.Raycast(p + Vector3.up * 2.2f, Vector3.up, 60f, ~0, QueryTriggerInteraction.Ignore))
+                continue; // a roof overhead
+            if (Physics.CheckCapsule(p + Vector3.up * 0.6f, p + Vector3.up * 1.8f, 0.45f, ~0, QueryTriggerInteraction.Ignore))
+                continue; // inside a wall, a prop or a parked car
+            if (stationHit.hit && (!NavMesh.CalculatePath(p, stationHit.position, NavMesh.AllAreas, path) || path.status != NavMeshPathStatus.PathComplete))
+                continue; // shut in (a courtyard, a building's inside): can't walk to the station
+            goodSpots.Add(p);
+            return p;
         }
-        return fallback;
+        // Nothing found this time: reuse a spot that passed before (never an indoor one)
+        return goodSpots.Count > 0 ? goodSpots[rng.Next(goodSpots.Count)] : (stationHit.hit ? stationHit.position : station);
     }
 
     private void AddMapMarker(CrimeSpawner spawner)

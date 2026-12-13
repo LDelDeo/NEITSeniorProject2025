@@ -13,10 +13,38 @@ public class BoulderProjectile : MonoBehaviour
         owner = orc;
     }
 
+    private Vector3 last;
+    private Rigidbody body;
+
     private void Start()
     {
         // Missed boulders used to live forever
         Destroy(gameObject, lifetime);
+    }
+
+    // It's a trigger, so it used to fly straight through buildings: sweep its path each step and stop
+    // it on anything solid that isn't a person (players have a rigidbody, people a NavMeshAgent)
+    private void OnEnable()
+    {
+        last = transform.position;
+        body = GetComponent<Rigidbody>();
+    }
+
+    private void FixedUpdate()
+    {
+        Vector3 now = body != null ? body.position : transform.position;
+        Vector3 step = now - last;
+        float len = step.magnitude;
+        if (len > 0.001f)
+            foreach (RaycastHit h in Physics.RaycastAll(last, step / len, len, ~0, QueryTriggerInteraction.Ignore))
+                if (h.rigidbody == null && h.collider.GetComponentInParent<UnityEngine.AI.NavMeshAgent>() == null
+                    && h.collider.GetComponentInParent<CharacterController>() == null
+                    && (owner == null || !h.transform.IsChildOf(owner.transform)))
+                {
+                    Destroy(gameObject);
+                    return;
+                }
+        last = now;
     }
 
     private void OnTriggerEnter(Collider other)

@@ -39,6 +39,10 @@ public class EnemyLook : MonoBehaviour
         Color pants = Color.HSVToRGB((float)rng.NextDouble(), 0.15f + 0.4f * (float)rng.NextDouble(), 0.12f + 0.45f * (float)rng.NextDouble());
         // Orcs get their own shade of green too (they were all the one grey-green)
         Color orcSkin = Color.HSVToRGB(0.2f + 0.16f * (float)rng.NextDouble(), 0.22f + 0.38f * (float)rng.NextDouble(), 0.42f + 0.3f * (float)rng.NextDouble());
+        // The melee elves (assault, vandalism) get their own skin tone, light to dark
+        Color skinTone = Color.HSVToRGB(0.045f + 0.05f * (float)rng.NextDouble(), 0.3f + 0.3f * (float)rng.NextDouble(), 0.35f + 0.62f * (float)rng.NextDouble());
+        Animator rig = GetComponentInChildren<Animator>(true);
+        bool atmElf = rig != null && rig.name.StartsWith("ElfVandalism"); // this model has its own eyes
 
         foreach (SkinnedMeshRenderer r in GetComponentsInChildren<SkinnedMeshRenderer>(true))
         {
@@ -48,7 +52,20 @@ public class EnemyLook : MonoBehaviour
             foreach (Material m in mats)
                 if (m != null && IsSkin(m) && m.name.StartsWith("MorganOrcs"))
                     Tint(m, orcSkin);
+                else if (m != null && addEyes && m.name.StartsWith("SkinTone"))
+                    Tint(m, skinTone);
             ownMaterials.AddRange(mats);
+            if (atmElf)
+            {
+                // This elf's outfit is one part (polySurface28) the splitter can't cut, so it takes the shirt
+                // colour whole and the boots a dark pants shade. Its head parts (hair, eyes) keep theirs
+                if (mats.Length > 0 && mats[0] != null)
+                {
+                    if (r.name.StartsWith("polySurface28")) Tint(mats[0], shirt);
+                    else if (r.name.StartsWith("SexyBoot")) Tint(mats[0], pants * 0.6f);
+                }
+                continue;
+            }
             Mesh source = r.sharedMesh;
             if (splits.TryGetValue(source, out Layout layout))
             {
@@ -80,7 +97,7 @@ public class EnemyLook : MonoBehaviour
             ownMaterials.AddRange(found.made);
         }
 
-        if (addEyes)
+        if (addEyes && !atmElf)
             StartCoroutine(AddEyesSoon());
     }
 
