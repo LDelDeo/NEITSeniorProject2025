@@ -71,7 +71,7 @@ public static class StagedShots
             return;
         }
         log = new StringBuilder();
-        var shots = new System.Action<int>[] { Shot0, Shot1, Shot2, Shot3, Shot4, Shot5, Shot6, Shot7, Shot8, Shot9, Shot10, Shot11, Shot12, Shot13, Shot14, Shot15, Shot16, Shot17, Shot18, Shot19 };
+        var shots = new System.Action<int>[] { Shot0, Shot1, Shot2, Shot3, Shot4, Shot5, Shot6, Shot7, Shot8, Shot9, Shot10, Shot11, Shot12, Shot13, Shot14, Shot15, Shot16, Shot17, Shot18, Shot19, Shot20, Shot21, Shot22 };
         try { Shot0(99); } catch { }
         Clear();
         for (int i = 0; i < shots.Length; i++)
@@ -231,6 +231,163 @@ public static class StagedShots
         Dusk();
         coverC = new Vector3(-38.5f, 0f, 4.8f);
     }
+
+    // Morgatelis again, no officers: one ranged orc winding up a boulder, a goblin tagging the north wall
+    private static System.Action afterPose;
+    private static Vector3 gobAt, orcAt, tagAt;
+
+    private static void GoblinScene()
+    {
+        coverC = new Vector3(-21f, 0f, -289f);
+        Vector3 c = P(coverC.x, coverC.z, 8f);
+        foreach (NPCWaypoints w in Object.FindObjectsByType<NPCWaypoints>(FindObjectsSortMode.None))
+            if ((w.transform.position - c).sqrMagnitude < 45f * 45f) w.gameObject.SetActive(false);
+        // the wall: the long dark slab south of the street, so the tag pops and the lit towers sit up the street
+        Vector3 probe = c + new Vector3(-7f, 1.2f, 0f);
+        RaycastHit wall = default;
+        bool north = false;
+        var hits = Physics.RaycastAll(probe, Vector3.back, 25f, ~0, QueryTriggerInteraction.Ignore);
+        System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+        foreach (var h in hits) if (h.collider.bounds.size.y > 4f && Mathf.Abs(h.normal.y) < 0.3f) { wall = h; north = true; break; }
+        RaycastHit south;
+        bool hasSouth = Physics.Raycast(probe, Vector3.forward, out south, 20f, ~0, QueryTriggerInteraction.Ignore);
+        log.AppendLine($"  wall north {north} {(north ? wall.point + " " + wall.collider.name + " n" + wall.normal : "")} south {hasSouth} {(hasSouth ? south.point + " " + south.collider.name : "")}");
+        if (!north) { wall.point = c + new Vector3(-7f, 1.2f, -10.3f); wall.normal = Vector3.forward; }
+        Vector3 n = wall.normal; n.y = 0f; n.Normalize();
+        // goblin a step off the wall, facing it, arm up at the paint
+        GameObject gp = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/NPCs/Goblins/GoblinGraffitiEnemy.prefab");
+        GameObject gob = Object.Instantiate(gp);
+        gob.name = "StagedGoblin";
+        staged.Add(gob);
+        foreach (MonoBehaviour b in gob.GetComponentsInChildren<MonoBehaviour>(true)) b.enabled = false;
+        foreach (Canvas cv in gob.GetComponentsInChildren<Canvas>(true)) cv.gameObject.SetActive(false);
+        foreach (Transform tr in gob.GetComponentsInChildren<Transform>(true))
+            if (tr.name.Contains("PressE") || tr.name.Contains("MapMarker") || tr.name.Contains("GodRay")) tr.gameObject.SetActive(false);
+        ParticleSystem spray = null;
+        foreach (ParticleSystem ps in gob.GetComponentsInChildren<ParticleSystem>(true))
+        {
+            if (spray == null && ps.transform.name == "SprayPaint") { spray = ps; ps.gameObject.SetActive(true); }
+            else if (ps.transform.parent == null || ps.transform.parent.name != "SprayPaint") ps.gameObject.SetActive(false);
+        }
+        gobAt = wall.point + n * 0.75f; gobAt.y = Ground(new Vector3(gobAt.x, c.y - 1f, gobAt.z)); // street level, not a ledge
+        gob.transform.SetPositionAndRotation(gobAt, Quaternion.LookRotation(-n) * Quaternion.Euler(0f, 20f, 0f));
+        foreach (Animator a in gob.GetComponentsInChildren<Animator>(true))
+        {
+            if (a.runtimeAnimatorController == null) continue;
+            AnimationClip pick = a.runtimeAnimatorController.animationClips[0];
+            foreach (AnimationClip cl in a.runtimeAnimatorController.animationClips)
+                if (cl.name.Contains("Spray")) { pick = cl; break; }
+            poses.Add((a.gameObject, pick, 0.45f * pick.length));
+            log.AppendLine($"  goblin {a.name} pose {pick.name}");
+        }
+        // a fresh tag on the wall beside and above the goblin
+        tagAt = wall.point + n * 0.03f + Vector3.Cross(Vector3.up, n) * 0.9f;
+        tagAt.y = gobAt.y + 1.55f;
+        GameObject tag = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        Object.DestroyImmediate(tag.GetComponent<Collider>());
+        tag.name = "StagedTag";
+        tag.transform.SetPositionAndRotation(tagAt, Quaternion.LookRotation(-n));
+        tag.transform.localScale = new Vector3(2.6f, 1.3f, 1f);
+        var mat = new Material(Shader.Find("Sprites/Default")) { mainTexture = TagTexture() };
+        tag.GetComponent<MeshRenderer>().sharedMaterial = mat;
+        staged.Add(tag);
+        // the orc out in the street, boulder overhead, throwing up the street
+        Crime(spawner.armedRobberyPrefab, c + new Vector3(-4.5f, 0f, 0f), 0.45f, D(1f, 0f));
+        KeepOrcs(0, 1);
+        GameObject crime = staged[staged.Count - 1];
+        foreach (Transform who in crime.transform)
+            if (who.gameObject.activeSelf && who.GetComponentInChildren<Animator>() != null)
+            {
+                orcAt = gobAt + n * 3.6f + Vector3.Cross(Vector3.up, n) * 2.4f;
+                orcAt.y = Ground(new Vector3(orcAt.x, c.y - 1f, orcAt.z));
+                who.position = orcAt;
+                Animator oa = who.GetComponentInChildren<Animator>();
+                who.rotation = Quaternion.LookRotation(D(1f, 0.15f)) * Quaternion.Inverse(Quaternion.Euler(0f, oa.transform.localEulerAngles.y, 0f));
+                log.AppendLine($"  orc {who.name} at {orcAt}");
+            }
+        afterPose = () =>
+        {
+            if (spray == null) return;
+            var main = spray.main; main.simulationSpeed = 1f;
+            spray.Simulate(1.2f, true, true);
+            spray.Pause(true);
+        };
+        SetTime(0.71f);
+        Dusk();
+        coverC = new Vector3(-38.5f, 0f, 4.8f);
+    }
+
+    // Bright two-colour throw-up with a dark outline and a few drips, painted with soft round "nozzle" dabs
+    private static Texture2D TagTexture()
+    {
+        int w = 512, h = 256;
+        var px = new Color[w * h];
+        var rnd = new System.Random(7);
+        void Dab(float x, float y, float r, Color col)
+        {
+            for (int j = (int)(y - r); j <= (int)(y + r); j++)
+                for (int i = (int)(x - r); i <= (int)(x + r); i++)
+                {
+                    if (i < 0 || j < 0 || i >= w || j >= h) continue;
+                    float d = Mathf.Sqrt((i - x) * (i - x) + (j - y) * (j - y)) / r;
+                    if (d > 1f) continue;
+                    float a = Mathf.Clamp01((1f - d) * 2.2f) * col.a;
+                    Color o = px[j * w + i];
+                    float oa = a + o.a * (1f - a);
+                    px[j * w + i] = oa <= 0f ? o : new Color((col.r * a + o.r * o.a * (1f - a)) / oa, (col.g * a + o.g * o.a * (1f - a)) / oa, (col.b * a + o.b * o.a * (1f - a)) / oa, oa);
+                }
+        }
+        // letter strokes as polylines in 0..1 space (a bubbly "ORK")
+        var strokes = new List<Vector2[]>
+        {
+            Ring(0.17f, 0.52f, 0.12f, 0.3f), // O
+            new[] { new Vector2(0.36f, 0.2f), new Vector2(0.37f, 0.82f), new Vector2(0.5f, 0.8f), new Vector2(0.53f, 0.64f), new Vector2(0.4f, 0.52f), new Vector2(0.55f, 0.22f) }, // R
+            new[] { new Vector2(0.63f, 0.18f), new Vector2(0.64f, 0.84f) }, // K
+            new[] { new Vector2(0.8f, 0.82f), new Vector2(0.65f, 0.5f), new Vector2(0.82f, 0.18f) },
+            new[] { new Vector2(0.86f, 0.3f), new Vector2(0.9f, 0.86f) }, // !
+        };
+        Color outline = new Color(0.08f, 0.05f, 0.12f, 1f), fillA = new Color(1f, 0.15f, 0.65f, 1f), fillB = new Color(0.1f, 0.95f, 0.9f, 1f), shine = new Color(1f, 1f, 1f, 0.9f);
+        foreach (float pass in new[] { 0f, 1f, 2f })
+            foreach (var s in strokes)
+                for (int k = 0; k < s.Length - 1; k++)
+                    for (float t = 0f; t <= 1f; t += 0.004f)
+                    {
+                        Vector2 p = Vector2.Lerp(s[k], s[k + 1], t);
+                        float x = p.x * w, y = p.y * h;
+                        if (pass == 0f) Dab(x, y, 26f, outline);
+                        else if (pass == 1f) Dab(x, y, 19f, Color.Lerp(fillB, fillA, p.y + (float)rnd.NextDouble() * 0.1f));
+                        else if (rnd.NextDouble() < 0.02) Dab(x - 6f, y + 6f, 4f, shine);
+                    }
+        for (int d = 0; d < 9; d++) // drips
+        {
+            float x = (0.1f + 0.8f * (float)rnd.NextDouble()) * w, y = 0.2f * h, len = 20f + 50f * (float)rnd.NextDouble();
+            for (float t = 0f; t < len; t += 1f) Dab(x, y - t, 3.2f - t / len * 1.5f, fillB);
+        }
+        var tex = new Texture2D(w, h, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp };
+        tex.SetPixels(px); tex.Apply();
+        return tex;
+    }
+
+    private static Vector2[] Ring(float cx, float cy, float rx, float ry)
+    {
+        var r = new Vector2[25];
+        for (int i = 0; i < 25; i++) { float a = i / 24f * Mathf.PI * 2f; r[i] = new Vector2(cx + Mathf.Cos(a) * rx, cy + Mathf.Sin(a) * ry); }
+        return r;
+    }
+
+    // low and close, aimed just above the feet so heads sit high in frame and the tower and wall fill the rest
+    private static void GobCam(int n, float dx, float dz, float dist, float fov, float orcTurn)
+    {
+        GoblinScene();
+        foreach (Transform who in staged[staged.Count - 1].transform) // turn the orc to wind up at the camera
+            if (who.gameObject.activeSelf && who.GetComponentInChildren<Animator>() != null) who.Rotate(0f, orcTurn, 0f, Space.World);
+        Vector3 mid = (orcAt + gobAt) * 0.5f;
+        Render(n, Up(mid + D(dx, dz) * dist, 0.35f), Up(mid, 0.75f), fov);
+    }
+
+    private static void Shot20(int n) => GobCam(n, 1f, 0.35f, 9f, 50f, 160f);   // from the east along the wall: tag and goblin left, orc right, towers behind
+    private static void Shot21(int n) => GobCam(n, 1f, 0.9f, 9f, 50f, 140f);    // from the north-east, more of the tagged wall
+    private static void Shot22(int n) => GobCam(n, -1f, 0.55f, 9f, 50f, 30f);  // from the north-west, the goblin nearer, the orc beyond
 
     private static void Shot17(int n) // from the south-east, low, looking up towards the north-west tower
     {
@@ -707,6 +864,7 @@ public static class StagedShots
         foreach (var p in poses)
             if (p.go != null) AnimationMode.SampleAnimationClip(p.go, p.clip, p.t);
         AnimationMode.EndSampling();
+        afterPose?.Invoke(); afterPose = null;
 
         var go = new GameObject("StagedCam");
         Camera cam = go.AddComponent<Camera>();
