@@ -71,7 +71,7 @@ public static class StagedShots
             return;
         }
         log = new StringBuilder();
-        var shots = new System.Action<int>[] { Shot0, Shot1, Shot2, Shot3, Shot4, Shot5, Shot6, Shot7, Shot8, Shot9, Shot10, Shot11, Shot12, Shot13, Shot14, Shot15, Shot16, Shot17, Shot18, Shot19, Shot20, Shot21, Shot22 };
+        var shots = new System.Action<int>[] { Shot0, Shot1, Shot2, Shot3, Shot4, Shot5, Shot6, Shot7, Shot8, Shot9, Shot10, Shot11, Shot12, Shot13, Shot14, Shot15, Shot16, Shot17, Shot18, Shot19, Shot20, Shot21, Shot22, Shot23, Shot24, Shot25 };
         try { Shot0(99); } catch { }
         Clear();
         for (int i = 0; i < shots.Length; i++)
@@ -230,6 +230,50 @@ public static class StagedShots
         SetTime(0.71f);
         Dusk();
         coverC = new Vector3(-38.5f, 0f, 4.8f);
+    }
+
+    // Bomb plant on the casino steps at golden hour: orcs round the bomb, officers moving in from the street
+    private static void CasinoScene()
+    {
+        Vector3 c = P(-182f, -379.5f, 20f);
+        foreach (Renderer r in Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None)) // the street's traffic cones out of the foreground
+            if ((r.name.IndexOf("cone", System.StringComparison.OrdinalIgnoreCase) >= 0 || (r.transform.parent != null && r.transform.parent.name.IndexOf("cone", System.StringComparison.OrdinalIgnoreCase) >= 0)) && (r.transform.position - c).sqrMagnitude < 35f * 35f) r.enabled = false;
+        foreach (NPCWaypoints w in Object.FindObjectsByType<NPCWaypoints>(FindObjectsSortMode.None))
+            if ((w.transform.position - c).sqrMagnitude < 45f * 45f) w.gameObject.SetActive(false);
+        Crime(spawner.bombPlantPrefab, c, 0.6f, D(0f, 1f));
+        Officer(c + new Vector3(-1.8f, 0f, 10.5f), D(0.1f, -1f), "HumanShooting1h_FBX", 0.25f, 0, true);
+        Officer(c + new Vector3(1.6f, 0f, 11.3f), D(-0.1f, -1f), "HumanShooting1h_FBX", 0.5f, 3, true);
+        Officer(c + new Vector3(3.6f, 0f, 12.6f), D(-0.4f, -1f), "HumanRun_FBX", 0.35f, 5, false);
+        Car(P(-186.5f, -363.5f, 20f), D(0.6f, -1f), true);
+        Car(P(-177f, -363f, 20f), D(-0.6f, -1f), true);
+        SetTime(0.71f);
+        Dusk();
+        // the casino front faces away from the low sun: a warm wash from across the street, like the lot lights
+        var fill = new GameObject("StagedCasinoFill").AddComponent<Light>();
+        fill.type = LightType.Spot; fill.color = new Color(1f, 0.72f, 0.45f); fill.intensity = 250f; fill.range = 45f; fill.spotAngle = 75f; fill.shadows = LightShadows.Soft;
+        fill.transform.SetPositionAndRotation(c + new Vector3(2f, 9f, 16f), Quaternion.LookRotation(c + new Vector3(0f, 2f, -6f) - (c + new Vector3(2f, 9f, 16f))));
+        staged.Add(fill.gameObject);
+    }
+
+    private static void Shot23(int n) // from behind the officers, low, the casino front filling the frame
+    {
+        CasinoScene();
+        Vector3 c = P(-182f, -379.5f, 20f);
+        Render(n, Up(c + new Vector3(0.3f, 0f, 19f), 0.5f), Up(c + new Vector3(0f, 0f, -3f), 2.6f), 50f);
+    }
+
+    private static void Shot24(int n) // three-quarter from the north-east, officers left, orcs and bomb before the casino doors
+    {
+        CasinoScene();
+        Vector3 c = P(-182f, -379.5f, 20f);
+        Render(n, Up(c + new Vector3(10f, 0f, 12.5f), 0.5f), Up(c + new Vector3(0f, 0f, 2.5f), 2.2f), 54f);
+    }
+
+    private static void Shot25(int n) // three-quarter from the north-west, the casino sign over the stand-off
+    {
+        CasinoScene();
+        Vector3 c = P(-182f, -379.5f, 20f);
+        Render(n, Up(c + new Vector3(-9f, 0f, 9.5f), 0.5f), Up(c + new Vector3(-0.5f, 0f, -1.5f), 2.2f), 52f);
     }
 
     // Morgatelis again, no officers: one ranged orc winding up a boulder, a goblin tagging the north wall
