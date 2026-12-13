@@ -74,6 +74,10 @@ public class PlayerHealth : MonoBehaviour
         // half way (white screen) when the map opened during it: now it carries on where it was.
         if (stimAnim != null)
             stimAnim.keepAnimatorStateOnDisable = true;
+        // Same for the white stun fade: getting in a car hides the player HUD, and without this the
+        // fade froze white when you got back out
+        if (stimStunAnim != null)
+            stimStunAnim.keepAnimatorStateOnDisable = true;
 
         //Health
         playerStats.health = playerStats.maxHealth;

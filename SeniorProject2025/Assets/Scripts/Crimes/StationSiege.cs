@@ -7,7 +7,7 @@ using UnityEngine.SceneManagement;
 /// <summary>
 /// The finale: once every district is Cleaned Up and the station is fully upgraded, the whole city
 /// turns on the police. Orcs and humans from every gang march on the station, a new wave every
-/// minute for ten minutes, each bigger than the last. Hold out until the clock runs out and the city
+/// half minute or so for four minutes, each bigger than the last. Hold out until the clock runs out and the city
 /// is yours (a big payday, and it counts towards completion). Single player: go down and the
 /// station falls; try again a minute later. Online the squad keeps going while anyone is standing.
 ///
@@ -19,9 +19,9 @@ public class StationSiege : MonoBehaviour
     public const string Key = "StationSiege";
     public const string WonKey = "StationSiegeWon";
 
-    public const float Duration = 600f;      // ten minutes
-    private const int Waves = 10;            // one a minute
-    private const float FirstWaveDelay = 8f; // a moment to get ready
+    public const float Duration = 240f;      // four minutes
+    private const int Waves = 10;            // one every ~23 s, sooner if you clear the last one
+    private const float FirstWaveDelay = 6f; // a moment to get ready
     private const float StartDistance = 35f; // walk up to the station to begin
     private const float CreditsReward = 10000f;
     private const float XPMultiplier = 5f;
@@ -47,6 +47,7 @@ public class StationSiege : MonoBehaviour
     private readonly List<List<GameObject>> waves = new List<List<GameObject>>();
     private float clock;
     private int sent;          // waves sent in so far
+    private float nextWaveAt = FirstWaveDelay;
     private bool over;
     private CrimeCompletion completion;
     private TextMeshProUGUI hud;
@@ -123,7 +124,7 @@ public class StationSiege : MonoBehaviour
         for (int tries = 0; tries < 20; tries++)
         {
             float angle = (float)rng.NextDouble() * Mathf.PI * 2f;
-            float dist = 45f + wave * 3f + (float)rng.NextDouble() * 35f;
+            float dist = 30f + wave * 2f + (float)rng.NextDouble() * 25f; // close in, so they reach you fast
             Vector3 p = station + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * dist;
             if (!NavMesh.SamplePosition(p, out NavMeshHit hit, 10f, NavMesh.AllAreas))
                 continue;
@@ -162,7 +163,7 @@ public class StationSiege : MonoBehaviour
     {
         completion = FindFirstObjectByType<CrimeCompletion>();
         BuildHud();
-        MultiplayerToast.Show("FINAL STAND! Every gang in the city is coming for the station. Hold out for 10 minutes!");
+        MultiplayerToast.Show("FINAL STAND! Every gang in the city is coming for the station. Hold out for 4 minutes!");
     }
 
     private static bool Alive(GameObject e) => e != null && !e.CompareTag("Untagged");
@@ -173,21 +174,29 @@ public class StationSiege : MonoBehaviour
             return;
         clock += Time.deltaTime;
 
-        // A new wave each minute (the first after a short breath)
-        while (sent < waves.Count && clock >= FirstWaveDelay + sent * (Duration - FirstWaveDelay) / Waves)
+        // A new wave every ~23 s (the first after a short breath)
+        if (sent < waves.Count && clock >= nextWaveAt)
+        {
             Send(sent++);
+            nextWaveAt = clock + (Duration - FirstWaveDelay) / Waves;
+        }
 
         int alive = 0;
         for (int w = 0; w < sent; w++)
             foreach (GameObject e in waves[w])
                 if (Alive(e)) alive++;
+        UpdateMarkers();
+
+        // Wiped them all out: the next wave comes in 3 s instead of making you wait
+        if (alive == 0 && sent > 0 && sent < waves.Count && nextWaveAt - clock > 3f)
+            nextWaveAt = clock + 3f;
 
         float left = Mathf.Max(0f, Duration - clock);
         if (hud != null)
             hud.text = "FINAL STAND   <b>" + Mathf.FloorToInt(left / 60f) + ":" + Mathf.FloorToInt(left % 60f).ToString("00") + "</b>\n<size=70%>WAVE "
                        + Mathf.Max(1, sent) + " OF " + waves.Count + "   |   " + alive + " HOSTILE" + (alive == 1 ? "" : "S") + "</size>";
 
-        if (clock >= Duration)
+        if (clock >= Duration || (sent == waves.Count && alive == 0))
         {
             Win();
             return;
@@ -208,8 +217,70 @@ public class StationSiege : MonoBehaviour
             foreach (GameObject e in waves[w])
                 if (Alive(e))
                     e.SendMessage("BecomeHostile", SendMessageOptions.DontRequireReceiver);
+        MarkWave(w);
         if (w > 0)
             MultiplayerToast.Show(w + 1 == waves.Count ? "FINAL WAVE! Hold the line!" : "Wave " + (w + 1) + " of " + waves.Count + " incoming!");
+    }
+
+    // ---------------------------------------------------------------- Markers
+
+    // A spinning red diamond over every gang member in the siege, so you can tell them from the
+    // people walking around (bigger the further away they are). Gone the moment they go down.
+    private readonly List<GameObject> marked = new List<GameObject>();
+    private readonly List<Transform> markers = new List<Transform>();
+    private static Material markerMat;
+
+    private void MarkWave(int w)
+    {
+        if (markerMat == null)
+        {
+            Shader unlit = Shader.Find("Universal Render Pipeline/Unlit");
+            if (unlit == null) unlit = Shader.Find("Unlit/Color");
+            if (unlit == null) return;
+            markerMat = new Material(unlit);
+            Color red = new Color(1f, 0.1f, 0.05f);
+            markerMat.color = red;
+            if (markerMat.HasProperty("_BaseColor")) markerMat.SetColor("_BaseColor", red);
+        }
+        foreach (GameObject e in waves[w])
+        {
+            if (!Alive(e))
+                continue;
+            GameObject m = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            m.name = "SiegeMarker";
+            Destroy(m.GetComponent<Collider>());
+            Renderer r = m.GetComponent<Renderer>();
+            r.sharedMaterial = markerMat;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            m.transform.SetParent(transform, false);
+            marked.Add(e);
+            markers.Add(m.transform);
+        }
+    }
+
+    private void UpdateMarkers()
+    {
+        Transform me = LocalPlayer.IsInCar && LocalPlayer.Car != null && LocalPlayer.Car.car != null ? LocalPlayer.Car.car.transform : LocalPlayer.Transform;
+        float bob = Mathf.Sin(Time.time * 4f) * 0.15f;
+        Quaternion spin = Quaternion.Euler(0f, Time.time * 180f, 0f) * Quaternion.Euler(45f, 0f, 45f);
+        for (int i = markers.Count - 1; i >= 0; i--)
+        {
+            GameObject e = marked[i];
+            if (!Alive(e) || markers[i] == null)
+            {
+                if (markers[i] != null) Destroy(markers[i].gameObject);
+                marked.RemoveAt(i);
+                markers.RemoveAt(i);
+                continue;
+            }
+            Vector3 p = e.transform.position;
+            float d = me != null ? Vector3.Distance(me.position, p) : 30f;
+            float size = 0.45f * Mathf.Clamp(d / 20f, 1f, 4f);
+            markers[i].position = p + Vector3.up * (2.6f + size + bob);
+            markers[i].rotation = spin;
+            markers[i].localScale = Vector3.one * size;
+        }
     }
 
     private void Win()

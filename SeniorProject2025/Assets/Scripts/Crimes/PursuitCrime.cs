@@ -231,6 +231,8 @@ public class PursuitCrime : MonoBehaviour
     }
 
     // The crimes' "!" (ExclamationPoint prefab), found on any crime prefab that has one
+    private GameObject mark;
+
     private void AddExclamation(CrimeSpawner spawner)
     {
         if (spawner == null || arrow == null)
@@ -253,8 +255,10 @@ public class PursuitCrime : MonoBehaviour
         }
         if (source == null)
             return;
-        GameObject mark = Instantiate(source);
+        mark = Instantiate(source);
         mark.name = "PursuitExclamation";
+        Billboarding spin = mark.GetComponent<Billboarding>();
+        if (spin != null) Destroy(spin); // turned here, after the arrow spins
         Vector3 scale = mark.transform.localScale;
         mark.transform.SetParent(arrow, false);
         mark.transform.localPosition = new Vector3(0f, -1.6f, 0f); // under the arrow's point
@@ -327,12 +331,27 @@ public class PursuitCrime : MonoBehaviour
         if (arrow.gameObject.activeSelf != show)
             arrow.gameObject.SetActive(show);
         float bob = Mathf.Sin(Time.time * 3f) * 0.35f;
-        arrow.position = transform.position + Vector3.up * (4.5f + bob);
-        arrow.rotation = Quaternion.Euler(0f, Time.time * 120f, 0f);
         // Bigger the further away you are, so it still reads at a distance
         Transform me = LocalPlayer.IsInCar && LocalPlayer.Car.car != null ? LocalPlayer.Car.car.transform : LocalPlayer.Transform;
         float d = me != null ? Vector3.Distance(me.position, transform.position) : 50f;
-        arrow.localScale = Vector3.one * Mathf.Clamp(d / 35f, 1f, 5f);
+        float scale = Mathf.Clamp(d / 35f, 1f, 5f);
+        arrow.localScale = Vector3.one * scale;
+        // The "!" hangs 1.6 (scaled) under the arrow: lift the arrow as it grows so the "!" stays over
+        // the car instead of sinking into it (it used to vanish once you were far enough away)
+        arrow.position = transform.position + Vector3.up * (4.5f + bob + 1.6f * (scale - 1f));
+        arrow.rotation = Quaternion.Euler(0f, Time.time * 120f, 0f);
+        if (mark != null)
+        {
+            // ...and faces whichever camera you are looking through (on foot or the car camera)
+            Camera cam = Billboarding.ActiveCamera();
+            if (cam != null)
+            {
+                Vector3 to = cam.transform.position - mark.transform.position;
+                to.y = 0f;
+                if (to.sqrMagnitude > 0.01f)
+                    mark.transform.rotation = Quaternion.LookRotation(to);
+            }
+        }
         Material m = Mathf.Repeat(Time.time * 2.5f, 1f) < 0.5f ? arrowRed : arrowBlue;
         foreach (Renderer r in arrowParts)
             if (r != null && r.sharedMaterial != m)
