@@ -7,7 +7,7 @@ using UnityEngine.SceneManagement;
 /// <summary>
 /// The finale: once every district is Cleaned Up and the station is fully upgraded, the whole city
 /// turns on the police. Orcs and humans from every gang march on the station, a new wave every
-/// half minute or so for four minutes, each bigger than the last. Hold out until the clock runs out and the city
+/// minute for ten minutes, each bigger than the last. Hold out until the clock runs out and the city
 /// is yours (a big payday, and it counts towards completion). Single player: go down and the
 /// station falls; try again a minute later. Online the squad keeps going while anyone is standing.
 ///
@@ -19,9 +19,9 @@ public class StationSiege : MonoBehaviour
     public const string Key = "StationSiege";
     public const string WonKey = "StationSiegeWon";
 
-    public const float Duration = 240f;      // four minutes
-    private const int Waves = 10;            // one every ~23 s, sooner if you clear the last one
-    private const float FirstWaveDelay = 6f; // a moment to get ready
+    public const float Duration = 600f;      // ten minutes
+    private const int Waves = 10;            // one a minute
+    private const float FirstWaveDelay = 8f; // a moment to get ready
     private const float StartDistance = 35f; // walk up to the station to begin
     private const float CreditsReward = 10000f;
     private const float XPMultiplier = 5f;
@@ -101,6 +101,7 @@ public class StationSiege : MonoBehaviour
                 enemy.name = source.name + " (siege)";
                 MeleeHumanEnemy human = enemy.GetComponent<MeleeHumanEnemy>();
                 if (human != null) human.crimeScript = null; // belongs to no street fight
+                Toughen(enemy, w);
                 enemy.SetActive(true);
                 list.Add(enemy);
             }
@@ -109,6 +110,39 @@ public class StationSiege : MonoBehaviour
         }
         siege.AddMapMarker(spawner);
         return root;
+    }
+
+    // Siege gangs are tougher than the street crimes: more health (more every wave), harder hits,
+    // quicker attacks and faster on their feet. Set before their Start, which fills health from maxHealth.
+    private static void Toughen(GameObject enemy, int wave)
+    {
+        float healthScale = 1.6f + wave * 0.1f; // x1.6 on wave 1 up to x2.5 on the last
+        foreach (MonoBehaviour b in enemy.GetComponents<MonoBehaviour>())
+        {
+            if (!(b is MeleeOrcEnemy || b is RangedOrcEnemy || b is MeleeHumanEnemy || b is RangedHumanEnemy))
+                continue;
+            Scale(b, "maxHealth", healthScale);
+            Scale(b, "attackDamage", 1.3f);
+            Scale(b, "attackCooldown", 0.75f);
+        }
+        NavMeshAgent agent = enemy.GetComponent<NavMeshAgent>();
+        if (agent != null)
+        {
+            agent.speed *= 1.4f;
+            agent.acceleration *= 1.5f;
+            agent.angularSpeed *= 1.3f;
+        }
+        Animator anim = enemy.GetComponentInChildren<Animator>(true);
+        if (anim != null)
+            anim.speed = 1.15f; // feet keep up with the faster walk, swings come quicker
+    }
+
+    private static void Scale(MonoBehaviour b, string field, float by)
+    {
+        System.Reflection.FieldInfo f = b.GetType().GetField(field,
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
+        if (f != null && f.FieldType == typeof(float))
+            f.SetValue(b, (float)f.GetValue(b) * by);
     }
 
     private static Vector3 Flat(Vector3 v)
@@ -124,7 +158,7 @@ public class StationSiege : MonoBehaviour
         for (int tries = 0; tries < 20; tries++)
         {
             float angle = (float)rng.NextDouble() * Mathf.PI * 2f;
-            float dist = 30f + wave * 2f + (float)rng.NextDouble() * 25f; // close in, so they reach you fast
+            float dist = 45f + wave * 3f + (float)rng.NextDouble() * 35f;
             Vector3 p = station + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * dist;
             if (!NavMesh.SamplePosition(p, out NavMeshHit hit, 10f, NavMesh.AllAreas))
                 continue;
@@ -163,7 +197,7 @@ public class StationSiege : MonoBehaviour
     {
         completion = FindFirstObjectByType<CrimeCompletion>();
         BuildHud();
-        MultiplayerToast.Show("FINAL STAND! Every gang in the city is coming for the station. Hold out for 4 minutes!");
+        MultiplayerToast.Show("FINAL STAND! Every gang in the city is coming for the station. Hold out for 10 minutes!");
     }
 
     private static bool Alive(GameObject e) => e != null && !e.CompareTag("Untagged");
@@ -174,7 +208,7 @@ public class StationSiege : MonoBehaviour
             return;
         clock += Time.deltaTime;
 
-        // A new wave every ~23 s (the first after a short breath)
+        // A new wave each minute (the first after a short breath)
         if (sent < waves.Count && clock >= nextWaveAt)
         {
             Send(sent++);
@@ -187,16 +221,12 @@ public class StationSiege : MonoBehaviour
                 if (Alive(e)) alive++;
         UpdateMarkers();
 
-        // Wiped them all out: the next wave comes in 3 s instead of making you wait
-        if (alive == 0 && sent > 0 && sent < waves.Count && nextWaveAt - clock > 3f)
-            nextWaveAt = clock + 3f;
-
         float left = Mathf.Max(0f, Duration - clock);
         if (hud != null)
             hud.text = "FINAL STAND   <b>" + Mathf.FloorToInt(left / 60f) + ":" + Mathf.FloorToInt(left % 60f).ToString("00") + "</b>\n<size=70%>WAVE "
                        + Mathf.Max(1, sent) + " OF " + waves.Count + "   |   " + alive + " HOSTILE" + (alive == 1 ? "" : "S") + "</size>";
 
-        if (clock >= Duration || (sent == waves.Count && alive == 0))
+        if (clock >= Duration)
         {
             Win();
             return;
