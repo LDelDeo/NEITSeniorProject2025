@@ -47,6 +47,33 @@ public static class StagedShots
         if (!string.IsNullOrEmpty(o)) foreach (string s in o.Split(',')) only.Add(int.Parse(s));
 
         System.IO.Directory.CreateDirectory("Logs/Staged");
+        if (System.Environment.GetEnvironmentVariable("STAGED_SCOUT2") == "1")
+        {
+            var sb2 = new StringBuilder();
+            for (int d = 0; d < Districts.Count; d++)
+            {
+                Bounds b = Districts.BoundsOf(d);
+                sb2.AppendLine($"district {Districts.Names[d]} {b.center} size {b.size}");
+                foreach (Bounds pb in Districts.PartsOf(d)) sb2.AppendLine($"   part {pb.center} {pb.size}");
+                var go = new GameObject("ScoutCam");
+                Camera cam = go.AddComponent<Camera>();
+                cam.orthographic = true; cam.orthographicSize = Mathf.Max(b.size.x * 9f / 16f, b.size.z) * 0.55f;
+                go.transform.SetPositionAndRotation(new Vector3(b.center.x, 250f, b.center.z), Quaternion.Euler(90f, 0f, 0f));
+                cam.farClipPlane = 600f;
+                var rt = new RenderTexture(1280, 720, 24); cam.targetTexture = rt; SetTime(0.5f); cam.Render();
+                RenderTexture.active = rt;
+                var tex = new Texture2D(1280, 720, TextureFormat.RGB24, false); tex.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0);
+                System.IO.File.WriteAllBytes($"Logs/Staged/district_{d}.png", tex.EncodeToPNG());
+                RenderTexture.active = null; cam.targetTexture = null; Object.DestroyImmediate(rt); Object.DestroyImmediate(go);
+            }
+            sb2.AppendLine("station " + PoliceDispatch.StationPosition());
+            var kinds2 = new (string, GameObject[])[] { ("graffiti", spawner.graffitiLocations), ("parking", spawner.illegalParkedCarLocations), ("drug", spawner.drugDealLocations), ("fight", spawner.streetFightLocations), ("rob", spawner.armedRobberyLocations), ("vandal", spawner.vandalismLocations), ("bomb", spawner.bombPlantLocations) };
+            foreach (var (k, locs) in kinds2)
+                for (int i = 0; i < locs.Length; i++)
+                    if (locs[i] != null) sb2.AppendLine($"{k}{i} {locs[i].transform.position} {Districts.Names[Districts.Of(locs[i].transform.position)]}");
+            System.IO.File.WriteAllText("Logs/Staged/scout2.txt", sb2.ToString());
+            return;
+        }
         if (System.Environment.GetEnvironmentVariable("STAGED_SCOUT") == "1")
         {
             var kinds = new (string, GameObject[])[] { ("drug", spawner.drugDealLocations), ("fight", spawner.streetFightLocations), ("rob", spawner.armedRobberyLocations), ("vandal", spawner.vandalismLocations) };
@@ -71,7 +98,7 @@ public static class StagedShots
             return;
         }
         log = new StringBuilder();
-        var shots = new System.Action<int>[] { Shot0, Shot1, Shot2, Shot3, Shot4, Shot5, Shot6, Shot7, Shot8, Shot9, Shot10, Shot11, Shot12, Shot13, Shot14, Shot15, Shot16, Shot17, Shot18, Shot19, Shot20, Shot21, Shot22, Shot23, Shot24, Shot25 };
+        var shots = new System.Action<int>[] { Shot0, Shot1, Shot2, Shot3, Shot4, Shot5, Shot6, Shot7, Shot8, Shot9, Shot10, Shot11, Shot12, Shot13, Shot14, Shot15, Shot16, Shot17, Shot18, Shot19, Shot20, Shot21, Shot22, Shot23, Shot24, Shot25, Shot26, Shot27, Shot28, Shot29, Shot30, Shot31, Shot32, Shot33, Shot34, Shot35, Shot36, Shot37, Shot38 };
         try { Shot0(99); } catch { }
         Clear();
         for (int i = 0; i < shots.Length; i++)
@@ -230,6 +257,188 @@ public static class StagedShots
         SetTime(0.71f);
         Dusk();
         coverC = new Vector3(-38.5f, 0f, 4.8f);
+    }
+
+    // ------------------------------------------------------------------ Steam screenshot gallery (shots 26-38)
+
+    private static int carBody = -1; // which garage body the next Car() shows (-1: the default cruiser)
+
+    // A city NPC prefab, scripts off, posed on the first clip whose name has one of the hints
+    private static GameObject Npc(string path, Vector3 at, Vector3 facing, float t, params string[] hints)
+    {
+        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+        if (prefab == null) { log.AppendLine("  no prefab " + path); return null; }
+        GameObject g = Object.Instantiate(prefab);
+        g.name = "StagedNpc";
+        staged.Add(g);
+        foreach (MonoBehaviour b in g.GetComponentsInChildren<MonoBehaviour>(true)) b.enabled = false;
+        foreach (Canvas cv in g.GetComponentsInChildren<Canvas>(true)) cv.gameObject.SetActive(false);
+        foreach (ParticleSystem ps in g.GetComponentsInChildren<ParticleSystem>(true)) ps.gameObject.SetActive(false);
+        foreach (Transform tr in g.GetComponentsInChildren<Transform>(true))
+            if (tr.name.Contains("PressE") || tr.name.Contains("MapMarker") || tr.name.Contains("GodRay")) tr.gameObject.SetActive(false);
+        foreach (UnityEngine.AI.NavMeshAgent a in g.GetComponentsInChildren<UnityEngine.AI.NavMeshAgent>(true)) a.enabled = false;
+        foreach (Rigidbody rb in g.GetComponentsInChildren<Rigidbody>(true)) rb.isKinematic = true;
+        at.y = Ground(at);
+        facing.y = 0f;
+        g.transform.SetPositionAndRotation(at, Quaternion.LookRotation(facing.normalized));
+        foreach (Animator a in g.GetComponentsInChildren<Animator>(true))
+        {
+            if (a.runtimeAnimatorController == null) continue;
+            AnimationClip[] clips = a.runtimeAnimatorController.animationClips;
+            if (clips.Length == 0) continue;
+            AnimationClip pick = clips[0];
+            bool found = false;
+            foreach (string h in hints)
+            {
+                foreach (AnimationClip cl in clips) if (cl.name.IndexOf(h, System.StringComparison.OrdinalIgnoreCase) >= 0) { pick = cl; found = true; break; }
+                if (found) break;
+            }
+            poses.Add((a.gameObject, pick, t * pick.length));
+            log.AppendLine($"  npc {g.name}/{a.name} pose {pick.name}");
+        }
+        return g;
+    }
+
+    // Keep the city's own walkers out of a shot
+    private static void ClearWalkers(Vector3 c, float r)
+    {
+        foreach (NPCWaypoints w in Object.FindObjectsByType<NPCWaypoints>(FindObjectsSortMode.None))
+            if ((w.transform.position - c).sqrMagnitude < r * r) w.gameObject.SetActive(false);
+    }
+
+    // District establishing shots: high and oblique, warm afternoon light
+    private static void Aerial(int n, Vector3 from, Vector3 to, float fov, float time, bool night)
+    {
+        SetTime(time);
+        if (night) Night();
+        Render(n, from, to, fov);
+    }
+
+    private static void Shot26(int n) => Aerial(n, new Vector3(95f, 75f, -75f), new Vector3(-40f, 0f, 75f), 55f, 0.62f, false);     // Hannara from the south-east, the station beyond
+    private static void Shot27(int n) => Aerial(n, new Vector3(330f, 60f, -60f), new Vector3(200f, 0f, -175f), 55f, 0.62f, false);  // DelDedria's gang blocks from the north-east
+    private static void Shot28(int n) => Aerial(n, new Vector3(110f, 45f, -270f), new Vector3(-60f, 30f, -300f), 52f, 0.66f, false); // Morgatelis towers from the east
+    private static void Shot29(int n) => Aerial(n, new Vector3(320f, 55f, 200f), new Vector3(430f, 0f, 60f), 55f, 0.62f, false);    // Colezaria's yards and tanks from the north-west
+
+    private static void Shot30(int n) // Morgatelis at night: tower windows and street lamps lit
+    {
+        Car(P(-21f, -289f, 8f), D(-1f, 0.1f), true);
+        Car(P(-30f, -287.5f, 8f), D(1f, 0.05f), true);
+        Aerial(n, new Vector3(60f, 30f, -330f), new Vector3(-50f, 22f, -290f), 55f, 0.02f, true);
+    }
+
+    private static void Shot31(int n) // Hannara at night from above the main street, lamps and porch lights on
+        => Aerial(n, new Vector3(40f, 38f, -40f), new Vector3(-50f, 0f, 50f), 55f, 0.02f, true);
+
+    private static void Shot32(int n) // the city's races side by side on a Hannara sidewalk: human, elf, orc, goblin, and an officer
+    {
+        Vector3 c = P(-39.5f, 9.6f);
+        ClearWalkers(c, 30f);
+        Vector3 f = D(0f, -1f);
+        Npc("Assets/Prefabs/NPCs/CityNPCs/Humans/IdleHumanNPC.prefab", c + new Vector3(-3.2f, 0f, 0.2f), D(0.25f, -1f), 0.3f, "Idle");
+        Npc("Assets/Prefabs/NPCs/CityNPCs/Elves/WalkingElfNPC.prefab", c + new Vector3(-1.6f, 0f, -0.1f), D(0.15f, -1f), 0.3f, "Idle", "Walk");
+        Npc("Assets/Prefabs/NPCs/CityNPCs/Orcs/IdleOrcNPC1.prefab", c + new Vector3(0.1f, 0f, 0.2f), f, 0.3f, "Idle");
+        Npc("Assets/Prefabs/NPCs/Goblins/GoblinGraffitiEnemy.prefab", c + new Vector3(1.6f, 0f, -0.1f), D(-0.15f, -1f), 0.45f, "Spray");
+        Officer(c + new Vector3(3.2f, 0f, 0.2f), D(-0.25f, -1f), "HumanIdle_FBX", 0.3f, 2, false);
+        SetTime(0.5f);
+        Render(n, Up(c + new Vector3(0f, 0f, -7.6f), 0.9f), Up(c + new Vector3(0f, 0f, 0f), 1.1f), 48f);
+    }
+
+    private static void Shot33(int n) // the garage: four car bodies parked nose to tail on a Hannara street
+    {
+        Vector3 c = P(-40f, 4.4f);
+        ClearWalkers(c, 40f);
+        for (int i = 0; i < 4; i++)
+        {
+            carBody = i;
+            Car(c + new Vector3(-9f + i * 6f, 0f, (i % 2 == 0 ? -1.6f : 1.6f)), D(1f, i % 2 == 0 ? 0.06f : -0.06f), i == 3);
+        }
+        carBody = -1;
+        SetTime(0.63f);
+        Render(n, Up(c + new Vector3(14f, 0f, -7f), 1.3f), Up(c + new Vector3(0f, 0f, 0f), 0.8f), 52f);
+    }
+
+    private static void Shot34(int n) // the station at dusk from down the street, cruisers out front with their bars lit, officers at the doors
+    {
+        Vector3 c = P(-106f, 25f);
+        ClearWalkers(c, 40f);
+        Car(P(-100f, 17.5f), D(-0.5f, 1f), true);
+        Car(P(-99.5f, 30.5f), D(-0.5f, -1f), true);
+        Officer(P(-105f, 22.5f), D(1f, -0.2f), "HumanIdle_FBX", 0.2f, 1, false);
+        Officer(P(-105.2f, 26.8f), D(1f, 0.15f), "HumanIdle_FBX", 0.6f, 4, false);
+        SetTime(0.73f);
+        Dusk();
+        Render(n, Up(P(-96f, 7f), 2.4f), Up(P(-107f, 25f), 3.2f), 52f);
+    }
+
+    private static void Shot35(int n) // the Final Stand: gangs pouring up the street at the station, officers holding its doors
+    {
+        Vector3 c = P(-106f, 25f);
+        ClearWalkers(c, 50f);
+        Crime(spawner.armedRobberyPrefab, P(-98.5f, 12f), 0.45f, D(-0.4f, 1f));
+        Crime(spawner.streetFightPrefab, P(-97.5f, 4f), 0.4f, D(-0.3f, 1f));
+        Officer(P(-103.5f, 21.5f), D(0.35f, -1f), "HumanShooting1h_FBX", 0.25f, 0, true);
+        Officer(P(-105.5f, 23f), D(0.25f, -1f), "HumanShooting1h_FBX", 0.5f, 3, true);
+        Officer(P(-101.5f, 23.5f), D(0.15f, -1f), "HumanShooting1h_FBX", 0.7f, 5, true);
+        SetTime(0.73f);
+        Dusk();
+        Render(n, Up(P(-103.5f, 27.5f), 1.5f), Up(P(-98.5f, 9f), 1.3f), 52f);
+    }
+
+    // A fresh tag on whatever wall is in this direction from p
+    private static void Tag(Vector3 p, Vector3 dir, float along)
+    {
+        if (!Physics.Raycast(p + Vector3.up * 1.5f, dir, out RaycastHit hit, 8f, ~0, QueryTriggerInteraction.Ignore)) { log.AppendLine("  no wall for tag"); return; }
+        Vector3 n = hit.normal; n.y = 0f; n.Normalize();
+        GameObject tag = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        Object.DestroyImmediate(tag.GetComponent<Collider>());
+        tag.name = "StagedTag";
+        Vector3 at = hit.point + n * 0.03f + Vector3.Cross(Vector3.up, n) * along;
+        at.y = p.y + 1.55f;
+        tag.transform.SetPositionAndRotation(at, Quaternion.LookRotation(-n));
+        tag.transform.localScale = new Vector3(2.6f, 1.3f, 1f);
+        tag.GetComponent<MeshRenderer>().sharedMaterial = new Material(Shader.Find("Sprites/Default")) { mainTexture = TagTexture() };
+        staged.Add(tag);
+    }
+
+    private static void Shot36(int n) // graffiti in Hannara: a goblin tagging a wall as an officer runs up
+    {
+        Vector3 c = Loc(spawner.graffitiLocations, 0);
+        ClearWalkers(c, 30f);
+        Crime(spawner.graffitiPrefab, c, 0.45f, Vector3.zero);
+        Vector3 g = c;
+        foreach (Animator a in staged[staged.Count - 1].GetComponentsInChildren<Animator>()) { g = a.transform.position; break; }
+        log.AppendLine("  goblin at " + g);
+        Tag(g + new Vector3(0f, 0f, 3f), Vector3.back, 0.6f);
+        Officer(g + new Vector3(-2.2f, 0f, 3.2f), D(0.8f, -1f), "HumanRun_FBX", 0.35f, 4, false);
+        SetTime(0.45f);
+        Render(n, Up(g + new Vector3(-1.5f, 0f, 6f), 1.0f), Up(g + new Vector3(0f, 0f, -0.5f), 1.4f), 55f);
+    }
+
+    // a street fight in DelDedria, cruiser pulling up
+    private static void Shot37(int n) // a street fight in DelDedria, cruiser pulling up
+    {
+        Vector3 c = Loc(spawner.streetFightLocations, 4);
+        ClearWalkers(c, 30f);
+        Vector3 s = StreetDir(c);
+        Vector3 side = Vector3.Cross(Vector3.up, s);
+        Crime(spawner.streetFightPrefab, c, 0.4f, Vector3.zero);
+        Car(c + s * 9f + side * 2f, -s, true);
+        Officer(c + s * 5f - side * 1f, -s, "HumanRun_FBX", 0.6f, 2, false);
+        SetTime(0.55f);
+        Render(n, Up(c - s * 6f + side * 4f, 1.5f), Up(c + s * 2f, 1.1f), 50f);
+    }
+
+    private static void Shot38(int n) // a drug deal in a Colezaria courtyard, a cruiser rolling up
+    {
+        Vector3 c = Loc(spawner.drugDealLocations, 3);
+        ClearWalkers(c, 30f);
+        Vector3 s = StreetDir(c);
+        Vector3 side = Vector3.Cross(Vector3.up, s);
+        Crime(spawner.drugDealPrefab, c, 0.8f, s);
+        Car(c + s * 8f, -s, true);
+        Officer(c + s * 4.5f + side * 1.5f, -s, "HumanPullingOut1h_002_FBX", 0.8f, 3, true);
+        SetTime(0.6f);
+        Render(n, Up(c + new Vector3(5.5f, 0f, -5f), 1.4f), Up(c + new Vector3(-2f, 0f, 0.5f), 1.1f), 50f);
     }
 
     // Bomb plant on the casino steps at golden hour: orcs round the bomb, officers moving in from the street
@@ -812,10 +1021,11 @@ public static class StagedShots
         if (cb != null)
         {
             var pink = typeof(CarBodies).GetMethod("BlackenPinkRims", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
-            foreach (GameObject b in cb.cars) if (b != null) b.SetActive(b == cb.defaultCar);
-            if (cb.defaultCar != null) { cb.defaultCar.SetActive(true); pink?.Invoke(null, new object[] { cb.defaultCar, true }); }
+            GameObject body = carBody >= 0 && carBody < cb.cars.Length && cb.cars[carBody] != null ? cb.cars[carBody] : cb.defaultCar;
+            foreach (GameObject b in cb.cars) if (b != null) b.SetActive(b == body);
+            if (body != null) { body.SetActive(true); pink?.Invoke(null, new object[] { body, true }); }
             foreach (GameObject w in cb.wheels) if (w != null) { w.SetActive(true); pink?.Invoke(null, new object[] { w, false }); }
-            log.AppendLine("  car body " + (cb.defaultCar ? cb.defaultCar.name : "-"));
+            log.AppendLine("  car body " + (body ? body.name : "-"));
         }
         if (e != null && e.carLights != null) e.carLights.SetActive(lights);
         foreach (TrailRenderer tr in car.GetComponentsInChildren<TrailRenderer>(true)) { tr.Clear(); tr.emitting = false; tr.enabled = false; }
@@ -874,7 +1084,7 @@ public static class StagedShots
             AnimationClip[] clips = a.runtimeAnimatorController.animationClips;
             AnimationClip pick = clips[0];
             foreach (AnimationClip c in clips)
-                if (c.name.Contains("Throw") || c.name.Contains("Punch") || c.name.Contains("Shooting") || c.name.Contains("AtmSmash") || c.name.Contains("Smash")) { pick = c; break; }
+                if (c.name.Contains("Throw") || c.name.Contains("Punch") || c.name.Contains("Shooting") || c.name.Contains("AtmSmash") || c.name.Contains("Smash") || c.name.Contains("Spray")) { pick = c; break; }
             poses.Add((a.gameObject, pick, t * pick.length));
             log.AppendLine($"  {a.name} pose {pick.name} at {who.position}");
         }
