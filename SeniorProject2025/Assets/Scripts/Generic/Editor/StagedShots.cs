@@ -71,7 +71,7 @@ public static class StagedShots
             return;
         }
         log = new StringBuilder();
-        var shots = new System.Action<int>[] { Shot0, Shot1, Shot2, Shot3, Shot4, Shot5, Shot6, Shot7, Shot8, Shot9, Shot10, Shot11, Shot12, Shot13 };
+        var shots = new System.Action<int>[] { Shot0, Shot1, Shot2, Shot3, Shot4, Shot5, Shot6, Shot7, Shot8, Shot9, Shot10, Shot11, Shot12, Shot13, Shot14, Shot15, Shot16 };
         try { Shot0(99); } catch { }
         Clear();
         for (int i = 0; i < shots.Length; i++)
@@ -155,6 +155,78 @@ public static class StagedShots
         Officer(c - side * 1.6f - s * 0.5f, -s, "HumanIdle_FBX", 0.5f, 5, false);
         Night();
         Render(n, Up(c - s * 8f - side * 2.5f, 1.0f), Up(c + s * 1f, 1.6f), 44f);
+    }
+
+    // ------------------------------------------------------------------ Steam cover: orcs fighting officers
+
+    // Two melee orcs and a ranged orc mid-fight with three officers on a Hannara street, golden hour,
+    // a cruiser with its lights on behind the officers. Subjects centred, heads in the upper part.
+    private static void CoverScene()
+    {
+        Crime(spawner.armedRobberyPrefab, P(-43f, 4.4f), 0.45f, D(1f, 0f));
+        KeepOrcs(2, 1);
+        Officer(P(-36.6f, 3.3f), D(-1f, 0.1f), "HumanShooting1h_FBX", 0.25f, 0, true);
+        Officer(P(-36.0f, 5.5f), D(-1f, -0.05f), "HumanShooting1h_FBX", 0.5f, 3, true);
+        Officer(P(-37.3f, 6.9f), D(-1f, -0.35f), "HumanRun_FBX", 0.35f, 5, false);
+        Car(P(-31f, 4.0f), D(-1f, 0.3f), true);
+        Car(P(-32.5f, 9.2f), D(-0.6f, -1f), true);
+        SetTime(0.71f);
+        Dusk();
+    }
+
+    // Golden-hour stills with the night extras: street lamps, headlights and light-bar glow, bloom,
+    // but the daylight fill kept
+    private static void Dusk()
+    {
+        Color sky = RenderSettings.ambientSkyColor, eq = RenderSettings.ambientEquatorColor, gr = RenderSettings.ambientGroundColor, amb = RenderSettings.ambientLight;
+        Night();
+        RenderSettings.ambientSkyColor = sky; RenderSettings.ambientEquatorColor = eq; RenderSettings.ambientGroundColor = gr; RenderSettings.ambientLight = amb;
+    }
+
+    // Keep only this many melee and ranged orcs from the staged crime, pulled towards the officers
+    private static float RangedPose = 0.62f;
+
+    private static void KeepOrcs(int melee, int ranged)
+    {
+        GameObject crime = staged.Count > 0 ? staged[staged.Count - 1] : null;
+        if (crime == null) return;
+        int m = 0, r = 0;
+        foreach (Animator a in crime.GetComponentsInChildren<Animator>(true))
+        {
+            Transform who = a.transform.parent != crime.transform && a.transform.parent != null ? a.transform.parent : a.transform;
+            bool isRanged = who.GetComponentInChildren<RangedOrcEnemy>(true) != null || who.name.Contains("Ranged");
+            bool isMelee = !isRanged && (who.GetComponentInChildren<MeleeOrcEnemy>(true) != null || who.name.Contains("Melee"));
+            bool keep = isRanged ? r++ < ranged : isMelee && m++ < melee;
+            if (!keep) { who.gameObject.SetActive(false); continue; }
+            // close the gap: melee orcs right up on the officers, the thrower a little back
+            Vector3 p = who.position;
+            p.x = isRanged ? -41.0f : (m == 1 ? -39.3f : -39.9f);
+            p.z = isRanged ? 4.9f : (m == 1 ? 3.6f : 6.0f);
+            p.y = Ground(p);
+            who.position = p;
+            log.AppendLine($"  kept {who.name} at {p}");
+            if (isRanged) // wound up with the boulder overhead, not stooping for it
+                for (int i = 0; i < poses.Count; i++)
+                    if (poses[i].go == a.gameObject) poses[i] = (a.gameObject, poses[i].clip, RangedPose * poses[i].clip.length);
+        }
+    }
+
+    private static void Shot14(int n) // side-on, low: orcs left, officers right, cruisers behind
+    {
+        CoverScene();
+        Render(n, Up(P(-38.6f, -2.6f), 0.95f), Up(P(-38.6f, 5f), 0.8f), 40f);
+    }
+
+    private static void Shot15(int n) // three-quarter from the orcs' side, towards the officers and lights
+    {
+        CoverScene();
+        Render(n, Up(P(-45.2f, 0.2f), 0.75f), Up(P(-38.2f, 5f), 0.85f), 40f);
+    }
+
+    private static void Shot16(int n) // three-quarter from the officers' side, over the cruiser's nose
+    {
+        CoverScene();
+        Render(n, Up(P(-33.2f, 1.6f), 1.45f), Up(P(-40.6f, 5.1f), 0.95f), 42f);
     }
 
     // Horizontal direction from the scene toward the sun
@@ -562,7 +634,7 @@ public static class StagedShots
             AnimationClip[] clips = a.runtimeAnimatorController.animationClips;
             AnimationClip pick = clips[0];
             foreach (AnimationClip c in clips)
-                if (c.name.Contains("Throw") || c.name.Contains("Punch") || c.name.Contains("Shooting") || c.name.Contains("AtmSmash")) { pick = c; break; }
+                if (c.name.Contains("Throw") || c.name.Contains("Punch") || c.name.Contains("Shooting") || c.name.Contains("AtmSmash") || c.name.Contains("Smash")) { pick = c; break; }
             poses.Add((a.gameObject, pick, t * pick.length));
             log.AppendLine($"  {a.name} pose {pick.name} at {who.position}");
         }
