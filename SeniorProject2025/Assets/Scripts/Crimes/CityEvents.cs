@@ -76,6 +76,15 @@ public static class CityEvents
     /// <summary>Called every frame by the city's CrimeSpawner (so it only runs in the city).</summary>
     public static void Tick(CrimeSpawner spawner, float dt)
     {
+        // The Final Stand: no city events until it's over (any running one ends, none starts)
+        if (StationSiege.AnyActive)
+        {
+            if (Active)
+                Set(Kind.None, 0f, broadcast: true);
+            if (nextEventIn < GapMin)
+                nextEventIn = GapMin; // a calm while after it, too
+            return;
+        }
         if (Active)
         {
             SecondsLeft -= dt;

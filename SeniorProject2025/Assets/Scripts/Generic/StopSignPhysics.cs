@@ -39,7 +39,6 @@ public class StopSignPhysics : MonoBehaviour
                 if (Make(t))
                     count++;
             }
-        Debug.Log("[StopSignPhysics] " + count + " stop signs can be knocked over, " + gates + " gate pieces made solid");
     }
 
     // The gates (like the one outside the lone house in the corner of the map) were drawn with no

@@ -49,7 +49,6 @@ public class MinimapLabels : MonoBehaviour
             foreach (Transform child in t.transform)
                 icons.Add((child, child.localPosition, child.localScale));
         }
-        Debug.Log("[MinimapLabels] shrinking " + labels.Count + " map names on the minimap");
     }
 
     private void OnEnable()

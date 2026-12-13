@@ -20,7 +20,10 @@ public class StationSiege : MonoBehaviour
     public const string WonKey = "StationSiegeWon";
 
     public const float Duration = 600f;      // ten minutes
-    private const int Waves = 10;            // one a minute
+    private const int Waves = 10;            // the big ones, one a minute
+    private const int Reinforcements = 16;   // smaller waves sent in whenever the street runs dry
+    private const int ReinforcementSize = 8;
+    private const int RunningLow = 2;        // this few left: the next wave is already coming
     private const float FirstWaveDelay = 8f; // a moment to get ready
     private const float StartDistance = 35f; // walk up to the station to begin
     private const float CreditsReward = 10000f;
@@ -48,6 +51,9 @@ public class StationSiege : MonoBehaviour
     private float clock;
     private int sent;          // waves sent in so far
     private float nextWaveAt = FirstWaveDelay;
+    private readonly List<int> inPlay = new List<int>(); // the waves sent in so far
+    private int reinforced;
+    private float lastReinforcement = -10f;
     private bool over;
     private CrimeCompletion completion;
     private TextMeshProUGUI hud;
@@ -87,22 +93,22 @@ public class StationSiege : MonoBehaviour
         System.Random rng = new System.Random(seed);
         goodSpots.Clear();
 
-        for (int w = 0; w < Waves; w++)
+        for (int w = 0; w < Waves + Reinforcements; w++)
         {
             GameObject group = new GameObject("Wave" + (w + 1));
             group.transform.SetParent(root.transform, false);
             var list = new List<GameObject>();
-            int count = 5 + w + w / 3; // 5, 6, 7, 9, 10, 11, 13, 14, 15, 17
+            int count = w < Waves ? 5 + w + w / 3 : ReinforcementSize; // 5, 6, 7, 9, 10, 11, 13, 14, 15, 17, then 8s
             for (int i = 0; i < count; i++)
             {
                 List<GameObject> pool = pools[(i + w) % pools.Count];
                 GameObject source = pool[rng.Next(pool.Count)];
-                Vector3 p = Spot(station, w, rng);
+                Vector3 p = Spot(station, Mathf.Min(w, Waves - 1), rng);
                 GameObject enemy = Instantiate(source, p, Quaternion.LookRotation(Flat(station - p)), group.transform);
                 enemy.name = source.name + " (siege)";
                 MeleeHumanEnemy human = enemy.GetComponent<MeleeHumanEnemy>();
                 if (human != null) human.crimeScript = null; // belongs to no street fight
-                Toughen(enemy, w);
+                Toughen(enemy, Mathf.Min(w, Waves - 1));
                 enemy.SetActive(true);
                 list.Add(enemy);
             }
@@ -219,23 +225,36 @@ public class StationSiege : MonoBehaviour
             return;
         clock += Time.deltaTime;
 
-        // A new wave each minute (the first after a short breath)
-        if (sent < waves.Count && clock >= nextWaveAt)
+        // A big wave each minute (the first after a short breath)
+        if (sent < Waves && clock >= nextWaveAt)
         {
             Send(sent++);
-            nextWaveAt = clock + (Duration - FirstWaveDelay) / Waves;
+            nextWaveAt = FirstWaveDelay + sent * (Duration - FirstWaveDelay) / Waves;
         }
 
         int alive = 0;
-        for (int w = 0; w < sent; w++)
+        foreach (int w in inPlay)
             foreach (GameObject e in waves[w])
                 if (Alive(e)) alive++;
+
+        // Endless: the street never runs dry. Down to the last couple, reinforcements are on the way
+        if (sent > 0 && alive <= RunningLow && clock - lastReinforcement > 4f && clock < Duration - 5f)
+        {
+            lastReinforcement = clock;
+            if (reinforced < Reinforcements)
+                Send(Waves + reinforced++);
+            else if (sent < Waves)
+            {
+                Send(sent++); // out of reinforcements: bring the next big wave forward
+                nextWaveAt = FirstWaveDelay + sent * (Duration - FirstWaveDelay) / Waves;
+            }
+        }
         UpdateMarkers();
 
         float left = Mathf.Max(0f, Duration - clock);
         if (hud != null)
             hud.text = "FINAL STAND   <b>" + Mathf.FloorToInt(left / 60f) + ":" + Mathf.FloorToInt(left % 60f).ToString("00") + "</b>\n<size=70%>WAVE "
-                       + Mathf.Max(1, sent) + " OF " + waves.Count + "   |   " + alive + " HOSTILE" + (alive == 1 ? "" : "S") + "</size>";
+                       + Mathf.Max(1, sent) + " OF " + Waves + "   |   " + alive + " HOSTILE" + (alive == 1 ? "" : "S") + "</size>";
 
         if (clock >= Duration)
         {
@@ -253,14 +272,19 @@ public class StationSiege : MonoBehaviour
     {
         if (w < 0 || w >= waves.Count || waves[w].Count == 0)
             return;
+        if (inPlay.Contains(w))
+            return;
+        inPlay.Add(w);
         waves[w][0].transform.parent.gameObject.SetActive(true);
         if (!CrimeNet.IsClient) // the host (or single player) sends them at you; the sync covers teammates
             foreach (GameObject e in waves[w])
                 if (Alive(e))
                     e.SendMessage("BecomeHostile", SendMessageOptions.DontRequireReceiver);
         MarkWave(w);
-        if (w > 0)
-            MultiplayerToast.Show(w + 1 == waves.Count ? "FINAL WAVE! Hold the line!" : "Wave " + (w + 1) + " of " + waves.Count + " incoming!");
+        if (w >= Waves)
+            MultiplayerToast.Show("Reinforcements incoming!");
+        else if (w > 0)
+            MultiplayerToast.Show(w + 1 == Waves ? "FINAL WAVE! Hold the line!" : "Wave " + (w + 1) + " of " + Waves + " incoming!");
     }
 
     // ---------------------------------------------------------------- Markers

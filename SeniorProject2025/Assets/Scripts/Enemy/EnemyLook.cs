@@ -244,7 +244,6 @@ public class EnemyLook : MonoBehaviour
         float size = 0.094f * (headH - foot);
         if (size <= 0.01f)
         {
-            Debug.Log("[EnemyLook] no eyes for " + name + ": head size " + size);
             return;
         }
 
@@ -276,7 +275,6 @@ public class EnemyLook : MonoBehaviour
             float best = reach - hit; // how far in front of the head the face is
             if (hit == float.MaxValue || best <= 0f)
             {
-                Debug.Log("[EnemyLook] no face found in front of " + name + "'s head");
                 continue;
             }
             Vector3 at = centre + up * (eyeH - headH) + fwd * (best - radius * 0.35f);

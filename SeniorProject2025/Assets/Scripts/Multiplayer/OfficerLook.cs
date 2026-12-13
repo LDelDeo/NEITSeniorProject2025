@@ -159,7 +159,6 @@ public class OfficerLookApplier : MonoBehaviour
         if (found != null)
         {
             loggedClothes = true; // once: what became the shirt and the pants
-            Debug.Log("Officer clothes (skin is part " + skinSlot + "):" + (found.Length > 0 ? found.ToString() : " couldn't read the model"));
         }
         if (clothes != null && (clothes.shirts.Count > 0 || clothes.pants.Count > 0))
         {

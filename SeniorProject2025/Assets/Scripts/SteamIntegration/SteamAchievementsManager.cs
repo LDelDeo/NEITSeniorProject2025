@@ -67,7 +67,6 @@ public class SteamAchievementsManager : MonoBehaviour
 
         unlockedThisSession.Add(achievementID);
         SteamUserStats.StoreStats();
-        Debug.Log("Achievement unlocked: " + achievementID);
 
         if (achievementID != MetaAchievement)
             CheckForMetaAchievement();

@@ -134,7 +134,7 @@ public class NPCRespawner : MonoBehaviour
                 int at = 1 + (i + extra * 2) % (src.spots.Count - 1);
                 // A different person (another route's model) on this route: copies of the route's own walker
                 // looked like twins walking side by side
-                GameObject look = OtherModel(i + extra * 7 + 1, src.template, originals);
+                GameObject look = OtherModel(i + extra * 7 + 1, src.template, originals, Districts.Of(src.spots[0]));
                 GameObject tpl = Instantiate(look, src.spots[0], src.rotation, templates);
                 tpl.name = look.name + " (extra)";
                 NPCWaypoints own = src.template.GetComponent<NPCWaypoints>(), copied = tpl.GetComponent<NPCWaypoints>();
@@ -154,17 +154,36 @@ public class NPCRespawner : MonoBehaviour
             }
     }
 
-    // The first walker template from position 'from' on whose body is a different model than 'not'
-    private GameObject OtherModel(int from, GameObject not, int originals)
+    // Who lives where: Hannara humans, DelDedria humans and orcs, Morgatelis elves, Colezaria orcs
+    private static bool Belongs(GameObject t, int district)
+    {
+        string n = t.name;
+        bool orc = n.Contains("Orc"), elf = n.Contains("Elf"), human = !orc && !elf;
+        switch (district)
+        {
+            case Districts.Hannara: return human;
+            case 1: return human || orc;   // DelDedria
+            case 2: return elf;              // Morgatelis
+            default: return orc;             // Colezaria
+        }
+    }
+
+    // Another walker template (from position 'from' on) that belongs in this district: a different
+    // body than 'not' if there is one, else another person of the same kind (their colours differ)
+    private GameObject OtherModel(int from, GameObject not, int originals, int district)
     {
         Mesh mine = BodyMesh(not);
+        GameObject same = null;
         for (int k = 0; k < originals; k++)
         {
             GameObject t = walkers[(from + k) % originals].template;
-            if (t != null && t != not && BodyMesh(t) != mine && t.GetComponent<NPCWaypoints>() != null)
+            if (t == null || t == not || t.GetComponent<NPCWaypoints>() == null || !Belongs(t, district))
+                continue;
+            if (BodyMesh(t) != mine)
                 return t;
+            if (same == null) same = t;
         }
-        return not;
+        return same != null ? same : not;
     }
 
     private static Mesh BodyMesh(GameObject g)

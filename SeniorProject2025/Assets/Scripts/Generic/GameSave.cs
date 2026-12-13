@@ -87,7 +87,6 @@ public static class GameSave
         loaded = false;
         PlayerPrefs.SetInt(EpochKey, SaveEpoch);
         PlayerPrefs.Save();
-        Debug.Log("[GameSave] new save epoch " + SaveEpoch + ": old progress cleared");
     }
 
     private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)

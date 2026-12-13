@@ -669,6 +669,39 @@ public class PoliceBotCar : MonoBehaviour
             transform.position = p;
     }
 
+    // The officers' cars are solid (they used to be ghosts you walked and drove through): driven along
+    // the road by script, so kinematic, with its body colliders on and no wheel physics
+    private static void Solid(GameObject car)
+    {
+        foreach (Rigidbody rb in car.GetComponentsInChildren<Rigidbody>(true))
+        {
+            rb.isKinematic = true;
+        }
+        foreach (Collider c in car.GetComponentsInChildren<Collider>(true))
+            c.enabled = !(c is WheelCollider);
+        if (car.GetComponentInChildren<Rigidbody>(true) == null)
+        {
+            Rigidbody body = car.AddComponent<Rigidbody>();
+            body.isKinematic = true;
+        }
+        if (car.GetComponentInChildren<Collider>() == null)
+        {
+            // no collider of its own: a box around the body
+            Bounds b = new Bounds(car.transform.position, Vector3.zero);
+            bool any = false;
+            foreach (MeshRenderer r in car.GetComponentsInChildren<MeshRenderer>())
+            {
+                if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
+            }
+            if (any)
+            {
+                BoxCollider box = car.AddComponent<BoxCollider>();
+                box.center = car.transform.InverseTransformPoint(b.center);
+                box.size = b.size;
+            }
+        }
+    }
+
     private static GameObject BuildCar()
     {
         // Your own cop car (standard paint), light bar on and siren going
@@ -676,8 +709,7 @@ public class PoliceBotCar : MonoBehaviour
         if (copCar != null)
         {
             GameObject cop = copCar.gameObject;
-            foreach (Collider c in cop.GetComponentsInChildren<Collider>(true))
-                c.enabled = false; // a ghost on the roads: it never bumps into traffic or you
+            Solid(cop); // you can't walk or drive through it
             foreach (Light l in cop.GetComponentsInChildren<Light>(true))
                 l.shadows = LightShadows.None;
             AudioClip siren = LocalPlayer.Car != null ? LocalPlayer.Car.siren : null;
@@ -718,11 +750,7 @@ public class PoliceBotCar : MonoBehaviour
             car = GameObject.CreatePrimitive(PrimitiveType.Cube);
 
         car.name = "PoliceOfficerCar";
-        // A ghost on the roads: it never bumps into traffic or you
-        foreach (Collider c in car.GetComponentsInChildren<Collider>(true))
-            c.enabled = false;
-        foreach (Rigidbody rb in car.GetComponentsInChildren<Rigidbody>(true))
-            rb.isKinematic = true;
+        Solid(car);
 
         if (paint == null)
         {
@@ -906,6 +934,7 @@ public class PoliceBotCar : MonoBehaviour
         foreach (RaycastHit h in hits)
         {
             if (h.rigidbody != null && !h.rigidbody.isKinematic) continue;
+            if (h.collider.GetComponentInParent<PoliceBotCar>() != null) continue; // not on its own car's roof
             if (h.distance < best) { best = h.distance; spot.y = h.point.y; }
         }
         officer.transform.SetPositionAndRotation(spot, Quaternion.Euler(0f, yaw, 0f));

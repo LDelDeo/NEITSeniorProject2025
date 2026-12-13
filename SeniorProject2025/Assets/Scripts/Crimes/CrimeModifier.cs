@@ -32,6 +32,8 @@ public class CrimeModifier : MonoBehaviour
     {
         if (crime == null)
             return;
+        if (key == StationSiege.Key)
+            return; // the Final Stand is hard enough as it is: no twists
         var rng = new System.Random(seed);
         bool pursuit = key == PursuitCrime.Key;
         bool fight = !pursuit && tier >= 2; // crimes with suspects to put down

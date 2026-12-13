@@ -105,10 +105,6 @@ public class BodyFit : MonoBehaviour
         Vector3 centre = new Vector3((hipP.x + headP.x) * 0.5f, (top + bottom) * 0.5f, (hipP.z + headP.z) * 0.5f);
 
         string kind = name.Replace("(Clone)", "").Trim();
-        if (logged.Add(kind))
-            Debug.Log("BodyFit " + kind + ": hit capsule centre " + capsule.center.ToString("F2") + " -> " + centre.ToString("F2")
-                      + ", height " + capsule.height.ToString("F2") + " -> " + height.ToString("F2")
-                      + ", radius " + capsule.radius.ToString("F2") + " -> " + radius.ToString("F2"));
 
         FindLimbs(anim, height);
 

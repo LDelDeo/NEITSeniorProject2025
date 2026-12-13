@@ -47,10 +47,8 @@ public class MenuFlyover : MonoBehaviour
             foreach (Camera c in FindObjectsByType<Camera>(FindObjectsSortMode.None))
                 if (c.isActiveAndEnabled && c.targetTexture == null && (cam == null || c.depth > cam.depth))
                     cam = c;
-        Debug.Log("[MenuFlyover] camera " + (cam != null ? cam.name : "none"));
         if (cam == null || !MeasureCity())
         {
-            Debug.Log("[MenuFlyover] off: no camera or city");
             Destroy(gameObject);
             return;
         }
@@ -60,7 +58,6 @@ public class MenuFlyover : MonoBehaviour
         // Start the loop at the point nearest the old shot, so the move out is short
         Vector3 d = startPos - centre;
         angle0 = Mathf.Atan2(d.z, d.x);
-        Debug.Log($"[MenuFlyover] loop around {centre}, radius {radius:0}");
         // The menu scene's occlusion data was baked for the old street-level shot: from up high it
         // hid most of the city
         cam.useOcclusionCulling = false;
@@ -93,7 +90,6 @@ public class MenuFlyover : MonoBehaviour
         foreach (Bounds piece in all)
             if (piece.max.y > ground + HeightAboveCity - 22f)
                 towers.Add(piece);
-        Debug.Log("[MenuFlyover] " + towers.Count + " tall pieces to fly over");
         centre = new Vector3(b.center.x, ground, b.center.z);
         radius = Mathf.Clamp(0.35f * Mathf.Max(b.size.x, b.size.z), 60f, 400f);
         return true;

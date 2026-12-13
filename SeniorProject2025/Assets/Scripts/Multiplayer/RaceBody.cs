@@ -215,7 +215,6 @@ public class RaceBody : MonoBehaviour
                 FindClothes(r, mats); // mesh not readable: whole parts only
         }
         // So a wrong guess can be fixed: which part of the model got the shirt and pants colours
-        Debug.Log("RaceBody " + race + " clothes:" + (log.Length > 0 ? log.ToString() : " none found") + "\n  skin: " + skinSlots.Count + " material(s)");
 
         // Hide the officer's body (not the gun, baton or shield) but keep it animating
         foreach (SkinnedMeshRenderer r in officer.GetComponentsInChildren<SkinnedMeshRenderer>(true))
@@ -334,14 +333,11 @@ public class RaceBody : MonoBehaviour
         }
         if (LooksLikeTPose(root))
         {
-            Debug.Log("RaceBody: " + root.name + " set to the reference T-pose");
             return;
         }
         foreach (var (t, rot) in saved)
             t.localRotation = rot;
         StraightenLimbs(root);
-        Debug.Log("RaceBody: " + root.name + " limbs straightened into a T-pose (reference pose didn't fit: "
-                  + (LooksLikeTPose(root) ? "now ok" : "still off") + ")");
     }
 
     private static bool LooksLikeTPose(Transform root)
