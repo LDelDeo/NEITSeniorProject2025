@@ -58,7 +58,7 @@ public class ObjectivesList : MonoBehaviour
         AttachObjective(objectiveAR, "crimeFive");
         AttachObjective(objectiveBP, "crimeSix");
         ShowExtra(ref objectivePursuit, objectiveV, "Reckless Driving", PursuitCrime.AnyActive);
-        ShowExtra(ref objectiveHeist, objectiveAR, "Casino Heist", CasinoHeist.AnyActive, "Tier IV");
+        ShowExtra(ref objectiveHeist, objectiveAR, CasinoHeist.Current != null ? CasinoHeist.Current.Title : "Casino Heist", CasinoHeist.AnyActive, "Tier IV");
         Layout();
     }
 
@@ -150,6 +150,14 @@ public class ObjectivesList : MonoBehaviour
             TMP_Text tierText = tierLine != null ? tierLine.GetComponent<TMP_Text>() : null;
             if (tierText != null && tierName != null)
                 tierText.text = tierName;
+        }
+        else if (active)
+        {
+            // The same entry serves both tier 4s (casino heist, bank robbery): keep its name current
+            Transform crimeLine = entry.transform.Find("Crime");
+            TMP_Text crimeText = crimeLine != null ? crimeLine.GetComponent<TMP_Text>() : null;
+            if (crimeText != null && crimeText.text != name)
+                crimeText.text = name;
         }
         if (entry.activeSelf != active)
             entry.SetActive(active);

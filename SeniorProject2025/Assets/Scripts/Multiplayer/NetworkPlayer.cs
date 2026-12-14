@@ -369,6 +369,7 @@ public partial class NetworkPlayer : NetworkBehaviour
         Transform rig = LocalPlayer.Transform;
         SetIfChanged(InCity, rig != null);
         SetIfChanged(InShop, OnlineOverlay.IsOpen); // in a shop or casino game: still visible, but can't be hurt
+        SetIfChanged(IsDev, DevTag.On);
         if (rig == null)
             return;
 

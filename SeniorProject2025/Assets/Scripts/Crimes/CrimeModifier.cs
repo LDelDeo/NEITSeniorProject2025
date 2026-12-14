@@ -57,7 +57,7 @@ public class CrimeModifier : MonoBehaviour
             m = crime.AddComponent<CrimeModifier>();
         m.kind = k;
         m.tier = tier;
-        m.timeLimit = pursuit ? 100f : key == CasinoHeist.Key ? 300f : tier <= 1 ? 80f : tier == 2 ? 120f : 160f;
+        m.timeLimit = pursuit ? 100f : CasinoHeist.IsKey(key) ? 300f : tier <= 1 ? 80f : tier == 2 ? 120f : 160f;
     }
 
     public static CrimeModifier Of(GameObject crime) => crime != null ? crime.GetComponent<CrimeModifier>() : null;

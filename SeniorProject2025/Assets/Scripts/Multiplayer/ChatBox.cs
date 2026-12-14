@@ -34,7 +34,7 @@ public class ChatBox : MonoBehaviour
     private int openedFrame;
     private bool openedWithT;
 
-    private class Line { public TextMeshProUGUI text; public float time; }
+    private class Line { public TextMeshProUGUI text; public float time; public string devTemplate; public bool devRed; }
     private readonly List<Line> lines = new List<Line>();
 
     public static void Ensure()
@@ -189,7 +189,18 @@ public class ChatBox : MonoBehaviour
             return;
         string name = from != null ? from.DisplayName : "?";
         string color = from != null ? ColorUtility.ToHtmlStringRGB(from.SlotColor) : "FFFFFF";
-        instance.AddLine("<color=#" + color + "><b>" + Clean(name) + "</b></color>: " + message);
+        string line = "<color=#" + color + "><b>" + Clean(name) + "</b></color>: " + message;
+        if (from != null && from.IsDev.Value)
+        {
+            // The [DEV] tag flashes: keep the line with a gap for it, filled in as it changes colour
+            string template = "{DEV} " + line.Replace("{DEV}", "");
+            instance.AddLine(template.Replace("{DEV}", DevTag.Now));
+            Line added = instance.lines[instance.lines.Count - 1];
+            added.devTemplate = template;
+            added.devRed = DevTag.RedNow;
+        }
+        else
+            instance.AddLine(line);
     }
 
     private static readonly string DeptColor = "4FA3FF";
@@ -253,6 +264,11 @@ public class ChatBox : MonoBehaviour
         {
             float age = now - line.time;
             float alpha = typing ? 1f : Mathf.Clamp01((LineSeconds - age) / FadeSeconds);
+            if (line.devTemplate != null && line.devRed != DevTag.RedNow && alpha > 0f)
+            {
+                line.devRed = DevTag.RedNow;
+                line.text.text = line.devTemplate.Replace("{DEV}", DevTag.Text(line.devRed));
+            }
             if (!Mathf.Approximately(line.text.alpha, alpha))
                 line.text.alpha = alpha;
         }

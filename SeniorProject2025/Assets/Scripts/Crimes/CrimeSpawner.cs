@@ -114,15 +114,16 @@ public class CrimeSpawner : MonoBehaviour
         Districts.Tick(Time.deltaTime);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         // Testing: F6 starts the next city event now
-        // F7 starts a casino heist, F8 a pursuit (ignoring level)
+        // F7 starts a casino heist (Shift+F7 the bank robbery), F8 a pursuit (ignoring level)
         var keys = UnityEngine.InputSystem.Keyboard.current;
         if (keys != null && keys.f6Key.wasPressedThisFrame)
             CityEvents.StartNextNow();
         if (keys != null && keys.f7Key.wasPressedThisFrame && !CasinoHeist.AnyActive)
         {
             int seed = Random.Range(1, int.MaxValue);
-            GameObject heist = CasinoHeist.Build(seed, this);
-            if (heist != null) CrimeNet.HostSpawned(heist, CasinoHeist.Key, seed);
+            bool bankJob = keys.leftShiftKey.isPressed || keys.rightShiftKey.isPressed;
+            GameObject heist = CasinoHeist.Build(seed, this, bankJob);
+            if (heist != null) CrimeNet.HostSpawned(heist, bankJob ? CasinoHeist.BankKey : CasinoHeist.Key, seed);
         }
         if (keys != null && keys.f8Key.wasPressedThisFrame && !PursuitCrime.AnyActive)
         {
@@ -253,6 +254,9 @@ public class CrimeSpawner : MonoBehaviour
                 // Tier 4: a rare casino heist for the whole team
                 if (UnlockedLevel() >= CasinoHeist.RequiredLevel && !CasinoHeist.AnyActive && Districts.IsUnlocked(Districts.Morgatelis) && Random.value < 0.35f)
                     candidates.Add(new CrimeOption { key = CasinoHeist.Key });
+                // ...or the bank in DelDedria (one tier 4 at a time)
+                if (UnlockedLevel() >= CasinoHeist.RequiredLevel && !CasinoHeist.AnyActive && Districts.IsUnlocked(Districts.DelDedria) && Random.value < 0.35f)
+                    candidates.Add(new CrimeOption { key = CasinoHeist.BankKey });
                 break;
         }
 
@@ -270,10 +274,10 @@ public class CrimeSpawner : MonoBehaviour
             if (crime == null)
                 return false;
         }
-        else if (chosen.key == CasinoHeist.Key)
+        else if (CasinoHeist.IsKey(chosen.key))
         {
             location = Random.Range(1, int.MaxValue); // the seed that places the orcs
-            crime = CasinoHeist.Build(location, this);
+            crime = CasinoHeist.Build(location, this, chosen.key == CasinoHeist.BankKey);
             if (crime == null)
                 return false;
         }
@@ -282,9 +286,9 @@ public class CrimeSpawner : MonoBehaviour
             location = PickLocation(chosen, tier);
             crime = Instantiate(chosen.prefab, chosen.locations[location].transform.position, Quaternion.identity);
         }
-        CrimeModifier.Roll(crime, chosen.key, chosen.key == CasinoHeist.Key ? 4 : tier, Random.Range(1, int.MaxValue));
+        CrimeModifier.Roll(crime, chosen.key, CasinoHeist.IsKey(chosen.key) ? 4 : tier, Random.Range(1, int.MaxValue));
         CrimeNet.HostSpawned(crime, chosen.key, location); // online: teammates get the same crime
-        Districts.Track(crime, chosen.key == CasinoHeist.Key ? 4 : tier); // the heist is tier 4
+        Districts.Track(crime, CasinoHeist.IsKey(chosen.key) ? 4 : tier); // the heist is tier 4
 
         if (playSound && crimeSpawnerAudioSource != null)
             crimeSpawnerAudioSource.PlayOneShot(spawnCrimeSound, 1.5f);
@@ -387,7 +391,7 @@ public class CrimeSpawner : MonoBehaviour
         {
             case "IllegalParking": case "Graffiti": return 1;
             case "ArmedRobbery": case "BombPlant": return 3;
-            case CasinoHeist.Key: return 4;
+            case CasinoHeist.Key: case CasinoHeist.BankKey: return 4;
             default: return 2;
         }
     }
@@ -404,7 +408,7 @@ public class CrimeSpawner : MonoBehaviour
             case "ArmedRobbery": return 6;
             case "BombPlant": return 7;
             case PursuitCrime.Key: return PursuitCrime.RequiredLevel;
-            case CasinoHeist.Key: return CasinoHeist.RequiredLevel;
+            case CasinoHeist.Key: case CasinoHeist.BankKey: return CasinoHeist.RequiredLevel;
             default: return 1;
         }
     }
@@ -424,7 +428,8 @@ public class CrimeSpawner : MonoBehaviour
             case "ArmedRobbery": prefab = armedRobberyPrefab; locations = armedRobberyLocations; break;
             case "BombPlant": prefab = bombPlantPrefab; locations = bombPlantLocations; break;
             case CasinoHeist.Key:
-                GameObject heist = CasinoHeist.Build(location, this);
+            case CasinoHeist.BankKey:
+                GameObject heist = CasinoHeist.Build(location, this, key == CasinoHeist.BankKey);
                 if (heist != null && crimeSpawnerAudioSource != null && spawnCrimeSound != null)
                     crimeSpawnerAudioSource.PlayOneShot(spawnCrimeSound, 1.5f);
                 return heist;

@@ -10,10 +10,15 @@ using UnityEngine.AI;
 /// No prefab: the orcs are copies of the armed robbery's orcs, placed around the casino. Every
 /// wave is built at the start (hidden), so online the host's enemy sync covers all of them; each
 /// machine sends the next wave in when it sees the last one die.
+///
+/// The bank robbery (also tier 4, level 10, once DelDedria is open) is the same thing at the bank in
+/// DelDedria: the crew gathers in the lot out front, round the armoured truck, never inside a building.
+/// Only one tier 4 runs at a time.
 /// </summary>
 public class CasinoHeist : MonoBehaviour
 {
     public const string Key = "CasinoHeist";
+    public const string BankKey = "BankHeist";
     public const int RequiredLevel = 10;
 
     private static readonly int[,] WaveMakeup = { { 3, 1 }, { 3, 3 }, { 4, 4 } }; // melee, ranged
@@ -24,6 +29,11 @@ public class CasinoHeist : MonoBehaviour
     private static readonly List<CasinoHeist> active = new List<CasinoHeist>();
     public static bool AnyActive => active.Count > 0;
     public static CasinoHeist Current => active.Count > 0 ? active[0] : null;
+
+    /// <summary>The bank robbery rather than the casino heist.</summary>
+    public bool IsBank { get; private set; }
+    public string Title => IsBank ? "Bank Robbery" : "Casino Heist";
+    public static bool IsKey(string key) => key == Key || key == BankKey;
 
     private readonly List<List<GameObject>> waves = new List<List<GameObject>>();
     private int wave;
@@ -156,10 +166,64 @@ public class CasinoHeist : MonoBehaviour
         return false;
     }
 
-    /// <summary>Builds the heist. The seed places the orcs the same way on every machine.</summary>
-    public static GameObject Build(int seed, CrimeSpawner spawner)
+    // ---------------------------------------------------------------- The bank (DelDedria)
+
+    /// <summary>The bank building in DelDedria (its walls), or null if this city has none.</summary>
+    public static Bounds? BankBuilding()
     {
-        Vector3? at = CasinoPosition();
+        foreach (Transform t in FindObjectsByType<Transform>(FindObjectsSortMode.None))
+        {
+            if (t.name != "Bank") continue;
+            Bounds b = default;
+            bool any = false;
+            foreach (Renderer r in t.GetComponentsInChildren<Renderer>())
+                if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
+            if (any && b.size.x > 8f && b.size.z > 8f && Districts.Of(b.center) == Districts.DelDedria)
+                return b;
+        }
+        return null;
+    }
+
+    // Which way the bank's doors face: towards its armoured truck, out front in the lot (north here)
+    private static Vector3 BankFront(Bounds bank)
+    {
+        Vector3? truck = BankTruck(bank.center);
+        Vector3 d = truck.HasValue ? truck.Value - bank.center : Vector3.forward;
+        return Mathf.Abs(d.x) > Mathf.Abs(d.z) ? new Vector3(Mathf.Sign(d.x), 0f, 0f) : new Vector3(0f, 0f, Mathf.Sign(d.z));
+    }
+
+    // A spot in the lot in front of the bank: past the steps, across the front, on the NavMesh with open
+    // sky, never inside the bank (the lot wraps round its sides too, but the front is where the truck is)
+    private static bool BankSpot(Bounds bank, Vector3 front, System.Random rng, out Vector3 spot)
+    {
+        Vector3 side = new Vector3(front.z, 0f, -front.x);
+        float halfDepth = Mathf.Abs(Vector3.Dot(bank.extents, front));
+        float halfWidth = Mathf.Abs(Vector3.Dot(bank.extents, side));
+        Bounds walls = bank;
+        walls.Expand(new Vector3(2f, 0f, 2f));
+        for (int tries = 0; tries < 20; tries++)
+        {
+            float across = ((float)rng.NextDouble() * 2f - 1f) * (halfWidth + 3f);
+            float outFront = halfDepth + 2.5f + (float)rng.NextDouble() * 6.5f;
+            Vector3 p = new Vector3(bank.center.x, bank.min.y + 1f, bank.center.z) + front * outFront + side * across;
+            if (!NavMesh.SamplePosition(p, out NavMeshHit hit, 2.5f, NavMesh.AllAreas)) continue;
+            Vector3 h = hit.position;
+            if (h.x > walls.min.x && h.x < walls.max.x && h.z > walls.min.z && h.z < walls.max.z) continue;
+            if (Physics.Raycast(h + Vector3.up * 2.2f, Vector3.up, 40f, ~0, QueryTriggerInteraction.Ignore)) continue;
+            spot = h;
+            return true;
+        }
+        spot = default;
+        return false;
+    }
+
+    /// <summary>Builds the heist (bank: the bank robbery). The seed places the orcs the same way on every machine.</summary>
+    public static GameObject Build(int seed, CrimeSpawner spawner, bool bank = false)
+    {
+        Bounds? bankWalls = bank ? BankBuilding() : null;
+        Vector3 bankFront = bankWalls.HasValue ? BankFront(bankWalls.Value) : Vector3.forward;
+        Vector3? at = !bank ? CasinoPosition()
+            : bankWalls.HasValue ? bankWalls.Value.center + bankFront * (Mathf.Abs(Vector3.Dot(bankWalls.Value.extents, bankFront)) + 5f) : (Vector3?)null;
         if (at == null || spawner == null || spawner.armedRobberyPrefab == null)
             return null;
 
@@ -171,13 +235,14 @@ public class CasinoHeist : MonoBehaviour
         if (melees.Count == 0 && rangeds.Count == 0)
             return null;
 
-        GameObject root = new GameObject("CasinoHeist");
-        root.transform.position = at.Value;
+        GameObject root = new GameObject(bank ? "BankHeist" : "CasinoHeist");
+        root.transform.position = new Vector3(at.Value.x, bank ? bankWalls.Value.min.y : at.Value.y, at.Value.z);
         CasinoHeist heist = root.AddComponent<CasinoHeist>();
+        heist.IsBank = bank;
         System.Random rng = new System.Random(seed);
-        Bounds building = CasinoFootprint();
-        Bounds? lot = ParkingLot(at.Value);
-        Vector3? truck = BankTruck(at.Value);
+        Bounds building = bank ? bankWalls.Value : CasinoFootprint();
+        Bounds? lot = bank ? null : ParkingLot(at.Value);
+        Vector3? truck = bank ? null : BankTruck(at.Value);
 
         for (int w = 0; w < WaveMakeup.GetLength(0); w++)
         {
@@ -190,7 +255,9 @@ public class CasinoHeist : MonoBehaviour
                 for (int i = 0; i < WaveMakeup[w, kind]; i++)
                 {
                     GameObject source = pool[(w * 3 + i) % pool.Count];
-                    Vector3 p = truck.HasValue && TruckSpot(truck.Value, rng, out Vector3 byTruck)
+                    Vector3 p = bank && BankSpot(building, bankFront, rng, out Vector3 byBank)
+                        ? byBank // in the lot out front of the bank
+                        : truck.HasValue && TruckSpot(truck.Value, rng, out Vector3 byTruck)
                         ? byTruck // around the bank truck in the lot
                         : lot.HasValue && LotSpot(lot.Value, rng, out Vector3 inLot)
                         ? inLot // elsewhere in the casino's parking lot
@@ -213,8 +280,8 @@ public class CasinoHeist : MonoBehaviour
         if (loop == null && spawner.vandalismPrefab != null)
             loop = spawner.vandalismPrefab.GetComponentInChildren<ColorLoop>(true);
         // Text until it gets its own icon, a bit bigger: it's a big one
-        MapLabel label = MapLabel.Create(transform, "HEIST", loop, 1.3f);
-        if (label != null)
+        MapLabel label = MapLabel.Create(transform, IsBank ? "BANK JOB" : "HEIST", loop, 1.3f);
+        if (label != null && !IsBank)
         {
             // The casino's own card icon sits right here: draw the text above it (nearer the map
             // camera, so the icon doesn't cover it) and just north of it, not underneath
@@ -245,7 +312,7 @@ public class CasinoHeist : MonoBehaviour
         {
             engaged = true;
             Engage(wave);
-            Announce("CASINO HEIST! Wave 1 of " + waves.Count);
+            Announce((IsBank ? "BANK ROBBERY! Wave 1 of " : "CASINO HEIST! Wave 1 of ") + waves.Count);
         }
 
         foreach (GameObject orc in waves[wave])

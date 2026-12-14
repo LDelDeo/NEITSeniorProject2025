@@ -28,6 +28,7 @@ public static class Progression
         new CrimeUnlock { key = "ArmedRobbery", name = "Armed Robbery", tier = 3 },
         new CrimeUnlock { key = "BombPlant", name = "Bomb Plant", tier = 3 },
         new CrimeUnlock { key = CasinoHeist.Key, name = "Casino Heist", tier = 4 },
+        new CrimeUnlock { key = CasinoHeist.BankKey, name = "Bank Robbery", tier = 4 },
     };
 
     public static int RankLevel(Ranks.Rank r) =>

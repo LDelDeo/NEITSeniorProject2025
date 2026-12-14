@@ -8,7 +8,7 @@ using UnityEngine.SceneManagement;
 /// <summary>
 /// Hidden testing console. Ctrl + Shift + F10 in the city opens it; it asks for a password first
 /// (only its SHA-256 hash is in the build). Type "help" for the commands: money, xp, level, cars,
-/// camos, shields, upgrades, station, clean, siege, heal, ammo. Unlocked until the game closes.
+/// camos, shields, upgrades, station, clean, siege, heal, ammo, dev. Unlocked until the game closes.
 /// </summary>
 public class DevConsole : MonoBehaviour
 {
@@ -170,7 +170,7 @@ public class DevConsole : MonoBehaviour
         {
             case "help":
                 Print("money [n]  xp [n]  level [n]  cars  camos  shields  upgrades  station [1-5]");
-                Print("clean (all districts cleaned up)  siege (start the Final Stand)  heal  ammo  clear  close");
+                Print("clean (all districts cleaned up)  siege (start the Final Stand)  heal  ammo  dev ([DEV] name tag)  clear  close");
                 break;
             case "money":
                 data.AddCredits(Num(a, 1, 10000));
@@ -223,6 +223,10 @@ public class DevConsole : MonoBehaviour
                 break;
             case "siege":
                 Print(StationSiege.DebugStart() ? "Final Stand started." : "Couldn't start it (already running, or no crime spawner).");
+                break;
+            case "dev":
+                DevTag.On = !DevTag.On;
+                Print(DevTag.On ? "[DEV] tag on: it flashes blue and red in front of your name and chat for everyone in the room." : "[DEV] tag off.");
                 break;
             case "heal":
                 if (stats != null) stats.health = stats.maxHealth;

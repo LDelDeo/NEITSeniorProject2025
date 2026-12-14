@@ -31,6 +31,18 @@ public class MainMenuStyle : MonoBehaviour
         new GameObject("MainMenuStyle").AddComponent<MainMenuStyle>();
     }
 
+    // The menu always has a free mouse. Players dropped back here when a room closed came in with it still
+    // locked and hidden (the city's first-person controls, or an overlay closing on the way out, caught it
+    // after the menu loaded), so they couldn't click anything
+    private void Update()
+    {
+        if (Cursor.lockState != CursorLockMode.None || !Cursor.visible)
+        {
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
+    }
+
     private IEnumerator Start()
     {
         // Let the co-op menu build its buttons first, then style everything in one go

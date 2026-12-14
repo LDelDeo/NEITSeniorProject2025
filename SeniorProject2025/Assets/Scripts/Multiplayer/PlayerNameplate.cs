@@ -153,7 +153,7 @@ public class PlayerNameplate : MonoBehaviour
         }
 
         // The level as a small grey tag in front of the name
-        string name = "<size=70%><color=#BBBBBB>LV " + player.Level.Value + "</color></size>  " + player.DisplayName;
+        string name = "<size=70%><color=#BBBBBB>LV " + player.Level.Value + "</color></size>  " + (player.IsDev.Value ? DevTag.Now + " " : "") + player.DisplayName;
         if (name != shownName)
         {
             shownName = name;

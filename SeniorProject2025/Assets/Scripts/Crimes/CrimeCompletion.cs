@@ -211,7 +211,7 @@ public class CrimeCompletion : MonoBehaviour
         if (crime != null)
         {
             if (crime.GetComponent<PursuitCrime>() != null) return "Reckless Driving";
-            if (crime.GetComponent<CasinoHeist>() != null) return "Casino Heist";
+            if (crime.GetComponent<CasinoHeist>() != null) return crime.GetComponent<CasinoHeist>().Title;
             if (crime.GetComponent<StationSiege>() != null) return "Final Stand";
             string n = CrimesHud.NameForTag(crime.tag);
             if (n != "a crime") return n;

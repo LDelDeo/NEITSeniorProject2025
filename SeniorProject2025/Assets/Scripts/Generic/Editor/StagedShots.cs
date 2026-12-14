@@ -98,7 +98,7 @@ public static class StagedShots
             return;
         }
         log = new StringBuilder();
-        var shots = new System.Action<int>[] { Shot0, Shot1, Shot2, Shot3, Shot4, Shot5, Shot6, Shot7, Shot8, Shot9, Shot10, Shot11, Shot12, Shot13, Shot14, Shot15, Shot16, Shot17, Shot18, Shot19, Shot20, Shot21, Shot22, Shot23, Shot24, Shot25, Shot26, Shot27, Shot28, Shot29, Shot30, Shot31, Shot32, Shot33, Shot34, Shot35, Shot36, Shot37, Shot38, Shot39, Shot40, Shot41, Shot42, Shot43 };
+        var shots = new System.Action<int>[] { Shot0, Shot1, Shot2, Shot3, Shot4, Shot5, Shot6, Shot7, Shot8, Shot9, Shot10, Shot11, Shot12, Shot13, Shot14, Shot15, Shot16, Shot17, Shot18, Shot19, Shot20, Shot21, Shot22, Shot23, Shot24, Shot25, Shot26, Shot27, Shot28, Shot29, Shot30, Shot31, Shot32, Shot33, Shot34, Shot35, Shot36, Shot37, Shot38, Shot39, Shot40, Shot41, Shot42, Shot43, Shot44, Shot45 };
         try { Shot0(99); } catch { }
         Clear();
         for (int i = 0; i < shots.Length; i++)
@@ -520,6 +520,26 @@ public static class StagedShots
         }
         SetTime(0.5f);
         Render(n, Up(c + new Vector3(0f, 0f, -6.5f), 1.2f), Up(c, 1.2f), 45f);
+    }
+
+    // Scout: the DelDedria bank and its lot, from the north, high
+    private static void Shot44(int n)
+    {
+        Vector3 c = P(164f, -72f);
+        SetTime(0.5f);
+        Render(n, Up(c + new Vector3(0f, 0f, 32f), 22f), Up(c, 0f), 60f);
+    }
+
+    // Check: the bank robbery's crew, every wave shown, in the lot out front
+    private static void Shot45(int n)
+    {
+        GameObject heist = CasinoHeist.Build(4242, spawner, true);
+        if (heist == null) { log.AppendLine("no bank heist"); return; }
+        staged.Add(heist);
+        foreach (Transform w in heist.transform) { w.gameObject.SetActive(true); foreach (Transform o in w) log.AppendLine("orc at " + o.position); }
+        Vector3 c = P(164f, -72f);
+        SetTime(0.5f);
+        Render(n, Up(c + new Vector3(0f, 0f, 32f), 22f), Up(c, 0f), 60f);
     }
 
     // Bomb plant on the casino steps at golden hour: orcs round the bomb, officers moving in from the street

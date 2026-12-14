@@ -49,6 +49,11 @@ public class EnemyLook : MonoBehaviour
             if (!r.gameObject.activeInHierarchy || r.sharedMesh == null)
                 continue;
             Material[] mats = r.materials; // our own copies
+            // The ranged orcs placed in the city have their skin slot (0) swapped for a plain colour (Red), so it
+            // wasn't seen as skin and took the shirt colour: on this model slot 0 is always the skin
+            bool ogre = r.sharedMesh.name.Contains("Ogre6");
+            if (ogre && mats.Length > 0 && mats[0] != null)
+                Tint(mats[0], orcSkin);
             foreach (Material m in mats)
                 if (m != null && IsSkin(m) && m.name.StartsWith("MorganOrcs"))
                     Tint(m, orcSkin);
@@ -78,7 +83,7 @@ public class EnemyLook : MonoBehaviour
                 for (int s = 0; s < list.Length; s++)
                 {
                     Material m = mats[Mathf.Min(layout.slots[s], mats.Length - 1)];
-                    if (layout.roles[s] == 0) { list[s] = m; continue; }
+                    if (layout.roles[s] == 0 || (ogre && layout.slots[s] == 0)) { list[s] = m; continue; }
                     if (!layout.copied[s]) { Tint(m, layout.roles[s] == 1 ? shirt : pants); list[s] = m; continue; }
                     Material made = new Material(m) { name = m.name + (layout.roles[s] == 1 ? " (shirt)" : " (pants)") };
                     Tint(made, layout.roles[s] == 1 ? shirt : pants);
@@ -89,7 +94,7 @@ public class EnemyLook : MonoBehaviour
                 r.sharedMaterials = list;
                 continue;
             }
-            ClothesSplitter.Result found = ClothesSplitter.Split(r, mats, i => mats[i] == null || IsSkin(mats[i]), null, transform);
+            ClothesSplitter.Result found = ClothesSplitter.Split(r, mats, i => mats[i] == null || IsSkin(mats[i]) || (ogre && i == 0), null, transform);
             splits[source] = Remember(found, mats, r.sharedMaterials, r.sharedMesh != source ? r.sharedMesh : null);
             if (found == null)
                 continue;

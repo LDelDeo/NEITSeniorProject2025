@@ -134,7 +134,7 @@ public class CrimesHud : MonoBehaviour
             if (p != null)
                 found.Add((p.gameObject, "Reckless Driving", 2));
         if (CasinoHeist.Current != null)
-            found.Add((CasinoHeist.Current.gameObject, "Casino Heist", 4));
+            found.Add((CasinoHeist.Current.gameObject, CasinoHeist.Current.Title, 4));
 
         // Gone: slide out
         foreach (Row r in rows)
