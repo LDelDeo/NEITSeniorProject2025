@@ -183,7 +183,7 @@ public class CarController : MonoBehaviour
 
     private void UpdateBoost()
     {
-        bool wants = !held && !ChatBox.IsTyping && verticalInput > 0.1f && !isBreaking && GameInput.Held(GameAction.Sprint);
+        bool wants = !held && !ChatBox.IsTyping && !DevConsole.BlocksKeys && verticalInput > 0.1f && !isBreaking && GameInput.Held(GameAction.Sprint);
         // Run the tank dry and it locks until it has refilled all the way
         if (boostFuel >= 1f)
             boostLocked = false;
@@ -295,7 +295,7 @@ public class CarController : MonoBehaviour
     private void GetInput()
     {
         held = HoldCars;
-        if (ChatBox.IsTyping || held)
+        if (ChatBox.IsTyping || DevConsole.BlocksKeys || held)
         {
             // Typing in the co-op chat: let go of the controls
             horizontalInput = 0f;

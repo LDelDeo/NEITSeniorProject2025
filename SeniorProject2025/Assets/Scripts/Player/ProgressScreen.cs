@@ -240,12 +240,15 @@ public class ProgressScreen : MonoBehaviour
     {
         Progression.CrimeUnlock[] list = (Progression.CrimeUnlock[])Progression.Crimes.Clone();
         System.Array.Sort(list, (a, b) => a.Level.CompareTo(b.Level));
+        // Rows shrink to fit the column as crimes are added (the bank robbery made ten, and the last one
+        // hung off the bottom)
+        float step = Mathf.Min(62f, 560f / list.Length), rowH = step - 7f;
         for (int i = 0; i < list.Length; i++)
         {
             Progression.CrimeUnlock c = list[i];
             bool have = level >= c.Level;
-            float y = -96f - i * 62f;
-            Image row = RuntimeUI.Panel("Crime" + i, col, new Vector2(0.5f, 1f), new Vector2(0f, y), new Vector2(500f, 54f),
+            float y = -69f - rowH * 0.5f - i * step;
+            Image row = RuntimeUI.Panel("Crime" + i, col, new Vector2(0.5f, 1f), new Vector2(0f, y), new Vector2(500f, rowH),
                 new Color(1f, 1f, 1f, have ? 0.07f : 0.03f));
             Color tc = CrimesHud.TierColor(c.tier);
             Image badge = RuntimeUI.Panel("Tier", row.transform, new Vector2(0f, 0.5f), new Vector2(34f, 0f), new Vector2(52f, 40f),

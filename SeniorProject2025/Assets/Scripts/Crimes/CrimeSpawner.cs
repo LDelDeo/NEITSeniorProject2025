@@ -413,6 +413,102 @@ public class CrimeSpawner : MonoBehaviour
         }
     }
 
+    // ---------------------------------------------------------------- Dev console
+
+    private static readonly (string key, string tag, string[] names)[] DebugCrimes =
+    {
+        ("IllegalParking", "crimeOne", new[] { "parking", "illegalparking" }),
+        ("Graffiti", "crimeTwo", new[] { "graffiti" }),
+        ("Vandalism", "crimeSeven", new[] { "vandalism" }),
+        ("StreetFight", "crimeThree", new[] { "fight", "streetfight", "assault" }),
+        ("DrugDeal", "crimeFour", new[] { "drugs", "drugdeal", "drug" }),
+        (PursuitCrime.Key, null, new[] { "pursuit", "reckless", "driving" }),
+        ("ArmedRobbery", "crimeFive", new[] { "robbery", "armedrobbery" }),
+        ("BombPlant", "crimeSix", new[] { "bomb", "bombplant" }),
+        (CasinoHeist.Key, null, new[] { "casino", "heist", "casinoheist" }),
+        (CasinoHeist.BankKey, null, new[] { "bank", "bankrobbery", "bankheist" }),
+    };
+
+    /// <summary>The names the dev console's "crime" command takes.</summary>
+    public static string DebugCrimeNames()
+    {
+        var names = new List<string>();
+        foreach (var c in DebugCrimes) names.Add(c.names[0]);
+        return string.Join("  ", names);
+    }
+
+    /// <summary>
+    /// Dev console: start this crime now, whatever your level or beat, at its spawn point nearest you.
+    /// Returns what happened, to print.
+    /// </summary>
+    public string DebugSpawn(string name)
+    {
+        name = name.ToLowerInvariant();
+        int found = -1;
+        for (int i = 0; i < DebugCrimes.Length && found < 0; i++)
+            if (System.Array.IndexOf(DebugCrimes[i].names, name) >= 0) found = i;
+        if (found < 0)
+            return "No crime called \"" + name + "\". Try: " + DebugCrimeNames();
+        if (CrimeNet.IsClient)
+            return "Only the host can start crimes.";
+        var (key, tag, _) = DebugCrimes[found];
+        int tier = TierOf(key);
+
+        int location;
+        GameObject crime;
+        if (key == PursuitCrime.Key)
+        {
+            if (PursuitCrime.AnyActive) return "A pursuit is already running.";
+            location = PursuitCrime.PickLocation();
+            crime = location >= 0 ? PursuitCrime.Build(location, this) : null;
+        }
+        else if (CasinoHeist.IsKey(key))
+        {
+            if (CasinoHeist.AnyActive) return "A tier 4 crime is already running.";
+            location = Random.Range(1, int.MaxValue);
+            crime = CasinoHeist.Build(location, this, key == CasinoHeist.BankKey);
+        }
+        else
+        {
+            if (isCrimeActive(tag)) return "That crime is already running.";
+            GameObject prefab = SpawnPrefab(key, out GameObject[] locations);
+            location = -1;
+            float best = float.MaxValue;
+            Vector3 me = LocalPlayer.Transform != null ? LocalPlayer.Transform.position : transform.position;
+            if (locations != null)
+                for (int i = 0; i < locations.Length; i++)
+                {
+                    if (locations[i] == null) continue;
+                    float d = (locations[i].transform.position - me).sqrMagnitude;
+                    if (d < best) { best = d; location = i; }
+                }
+            crime = prefab != null && location >= 0 ? Instantiate(prefab, locations[location].transform.position, Quaternion.identity) : null;
+        }
+        if (crime == null)
+            return "Couldn't place that crime here.";
+        CrimeModifier.Roll(crime, key, tier, Random.Range(1, int.MaxValue));
+        CrimeNet.HostSpawned(crime, key, location);
+        Districts.Track(crime, tier);
+        if (crimeSpawnerAudioSource != null && spawnCrimeSound != null)
+            crimeSpawnerAudioSource.PlayOneShot(spawnCrimeSound, 1.5f);
+        return "Started " + DebugCrimes[found].names[0] + " in " + Districts.Names[Districts.Of(crime.transform.position)] + ".";
+    }
+
+    private GameObject SpawnPrefab(string key, out GameObject[] locations)
+    {
+        switch (key)
+        {
+            case "IllegalParking": locations = illegalParkedCarLocations; return illegalParkedCarPrefab;
+            case "Graffiti": locations = graffitiLocations; return graffitiPrefab;
+            case "Vandalism": locations = vandalismLocations; return vandalismPrefab;
+            case "StreetFight": locations = streetFightLocations; return streetFightPrefab;
+            case "DrugDeal": locations = drugDealLocations; return drugDealPrefab;
+            case "ArmedRobbery": locations = armedRobberyLocations; return armedRobberyPrefab;
+            case "BombPlant": locations = bombPlantLocations; return bombPlantPrefab;
+            default: locations = null; return null;
+        }
+    }
+
     /// <summary>Online teammate: build the crime the host spawned, at the same spot.</summary>
     public GameObject SpawnFromNetwork(string key, int location)
     {

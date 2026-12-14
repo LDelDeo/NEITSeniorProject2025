@@ -24,7 +24,7 @@ public class ChatBox : MonoBehaviour
     public static bool IsTyping => instance != null && instance.typing;
 
     /// <summary>Other key shortcuts should ignore keys now (typing, or the key that just closed the chat).</summary>
-    public static bool BlocksKeys => IsTyping || closedFrame == Time.frameCount;
+    public static bool BlocksKeys => IsTyping || closedFrame == Time.frameCount || DevConsole.BlocksKeys;
 
     private Canvas canvas;
     private TMP_InputField field;
@@ -136,7 +136,7 @@ public class ChatBox : MonoBehaviour
 
     private static bool CanOpen()
     {
-        return GameSettings.On(GameSettings.Chat) && LocalPlayer.Transform != null && !PauseMenu.IsPausedNow && !OnlineOverlay.IsOpen;
+        return GameSettings.On(GameSettings.Chat) && LocalPlayer.Transform != null && !PauseMenu.IsPausedNow && !OnlineOverlay.IsOpen && !DevConsole.BlocksKeys;
     }
 
     private void Open()

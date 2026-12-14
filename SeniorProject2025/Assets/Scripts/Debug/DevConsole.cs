@@ -8,7 +8,7 @@ using UnityEngine.SceneManagement;
 /// <summary>
 /// Hidden testing console. Ctrl + Shift + F10 in the city opens it; it asks for a password first
 /// (only its SHA-256 hash is in the build). Type "help" for the commands: money, xp, level, cars,
-/// camos, shields, upgrades, station, clean, siege, heal, ammo, dev. Unlocked until the game closes.
+/// camos, shields, upgrades, station, clean, siege, heal, ammo, dev, crime. Unlocked until the game closes.
 /// </summary>
 public class DevConsole : MonoBehaviour
 {
@@ -16,6 +16,12 @@ public class DevConsole : MonoBehaviour
     private const string PasswordHash = "f9817c14b57b05f91b8a746c23cef5a7c25bd19b9a393ccf6c8debdf2065da6c";
 
     private static bool unlocked;
+
+    private static DevConsole instance;
+    private static int closedFrame = -1;
+
+    /// <summary>The console is open (or closed this frame): other shortcuts (career, chat, map, pause) wait.</summary>
+    public static bool BlocksKeys => (instance != null && instance.open) || closedFrame == Time.frameCount;
 
     private Canvas canvas;
     private TMP_InputField input;
@@ -37,6 +43,8 @@ public class DevConsole : MonoBehaviour
         if (scene.name == MultiplayerSession.GameScene && FindFirstObjectByType<DevConsole>() == null)
             new GameObject("DevConsole").AddComponent<DevConsole>();
     }
+
+    private void Awake() => instance = this;
 
     private void Update()
     {
@@ -74,6 +82,7 @@ public class DevConsole : MonoBehaviour
     private void Close()
     {
         open = false;
+        closedFrame = Time.frameCount;
         if (canvas != null) canvas.gameObject.SetActive(false);
         Cursor.lockState = oldLock;
         Cursor.visible = oldVisible;
@@ -170,7 +179,7 @@ public class DevConsole : MonoBehaviour
         {
             case "help":
                 Print("money [n]  xp [n]  level [n]  cars  camos  shields  upgrades  station [1-5]");
-                Print("clean (all districts cleaned up)  siege (start the Final Stand)  heal  ammo  dev ([DEV] name tag)  clear  close");
+                Print("clean (all districts cleaned up)  siege (start the Final Stand)  heal  ammo  dev ([DEV] name tag)  crime [name] (start any crime)  clear  close");
                 break;
             case "money":
                 data.AddCredits(Num(a, 1, 10000));
@@ -223,6 +232,12 @@ public class DevConsole : MonoBehaviour
                 break;
             case "siege":
                 Print(StationSiege.DebugStart() ? "Final Stand started." : "Couldn't start it (already running, or no crime spawner).");
+                break;
+            case "crime":
+                CrimeSpawner spawner = FindFirstObjectByType<CrimeSpawner>();
+                if (spawner == null) Print("No crime spawner in this scene.");
+                else if (a.Length < 2) Print("crime [name]: " + CrimeSpawner.DebugCrimeNames());
+                else Print(spawner.DebugSpawn(a[1]));
                 break;
             case "dev":
                 DevTag.On = !DevTag.On;
