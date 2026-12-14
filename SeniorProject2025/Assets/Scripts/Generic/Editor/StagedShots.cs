@@ -98,7 +98,7 @@ public static class StagedShots
             return;
         }
         log = new StringBuilder();
-        var shots = new System.Action<int>[] { Shot0, Shot1, Shot2, Shot3, Shot4, Shot5, Shot6, Shot7, Shot8, Shot9, Shot10, Shot11, Shot12, Shot13, Shot14, Shot15, Shot16, Shot17, Shot18, Shot19, Shot20, Shot21, Shot22, Shot23, Shot24, Shot25, Shot26, Shot27, Shot28, Shot29, Shot30, Shot31, Shot32, Shot33, Shot34, Shot35, Shot36, Shot37, Shot38, Shot39, Shot40, Shot41, Shot42, Shot43, Shot44, Shot45 };
+        var shots = new System.Action<int>[] { Shot0, Shot1, Shot2, Shot3, Shot4, Shot5, Shot6, Shot7, Shot8, Shot9, Shot10, Shot11, Shot12, Shot13, Shot14, Shot15, Shot16, Shot17, Shot18, Shot19, Shot20, Shot21, Shot22, Shot23, Shot24, Shot25, Shot26, Shot27, Shot28, Shot29, Shot30, Shot31, Shot32, Shot33, Shot34, Shot35, Shot36, Shot37, Shot38, Shot39, Shot40, Shot41, Shot42, Shot43, Shot44, Shot45, Shot46, Shot47, Shot48, Shot49 };
         try { Shot0(99); } catch { }
         Clear();
         for (int i = 0; i < shots.Length; i++)
@@ -541,6 +541,12 @@ public static class StagedShots
         SetTime(0.5f);
         Render(n, Up(c + new Vector3(0f, 0f, 32f), 22f), Up(c, 0f), 60f);
     }
+
+    // Scouts: Hannara building pairs that overlap, and two that float
+    private static void Shot46(int n) { Vector3 c = P(-147.2f, 43.1f); SetTime(0.5f); Render(n, Up(c + new Vector3(24f, 0f, 2f), 7f), Up(c, 4f), 55f); }
+    private static void Shot47(int n) { Vector3 c = P(-54.9f, -11.8f); SetTime(0.5f); Render(n, Up(c + new Vector3(0.5f, 0f, 0.5f), 60f), Up(c, 0f), 50f); }
+    private static void Shot48(int n) { Vector3 c = P(-30.8f, 110f); SetTime(0.5f); Render(n, Up(c + new Vector3(0.5f, 0f, 0.5f), 60f), Up(c, 0f), 50f); }
+    private static void Shot49(int n) { Vector3 c = P(-30.8f, 110f); SetTime(0.5f); Render(n, Up(c + new Vector3(-26f, 0f, -10f), 9f), Up(c + new Vector3(0f, 0f, 2f), 3f), 60f); }
 
     // Bomb plant on the casino steps at golden hour: orcs round the bomb, officers moving in from the street
     private static void CasinoScene()
