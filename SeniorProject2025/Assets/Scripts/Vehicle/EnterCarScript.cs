@@ -85,7 +85,9 @@ public class EnterCarScript : MonoBehaviour
 
         // If the player is in the trigger zone and presses the 'E' key. Not while paused or while a
         // crime results card is up: getting in under the card left you stuck in the car.
-        if (playerInTriggerZone && (GameInput.Down(GameAction.Interact) && !ChatBox.BlocksKeys) && !debugConsole.consoleOpen && !fpShooting.isInNoWeaponZone
+        // Getting out never needs the trigger: the car moves in physics steps and you're put back in your
+        // seat each frame, so at speed you could drop out of its trigger for good and be stuck inside
+        if ((playerInTriggerZone || isInCar) && (GameInput.Down(GameAction.Interact) && !ChatBox.BlocksKeys) && !debugConsole.consoleOpen && (isInCar || !fpShooting.isInNoWeaponZone) // driving into a safe zone used to lock you in
             && !PauseMenu.IsPausedNow && !CrimeStoppedCard.AnyOpen && (isInCar || playerMovement.enabled))
         {
             if (!isInCar)
@@ -224,6 +226,7 @@ public class EnterCarScript : MonoBehaviour
             chosenExit = exitCarTransformBack != null ? exitCarTransformBack : exitCarTransform;
 
         player.transform.position = chosenExit.position;
+        if (playerRigidbody != null && !playerRigidbody.isKinematic) { playerRigidbody.linearVelocity = Vector3.zero; playerRigidbody.angularVelocity = Vector3.zero; }
 
 
         // Make Player look Forward
