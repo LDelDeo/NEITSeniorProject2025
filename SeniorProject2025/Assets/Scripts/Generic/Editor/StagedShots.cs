@@ -98,7 +98,7 @@ public static class StagedShots
             return;
         }
         log = new StringBuilder();
-        var shots = new System.Action<int>[] { Shot0, Shot1, Shot2, Shot3, Shot4, Shot5, Shot6, Shot7, Shot8, Shot9, Shot10, Shot11, Shot12, Shot13, Shot14, Shot15, Shot16, Shot17, Shot18, Shot19, Shot20, Shot21, Shot22, Shot23, Shot24, Shot25, Shot26, Shot27, Shot28, Shot29, Shot30, Shot31, Shot32, Shot33, Shot34, Shot35, Shot36, Shot37, Shot38, Shot39, Shot40, Shot41, Shot42 };
+        var shots = new System.Action<int>[] { Shot0, Shot1, Shot2, Shot3, Shot4, Shot5, Shot6, Shot7, Shot8, Shot9, Shot10, Shot11, Shot12, Shot13, Shot14, Shot15, Shot16, Shot17, Shot18, Shot19, Shot20, Shot21, Shot22, Shot23, Shot24, Shot25, Shot26, Shot27, Shot28, Shot29, Shot30, Shot31, Shot32, Shot33, Shot34, Shot35, Shot36, Shot37, Shot38, Shot39, Shot40, Shot41, Shot42, Shot43 };
         try { Shot0(99); } catch { }
         Clear();
         for (int i = 0; i < shots.Length; i++)
@@ -505,6 +505,22 @@ public static class StagedShots
     private static void Shot40(int n) => IconShot(n, "Assets/Prefabs/NPCs/CityNPCs/Orcs/IdleOrcNPC1.prefab");
     private static void Shot41(int n) => IconShot(n, "Assets/Prefabs/NPCs/CityNPCs/Orcs/IdleOrcNPC2.prefab");
     private static void Shot42(int n) => IconShot(n, "Assets/Prefabs/NPCs/Orcs/MeleeOrcEnemy.prefab", 348f);
+
+    // Check: two ranged orcs with their random colours, arms in skin
+    private static void Shot43(int n)
+    {
+        Vector3 c = P(-39.5f, 9.6f);
+        ClearWalkers(c, 30f);
+        for (int i = 0; i < 3; i++)
+        {
+            GameObject o = Npc("Assets/Prefabs/NPCs/Orcs/RangedOrcEnemy.prefab", c + new Vector3(-2.2f + i * 2.2f, 0f, 0f), D(0f, -1f), 0.3f, "Idle");
+            if (o == null) continue;
+            var look = o.AddComponent<EnemyLook>();
+            typeof(EnemyLook).GetMethod("Start", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(look, null);
+        }
+        SetTime(0.5f);
+        Render(n, Up(c + new Vector3(0f, 0f, -6.5f), 1.2f), Up(c, 1.2f), 45f);
+    }
 
     // Bomb plant on the casino steps at golden hour: orcs round the bomb, officers moving in from the street
     private static void CasinoScene()

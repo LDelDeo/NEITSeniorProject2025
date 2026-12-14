@@ -66,6 +66,7 @@ public class EnemyLook : MonoBehaviour
                 }
                 continue;
             }
+            BareArms(r);
             Mesh source = r.sharedMesh;
             if (splits.TryGetValue(source, out Layout layout))
             {
@@ -101,6 +102,52 @@ public class EnemyLook : MonoBehaviour
             StartCoroutine(AddEyesSoon());
     }
 
+    // The ranged orc's model (Ogre6) has its whole upper arms in the shirt material, so once shirts got a
+    // colour its arms came out in the shirt colour, down to the elbow. Move the arm triangles over to the
+    // skin material (slot 0), leaving the shoulders as short sleeves. Done once per mesh and shared.
+    private static readonly Dictionary<Mesh, Mesh> bareArms = new Dictionary<Mesh, Mesh>();
+
+    private static void BareArms(SkinnedMeshRenderer r)
+    {
+        Mesh mesh = r.sharedMesh;
+        if (mesh == null || !mesh.name.Contains("Ogre6") || mesh.subMeshCount < 2 || !mesh.isReadable)
+            return;
+        if (!bareArms.TryGetValue(mesh, out Mesh done))
+        {
+            done = null;
+            Transform[] bones = r.bones;
+            BoneWeight[] weights = mesh.boneWeights;
+            if (bones != null && bones.Length > 0 && weights.Length == mesh.vertexCount)
+            {
+                bool Arm(int v)
+                {
+                    int b = weights[v].boneIndex0;
+                    if (b < 0 || b >= bones.Length || bones[b] == null) return false;
+                    string n = bones[b].name;
+                    return n.Contains("Arm") || n.Contains("Hand");
+                }
+                int[] skin = mesh.GetTriangles(0), shirt = mesh.GetTriangles(1);
+                var keep = new List<int>(shirt.Length);
+                var moved = new List<int>(skin);
+                for (int i = 0; i + 2 < shirt.Length; i += 3)
+                {
+                    bool arm = Arm(shirt[i]) && Arm(shirt[i + 1]) && Arm(shirt[i + 2]);
+                    (arm ? moved : keep).AddRange(new[] { shirt[i], shirt[i + 1], shirt[i + 2] });
+                }
+                if (moved.Count > skin.Length)
+                {
+                    done = Instantiate(mesh);
+                    done.name = mesh.name + " (bare arms)";
+                    done.SetTriangles(moved, 0);
+                    done.SetTriangles(keep, 1);
+                }
+            }
+            bareArms[mesh] = done;
+        }
+        if (done != null)
+            r.sharedMesh = done;
+    }
+
     private static readonly System.Collections.Generic.Dictionary<int, int> seedUses = new System.Collections.Generic.Dictionary<int, int>();
 
     // The same on every machine (string.GetHashCode isn't guaranteed to be)
@@ -126,7 +173,7 @@ public class EnemyLook : MonoBehaviour
     private static readonly Dictionary<Mesh, Layout> splits = new Dictionary<Mesh, Layout>();
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetSplits() { splits.Clear(); seedUses.Clear(); }
+    private static void ResetSplits() { splits.Clear(); seedUses.Clear(); bareArms.Clear(); }
 
     private static Layout Remember(ClothesSplitter.Result found, Material[] mats, Material[] final, Mesh mesh)
     {
