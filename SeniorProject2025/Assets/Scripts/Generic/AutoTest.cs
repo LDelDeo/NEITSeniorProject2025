@@ -1235,6 +1235,13 @@ public class AutoTest : MonoBehaviour
         GameSave.SetInt("PoliceBotHired2", 1);
         GameSave.SetInt("PoliceBotDuty2", 1);
         yield return Wait(6f);
+        if (LocalPlayer.Transform != null) // a teammate's ping nearby: its icon on both maps, not drawn over the big map
+        {
+            Pings.Receive(1, LocalPlayer.Transform.position + new Vector3(18f, 0f, 14f), "LOOK HERE", 0, "Tester");
+            Pings.Receive(2, LocalPlayer.Transform.position + new Vector3(-20f, 0f, -8f), "ENEMY", 1, "Tester2");
+            yield return Wait(0.5f);
+            yield return Shot("map_ping_screen");
+        }
         Camera mini = null, big = null;
         foreach (Camera c in FindObjectsByType<Camera>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             if (c.GetComponent<MinimapFollow>() != null) mini = c;
@@ -1263,6 +1270,7 @@ public class AutoTest : MonoBehaviour
                 if (c.name == "MapCamera") big = c;
             Note("maptest: map camera " + (big != null));
             if (big != null) yield return CamShot("map_big", big);
+            yield return Shot("map_big_screen");
             LocalPlayer.Map.isMapOpen = false;
         }
         foreach (Transform t in FindObjectsByType<Transform>(FindObjectsSortMode.None))

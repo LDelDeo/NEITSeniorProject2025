@@ -32,6 +32,7 @@ public class Pings : MonoBehaviour
         public RectTransform ui;
         public Image icon;
         public TextMeshProUGUI glyph, text;
+        public SpriteRenderer mapIcon; // on the minimap and big map, in the pinger's colour
     }
 
     private static Pings instance;
@@ -70,7 +71,10 @@ public class Pings : MonoBehaviour
     private void ClearAll()
     {
         foreach (Ping p in pings.Values)
+        {
             if (p.ui != null) Destroy(p.ui.gameObject);
+            if (p.mapIcon != null) Destroy(p.mapIcon.gameObject);
+        }
         pings.Clear();
     }
 
@@ -221,7 +225,10 @@ public class Pings : MonoBehaviour
         if (GameInput.Down(GameAction.Ping) && CanPing)
             PingWhatYouSee();
 
-        bool hidden = PauseMenu.IsPausedNow || OnlineOverlay.IsOpen || ProgressScreen.IsOpen || (OfficersScreen.IsOpen || StationScreen.IsOpen)
+        // The big map covers the screen: the ping shows there as a map icon instead, not on top of it
+        PlayerMap map = LocalPlayer.Map;
+        bool mapOpen = map != null && map.isMapOpen;
+        bool hidden = mapOpen || PauseMenu.IsPausedNow || OnlineOverlay.IsOpen || ProgressScreen.IsOpen || (OfficersScreen.IsOpen || StationScreen.IsOpen)
                       || LocalPlayer.Transform == null;
         canvas.enabled = !hidden;
 
@@ -252,10 +259,12 @@ public class Pings : MonoBehaviour
             }
             if (cam != null && !hidden)
                 Draw(p, cam);
+            DrawOnMap(p, map);
         }
         foreach (int k in expired)
         {
             if (pings[k].ui != null) Destroy(pings[k].ui.gameObject);
+            if (pings[k].mapIcon != null) Destroy(pings[k].mapIcon.gameObject);
             pings.Remove(k);
         }
     }
@@ -297,5 +306,62 @@ public class Pings : MonoBehaviour
         p.text.richText = true;
         p.text.text = who + "<color=#" + hex + "><b>" + p.label + "</b></color>\n<size=80%>" + Mathf.RoundToInt(metres) + " m</size>";
         p.text.alpha = fade;
+    }
+
+    // ---------------------------------------------------------------- On the map
+
+    private static Sprite diamond;
+
+    // A diamond with a dark rim, tinted to the pinger's colour
+    private static Sprite Diamond()
+    {
+        if (diamond != null)
+            return diamond;
+        const int S = 64;
+        var tex = new Texture2D(S, S, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+        var px = new Color32[S * S];
+        for (int y = 0; y < S; y++)
+            for (int x = 0; x < S; x++)
+            {
+                float d = Mathf.Abs(x - S * 0.5f + 0.5f) + Mathf.Abs(y - S * 0.5f + 0.5f);
+                float r = S * 0.5f - 1f;
+                byte a = (byte)(Mathf.Clamp01(r - d) * 255f);
+                byte v = d > r - 7f ? (byte)20 : (byte)255; // rim
+                px[y * S + x] = new Color32(v, v, v, a);
+            }
+        tex.SetPixels32(px);
+        tex.Apply();
+        diamond = Sprite.Create(tex, new Rect(0, 0, S, S), new Vector2(0.5f, 0.5f), S);
+        return diamond;
+    }
+
+    private static void DrawOnMap(Ping p, PlayerMap map)
+    {
+        SpriteRenderer you = map != null && map.playerMapMarker != null ? map.playerMapMarker.GetComponent<SpriteRenderer>() : null;
+        if (you == null)
+        {
+            if (p.mapIcon != null) p.mapIcon.enabled = false;
+            return;
+        }
+        if (p.mapIcon == null)
+        {
+            var go = new GameObject("PingMapIcon");
+            go.layer = you.gameObject.layer; // only the map cameras see it
+            p.mapIcon = go.AddComponent<SpriteRenderer>();
+            p.mapIcon.sprite = Diamond();
+            p.mapIcon.sortingOrder = you.sortingOrder - 1; // under your own arrow
+            p.mapIcon.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            p.mapIcon.receiveShadows = false;
+        }
+        p.mapIcon.enabled = true;
+        Transform t = p.mapIcon.transform;
+        t.SetPositionAndRotation(new Vector3(p.position.x, you.transform.position.y - 0.5f, p.position.z), Quaternion.Euler(90f, 0f, 0f));
+        // Half the size of your own arrow (which grows when the big map opens), a little bigger as it pops in
+        float size = Mathf.Max(you.bounds.size.x, you.bounds.size.z) * 0.5f;
+        float pop = p.age < 0.25f ? Mathf.Lerp(1.8f, 1f, p.age / 0.25f) : 1f;
+        float pulse = 1f + 0.1f * Mathf.Sin(Time.unscaledTime * 6f);
+        t.localScale = Vector3.one * size * pop * pulse;
+        float fade = p.kind == Kind.Downed ? 1f : Mathf.Clamp01((p.life - p.age) / 0.6f);
+        p.mapIcon.color = new Color(p.color.r, p.color.g, p.color.b, fade);
     }
 }
