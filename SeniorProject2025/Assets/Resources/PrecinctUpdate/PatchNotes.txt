@@ -1,0 +1,205 @@
+# cLocked In 2.0: The Precinct Update
+
+
+Officers, welcome back. cLocked In started life as a senior capstone project, and the Precinct Update is the biggest thing to happen to it since. The game has been rebuilt from the cleanup up: online co-op for up to 4 players, a city split into four districts you clean up one at a time, a precinct to grow, officers to hire, new crimes, playable races, a brand new look and a pile of fixes.
+
+Grab your badge. Here's everything that changed.
+
+> **Heads up: fresh start.** 2.0 changes too much for old saves to carry over cleanly, so the first time you launch it your progress is reset once. Your settings (volume, sensitivity, display) are kept.
+
+---
+
+## Online co-op for up to 4 players
+
+- **Room codes, no port forwarding.** Host a room and share the short code, or type a friend's code to join. Up to 4 officers per room.
+- **Public and private rooms.** Name your room, make it public and it shows up in the new room browser for anyone to join. Private rooms work with the code only.
+- **Steam invites.** Invite friends straight from the room panel, or use Join Game from your Steam friends list.
+- **Drop in any time.** Join a game already in progress, or rejoin with the code if you drop out.
+- **Shared city.** Everyone gets the same crimes in the same places, fights the same enemies, and sees the same pedestrians and traffic.
+- **See your squad.** Teammates show with their race, look, weapon camo, riot shield, nameplate and level, and drive their own cruisers with their own paint job and light bar.
+- **Separate co-op save.** Co-op progress carries over between co-op games and never touches your single-player save.
+- **Squad pings.** Middle-click to mark an enemy, a crime, a suspect car or a spot for everyone. Pings show on the minimap and big map too, in the pinger's colour. Works in single player too.
+- **Revives.** Go down with a teammate nearby and you get 15 seconds for them to hold E and pick you back up.
+- **Text chat.** Press T or Enter to talk. A POLICE DEPT feed in the chat calls out every crime cleared and botched.
+- **Room panel.** Hold P to see the code and everyone in the room. Hosts can kick.
+
+### Every cop for themselves
+Co-op is a team game... mostly.
+
+- **Friendly fire is on.** Killing a teammate steals 10% to 50% of their credits.
+- **Bounties.** Rack up 3 player kills and you get a red BOUNTY over your head. Whoever takes you down gets your whole balance, paid out at up to x2.
+- **Cash on the ground.** Your cut of a crime drops at the scene as a spinning green $. Whoever walks over it first keeps it.
+- **Coin flips.** Bet credits against a teammate from the pause menu. Loser pays.
+- **Only helpers get paid.** If you didn't land a hit on a crime's suspects, you don't get a cut.
+
+---
+
+## Four districts and Heat
+
+The city is now four districts, and you start with just one on your beat.
+
+- **Hannara** (the quiet suburbs) is where every new career begins.
+- **DelDedria** brings gangs, street deals, the first Reckless Driving calls and the Bank Robbery.
+- **Morgatelis**, the towers of uptown, now sits up on a hill with ramps leading up to it. Tier III crime and the Casino Heist live here.
+- **Colezaria**, the industrial district, is the last to open.
+
+Every district has **Heat** from 0 to 100. Clearing crimes cools it down; leaving them sitting warms it back up. Hotter districts get more crime. Get a district all the way to 0 and it's **Cleaned Up**, with a one-time bonus. Cool one down and level up your station to open the next.
+
+The district sign, the big map and the pause menu all show each district's Heat, and the map is tinted by it. Locked districts are still open to drive around, they just don't get crimes yet.
+
+Each district also has its own crowd now: humans in Hannara, humans and orcs in DelDedria, elves in Morgatelis, orcs in Colezaria.
+
+---
+
+## Build your precinct
+
+- **Five station levels:** Rookie Office, Precinct, Division HQ, Metro HQ and City Command. Each level opens districts, adds officer slots and brings a perk (Metro HQ pays more for every crime you stop, City Command gets your officers in and out twice as fast).
+- **The PRECINCT screen** shows your station, its perks, the upgrade button and all four districts with their Heat.
+- **In co-op anyone can upgrade the station**, paying from their own credits.
+
+### Hire your own officers
+- Hire up to one officer per tier. Each one drives out in a real cruiser, lights and siren going, clears crimes in their assigned district and pays you half.
+- **Name them and give them a look** (skin, shirt and pants) on a live 3D preview. Their names show up in the chat when they clear a crime.
+- **Wages:** on-duty officers get paid every in-game day. Can't make payroll and they go off duty.
+- They'll leave the big Tier III calls in a hot district for you.
+- Officers and their cruisers show on the map and the minimap.
+- In co-op it's one officer per tier for the whole squad, and their pay is split evenly between everyone.
+
+### The Final Stand
+Clean up every district and max out your station and the city's gangs come for you. Hold the station against 10 minutes of waves from every gang in town. They get tougher every wave, and reinforcements keep coming whenever only a couple are left standing.
+
+---
+
+## New crimes and city events
+
+- **Reckless Driving (Tier II).** A getaway car waits somewhere out of sight and floors it when you get close, with roadblocks going up ahead of it. Pin it or ram it with your cruiser to fill the BUSTED meter. Bust it and it smokes, then blows up. Lose it and it gets away.
+- **Casino Heist (Tier IV, level 10).** Three growing waves of orcs storm the casino. Big XP, big credits.
+- **Bank Robbery (Tier IV, level 10).** Once DelDedria is open, a crew hits the DelDedria bank and three growing waves hold the lot out front. Only one Tier IV call runs at a time.
+- **Crime twists.** About 4 in 10 crimes roll a twist for extra pay: Rush Job, Armored, Clean Sweep or Getaway Pro.
+- **City events** every few minutes: **Crime Wave** (crimes come much faster), **Double XP**, **Payday** (+50% credits) and **Most Wanted** (a Tier III crime starts and Tier III pays double).
+- **Better crime pacing.** Crimes no longer pile up on top of you. Only a few run at once (more as you level up or add players), with a breather after each one you clear.
+- **Rolled payouts.** Crime credits now roll in a range per tier instead of a fixed number.
+
+---
+
+## Progression
+
+- **Ranks** from your level, each with a perk: Officer, then **Detective** (medical bills half price), **Sergeant** (faster reloads) and **Chief** (better roulette and slots odds).
+- **Skill tree.** The upgrade store is now a skill tree with four branches (Firearm, Baton, Vitality, Ammo) growing out from your badge. It's a lot cheaper than the old upgrades, and there's a new **Max Health** branch.
+- **CAREER screen** (press C, or from the pause menu): your rank, every rank and perk, every crime and what level it unlocks at, and what's coming next.
+- **Completion %** on the Career screen and your save card, so you know how much of the city is left.
+- **THIS SHIFT card** in the pause menu: time on duty, crimes, arrests, kills, headshots, accuracy, credits and XP.
+- **A smoother start.** More XP for levels 1 to 5, and two crimes at once from level 2.
+
+---
+
+## Make your officer yours
+
+- **Four playable races:** Human, Elf, Orc and Goblin, each with their own skin tones. In co-op each race also has its own stats (Orcs are tanky with a mean baton, Goblins and Elves are quicker on their feet, and so on). A RACE STATS card shows what you gain and lose.
+- **Officer customiser:** skin, shirt and pants with a live turning 3D preview, and more shirt and pants colours than before. Your name defaults to your Steam name.
+- **Car paint and wraps:** 20 colours plus animated wraps for your cruiser in the garage.
+- **Riot shield colours** in the armory.
+- **Camos** still cover your pistol and your baton together.
+
+---
+
+## Combat and feel
+
+- **Headshots:** double damage with the pistol, 1.5x with the baton.
+- **New crosshairs:** the pistol's ticks kick on every shot, spread while sprinting and spin while you reload, with an amber dot on low ammo. The baton gets a ring that tightens on a target.
+- **Hit markers** in white (body), yellow (head) and red (kill), with ARREST or DOWN tags.
+- **Damage arcs** at the screen edge point at whoever's hitting you.
+- **Slow motion** on the arrest or takedown that ends a crime, and a little hit-stop on baton hits and headshots (single player).
+- **Coins and XP orbs** burst out of the suspect and fly into your profile card.
+- **Hitboxes fit the bodies.** Shots and swings now land where the model actually is.
+- **Smarter suspects.** Drug dealers only shoot when they can see you, and their bullets stop at walls. Ranged orcs only lob boulders with a clear line, and the boulders stop on buildings. Enemy bullets hit your riot shield.
+- Tier II and Tier III suspects are tougher, and they pay more for it.
+
+---
+
+## Driving
+
+- **Boost.** Hold Sprint in your cruiser for a burst of speed, with a refilling boost bar.
+- **Speed lines, sparks and a camera knock** on crashes, and red and blue flashing at the screen edges with the siren on.
+- **Smoother car camera,** tyre tracks under the rear wheels and a seamless engine loop.
+- **Pause while driving** with Escape, and you stay in the car for the crime results.
+- Cars tilt properly on slopes and ramps, and get unstuck on them.
+- Stop signs can be knocked over.
+
+---
+
+## A whole new look
+
+- **New lighting:** a real sun with long shadows, sky-coloured fog, warm golden hour, a moonlit navy night, and lit tower windows, headlights, traffic lights and siren glow after dark.
+- **New palette:** matte, muted city materials instead of shiny plastic, with a warm colour grade over the city.
+- **Morgatelis on the hill,** with clean ramps up into uptown.
+- **Brand new HUD** in clean cards: PROFILE (level, rank, credits, XP), VITALS, WEAPON, a compass with every active crime on it, an ACTIVE CRIMES list with tier colours, and a CRUISER card while driving.
+- **New menus everywhere:** main menu (it now flies over the real city, moonlit at night), pause menu, settings, shops, casino tables, death screen and hospital bill, parking citation and bomb wires, all in the same style.
+- **The main menu shows your officer** with an Edit Officer button, plus a save card with your level, credits and completion.
+- **New loading screens** with shots of every district by day and night, plus tips.
+- **Shops and casino tables open right on top of the city.** No more loading screens to buy a camo or play a hand.
+- **A new game icon:** a vest-wearing orc officer.
+- **New sounds** for baton hits, arrests, handcuffs, crashes, boosts, crimes cleared, city events and more.
+
+---
+
+## First shift for new officers
+
+- New careers start with the **FIRST SHIFT** briefing, a short checklist that walks you through your first calls, a street fight, a car chase, the map, Heat, your station and hiring officers. It replaces the old video tutorial.
+
+---
+
+## Settings and controls
+
+- **Full settings screen** with Display, Graphics, Audio, Controls and Gameplay tabs: window mode, resolution, V-Sync, frame cap, field of view, brightness, FPS counter, quality presets, render scale, anti-aliasing, shadows, draw distance, ambient occlusion, bloom, motion blur and more.
+- **Rebindable keys.** Every on-screen prompt follows your bindings.
+- **Controller support** for gameplay (Xbox and PlayStation pads). Menus still use the mouse.
+- **The Audio slider is now a true master volume** for every sound in the game, and music follows the Music slider everywhere.
+- Starting a new game no longer resets your settings.
+
+---
+
+## Performance
+
+- Big performance pass across the city: lighter render settings, smarter shadows and street lights, a tuned draw distance with fog, merged sidewalks and fences, capped smoke and steam, and much less work done every frame in scripts.
+- Fixed buildings vanishing in the distance.
+- Background sounds no longer drown out gameplay sounds.
+
+---
+
+## Casino
+
+- All four tables (Blackjack, Roulette, Slots and Ride the Bus) share one clean look with a session total so you know how bad the damage is.
+- Blackjack naturals pay 3:2 and the dealer always hits below 17.
+- Ride the Bus pays out less in the later rounds.
+- Warmer casino lighting.
+
+---
+
+## Bug fixes
+
+There were a lot. Some highlights:
+
+- You could respawn several times (and pay several medical bills) if you were hit during the death fade.
+- Dying mid-stim could overheal you, and Q in the car used up your stim as well as the siren.
+- Big XP rewards levelled you up using the old, cheaper XP requirement.
+- Pausing over a crime screen, minigame or medical bill handed your controls back.
+- Slots never saved your winnings, froze its credits display, and could lock the Spin button for good.
+- Spamming Hit in Blackjack could pay out twice, and blackjack against a dealer blackjack is now a push.
+- Ride the Bus gave 1,000 free credits to new saves.
+- After defusing one bomb, the next one defused itself.
+- Missed bullets and boulders were never cleaned up.
+- Enemies could be knocked through walls.
+- Your baton and crosshair could hit your own cruiser.
+- NPCs could "die" more than once, and crashed traffic was never replaced. Wrecks now disappear only when nobody's looking, and pedestrians come back later.
+- Grass that was culled never came back.
+- Weapon sway dropped out mid-sprint.
+- Traffic no longer spawns on top of itself.
+- You could get stuck in your cruiser, unable to get out, after driving through a safe zone or at high speed.
+- Some Hannara buildings floated above the grass or overlapped each other. They now sit properly on the ground.
+- The Steam achievements no longer error when Steam isn't running (which used to freeze roulette and leave parked cars behind after a ticket).
+- Plus fixes to animations, ragdolls, the shield, the minimap, the stim effect getting stuck after a car ride, and much more.
+
+---
+
+Thanks to everyone who played cLocked In since launch. Grab three friends and clock in.

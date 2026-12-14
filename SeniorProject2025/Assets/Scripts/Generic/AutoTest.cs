@@ -900,6 +900,21 @@ public class AutoTest : MonoBehaviour
     private IEnumerator MenuShots()
     {
         step = "menu shots";
+        yield return Wait(1f);
+        UpdatePopup popup = FindFirstObjectByType<UpdatePopup>();
+        if (popup != null)
+        {
+            yield return Shot("89_update_popup");
+            var showNotes = typeof(UpdatePopup).GetMethod("ShowNotes", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            showNotes.Invoke(popup, new object[] { true });
+            yield return Wait(0.5f);
+            yield return Shot("89b_patch_notes");
+            UnityEngine.UI.ScrollRect sr = popup.GetComponentInChildren<UnityEngine.UI.ScrollRect>();
+            if (sr != null) { sr.verticalNormalizedPosition = 0.5f; yield return Wait(0.3f); yield return Shot("89c_patch_notes_mid"); }
+            Destroy(popup.gameObject);
+            yield return Wait(0.5f);
+        }
+        else Note("no update popup on the menu");
         Menu menu = FindFirstObjectByType<Menu>();
         if (menu != null)
             menu.PlayGame(); // the card is on the play screen
