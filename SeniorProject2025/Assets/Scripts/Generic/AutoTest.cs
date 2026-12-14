@@ -368,6 +368,37 @@ public class AutoTest : MonoBehaviour
         }
         else Note("couldn't build a heist");
 
+        step = "bank";
+        yield return null; // the heist is gone (one tier 4 at a time)
+        GameObject bank = spawner != null ? CasinoHeist.Build(4242, spawner, true) : null;
+        if (bank != null)
+        {
+            yield return Wait(2.5f);
+            int roofed = 0, orcs = 0;
+            Bounds? walls = CasinoHeist.BankBuilding();
+            int inside = 0;
+            foreach (Transform w in bank.transform)
+                foreach (Transform o in w)
+                {
+                    orcs++;
+                    if (Physics.Raycast(o.position + Vector3.up * 2.2f, Vector3.up, 40f, ~0, QueryTriggerInteraction.Ignore)) roofed++;
+                    if (walls.HasValue && walls.Value.Contains(new Vector3(o.position.x, walls.Value.center.y, o.position.z))) inside++;
+                }
+            Note("bank robbery: " + orcs + " orcs, " + roofed + " under a roof, " + inside + " inside the bank, title " + bank.GetComponent<CasinoHeist>().Title);
+            yield return Shot("20c_bank_hud");
+            yield return WorldShot("20d_bank_orcs", bank.transform);
+            Destroy(bank);
+            yield return null;
+        }
+        else Note("couldn't build a bank robbery");
+
+        step = "console crimes";
+        if (spawner != null)
+            foreach (string c in new[] { "parking", "graffiti", "vandalism", "fight", "drugs", "pursuit", "robbery", "bomb", "bank", "nonsense" })
+                Note("crime " + c + ": " + spawner.DebugSpawn(c));
+        yield return Wait(2f);
+        yield return Shot("20e_console_crimes_hud");
+
         step = "idle";
         yield return Wait(20f); // let the city run: crimes, traffic, NPCs
         yield return Shot("21_city_later");

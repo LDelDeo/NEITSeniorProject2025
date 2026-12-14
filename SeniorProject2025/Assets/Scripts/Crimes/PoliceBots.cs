@@ -1082,7 +1082,7 @@ public class PoliceBotCar : MonoBehaviour
             if (script == null)
                 continue;
             FieldInfo f = script.GetType().GetField("exclamationPoint", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
-            if (f != null && f.FieldType == typeof(GameObject) && f.GetValue(script) is GameObject marker && marker != null)
+            if (f != null && f.FieldType == typeof(GameObject) && f.GetValue(script) is GameObject marker && marker != null && marker.scene.IsValid()) // not a prefab asset some crimes keep there
                 Destroy(marker);
         }
         Destroy(crime); // online: tells the team it ended (no pay for them)
