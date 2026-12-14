@@ -98,7 +98,7 @@ public static class StagedShots
             return;
         }
         log = new StringBuilder();
-        var shots = new System.Action<int>[] { Shot0, Shot1, Shot2, Shot3, Shot4, Shot5, Shot6, Shot7, Shot8, Shot9, Shot10, Shot11, Shot12, Shot13, Shot14, Shot15, Shot16, Shot17, Shot18, Shot19, Shot20, Shot21, Shot22, Shot23, Shot24, Shot25, Shot26, Shot27, Shot28, Shot29, Shot30, Shot31, Shot32, Shot33, Shot34, Shot35, Shot36, Shot37, Shot38 };
+        var shots = new System.Action<int>[] { Shot0, Shot1, Shot2, Shot3, Shot4, Shot5, Shot6, Shot7, Shot8, Shot9, Shot10, Shot11, Shot12, Shot13, Shot14, Shot15, Shot16, Shot17, Shot18, Shot19, Shot20, Shot21, Shot22, Shot23, Shot24, Shot25, Shot26, Shot27, Shot28, Shot29, Shot30, Shot31, Shot32, Shot33, Shot34, Shot35, Shot36, Shot37, Shot38, Shot39 };
         try { Shot0(99); } catch { }
         Clear();
         for (int i = 0; i < shots.Length; i++)
@@ -439,6 +439,32 @@ public static class StagedShots
         Officer(c + s * 4.5f + side * 1.5f, -s, "HumanPullingOut1h_002_FBX", 0.8f, 3, true);
         SetTime(0.6f);
         Render(n, Up(c + new Vector3(5.5f, 0f, -5f), 1.4f), Up(c + new Vector3(-2f, 0f, 0.5f), 1.1f), 50f);
+    }
+
+    // Avatar: an orc's face, three-quarter, close and a touch below eye level, Morgatelis towers glowing behind
+    private static void Shot39(int n)
+    {
+        Vector3 c = P(-21f, -289f, 8f);
+        ClearWalkers(c, 40f);
+        Vector3 toCam = D(1f, -0.55f);
+        GameObject orc = Npc("Assets/Prefabs/NPCs/CityNPCs/Orcs/IdleOrcNPC1.prefab", c, Quaternion.Euler(0f, 255f, 0f) * toCam, 0.35f, "Idle");
+        Vector3 head = c + Vector3.up * 1.9f;
+        if (orc != null)
+            foreach (Transform t in orc.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name.EndsWith("Head")) log.AppendLine("  head bone " + t.name + " " + t.position);
+                if (t.name.EndsWith("_Head") && t.name.Contains("QuickRig")) head = t.position;
+            }
+        if (orc != null) foreach (SkinnedMeshRenderer r in orc.GetComponentsInChildren<SkinnedMeshRenderer>()) log.AppendLine("  smr " + r.name + " " + r.bounds.center + " " + r.bounds.size + " active " + r.gameObject.activeInHierarchy);
+        log.AppendLine("  orc head " + head);
+        var key = new GameObject("StagedAvatarKey").AddComponent<Light>(); // a warm key on the face, like the low sun
+        key.type = LightType.Spot; key.color = new Color(1f, 0.75f, 0.5f); key.intensity = 12f; key.range = 12f; key.spotAngle = 40f;
+        Vector3 kp = head + Quaternion.Euler(0f, 50f, 0f) * toCam * 3f + Vector3.up * 0.8f;
+        key.transform.SetPositionAndRotation(kp, Quaternion.LookRotation(head - kp));
+        staged.Add(key.gameObject);
+        SetTime(0.71f);
+        Dusk();
+        Render(n, head + toCam * 1.7f - Vector3.up * 0.15f, head + Vector3.up * 0.0f, 30f);
     }
 
     // Bomb plant on the casino steps at golden hour: orcs round the bomb, officers moving in from the street
