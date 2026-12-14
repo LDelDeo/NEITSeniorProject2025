@@ -98,7 +98,7 @@ public static class StagedShots
             return;
         }
         log = new StringBuilder();
-        var shots = new System.Action<int>[] { Shot0, Shot1, Shot2, Shot3, Shot4, Shot5, Shot6, Shot7, Shot8, Shot9, Shot10, Shot11, Shot12, Shot13, Shot14, Shot15, Shot16, Shot17, Shot18, Shot19, Shot20, Shot21, Shot22, Shot23, Shot24, Shot25, Shot26, Shot27, Shot28, Shot29, Shot30, Shot31, Shot32, Shot33, Shot34, Shot35, Shot36, Shot37, Shot38, Shot39 };
+        var shots = new System.Action<int>[] { Shot0, Shot1, Shot2, Shot3, Shot4, Shot5, Shot6, Shot7, Shot8, Shot9, Shot10, Shot11, Shot12, Shot13, Shot14, Shot15, Shot16, Shot17, Shot18, Shot19, Shot20, Shot21, Shot22, Shot23, Shot24, Shot25, Shot26, Shot27, Shot28, Shot29, Shot30, Shot31, Shot32, Shot33, Shot34, Shot35, Shot36, Shot37, Shot38, Shot39, Shot40, Shot41, Shot42 };
         try { Shot0(99); } catch { }
         Clear();
         for (int i = 0; i < shots.Length; i++)
@@ -455,6 +455,9 @@ public static class StagedShots
                 if (t.name.EndsWith("Head")) log.AppendLine("  head bone " + t.name + " " + t.position);
                 if (t.name.EndsWith("_Head") && t.name.Contains("QuickRig")) head = t.position;
             }
+            bool rig = false;
+            foreach (Transform t in orc.GetComponentsInChildren<Transform>(true)) if (t.name.Contains("QuickRig") && t.name.EndsWith("_Head")) rig = true;
+            if (!rig) foreach (SkinnedMeshRenderer r in orc.GetComponentsInChildren<SkinnedMeshRenderer>()) { head = new Vector3(r.bounds.center.x, r.bounds.max.y - 0.32f, r.bounds.center.z); log.AppendLine("  icon head from bounds " + head); break; }
         if (orc != null) foreach (SkinnedMeshRenderer r in orc.GetComponentsInChildren<SkinnedMeshRenderer>()) log.AppendLine("  smr " + r.name + " " + r.bounds.center + " " + r.bounds.size + " active " + r.gameObject.activeInHierarchy);
         log.AppendLine("  orc head " + head);
         var key = new GameObject("StagedAvatarKey").AddComponent<Light>(); // a warm key on the face, like the low sun
@@ -466,6 +469,42 @@ public static class StagedShots
         Dusk();
         Render(n, head + toCam * 1.7f - Vector3.up * 0.15f, head + Vector3.up * 0.0f, 30f);
     }
+
+    // The game's icon: an orc head and shoulders on a transparent background, rendered crisp at 1024
+    private static bool isolate; // render only layer 31 onto a clear background
+    private static System.Func<(Vector3, Vector3)> reframe; // camera worked out after the pose is sampled
+    private static void IconShot(int n, string prefab, float yaw = 262f)
+    {
+        Vector3 c = P(-21f, -289f, 8f);
+        Vector3 toCam = D(1f, -0.55f);
+        GameObject orc = Npc(prefab, c, Quaternion.Euler(0f, yaw, 0f) * toCam, 0.35f, "Idle");
+        Vector3 head = c + Vector3.up * 1.9f;
+        if (orc != null)
+        {
+            foreach (Transform t in orc.GetComponentsInChildren<Transform>(true))
+            {
+                t.gameObject.layer = 31;
+                if (t.name.EndsWith("_Head") && t.name.Contains("QuickRig")) head = t.position;
+            }
+        }
+        SetTime(0.5f);
+        isolate = true;
+        GameObject who = orc;
+        reframe = () =>
+        {
+            Vector3 h = head;
+            Transform best = null;
+            if (who != null) foreach (Transform t in who.GetComponentsInChildren<Transform>()) if (t.name.EndsWith("Head") && (best == null || t.name.Contains("QuickRig"))) best = t;
+            if (best != null) h = best.position + Vector3.up * 0.08f;
+            log.AppendLine("  icon head " + (best ? best.name : "-") + " " + h);
+            return (h + toCam * 3.2f - Vector3.up * 0.2f, h - Vector3.up * 0.42f);
+        };
+        Render(n, head + toCam * 2.6f, head, 30f);
+        isolate = false;
+    }
+    private static void Shot40(int n) => IconShot(n, "Assets/Prefabs/NPCs/CityNPCs/Orcs/IdleOrcNPC1.prefab");
+    private static void Shot41(int n) => IconShot(n, "Assets/Prefabs/NPCs/CityNPCs/Orcs/IdleOrcNPC2.prefab");
+    private static void Shot42(int n) => IconShot(n, "Assets/Prefabs/NPCs/Orcs/MeleeOrcEnemy.prefab", 348f);
 
     // Bomb plant on the casino steps at golden hour: orcs round the bomb, officers moving in from the street
     private static void CasinoScene()
@@ -1145,6 +1184,7 @@ public static class StagedShots
             if (p.go != null) AnimationMode.SampleAnimationClip(p.go, p.clip, p.t);
         AnimationMode.EndSampling();
         afterPose?.Invoke(); afterPose = null;
+        if (reframe != null) { (from, to) = reframe(); reframe = null; log.AppendLine("  reframed " + from + " -> " + to); }
 
         var go = new GameObject("StagedCam");
         Camera cam = go.AddComponent<Camera>();
@@ -1159,6 +1199,7 @@ public static class StagedShots
         cam.allowMSAA = true;
         var data = go.AddComponent<UniversalAdditionalCameraData>();
         data.renderPostProcessing = true;
+        if (isolate) { cam.cullingMask = 1 << 31; cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color(0f, 0f, 0f, 0f); data.renderPostProcessing = false; }
         data.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
         data.antialiasingQuality = AntialiasingQuality.High;
         go.transform.SetPositionAndRotation(from, Quaternion.LookRotation(to - from));
@@ -1166,7 +1207,7 @@ public static class StagedShots
         cam.targetTexture = rt;
         cam.Render();
         RenderTexture.active = rt;
-        var tex = new Texture2D(width, height, TextureFormat.RGB24, false);
+        var tex = new Texture2D(width, height, isolate ? TextureFormat.RGBA32 : TextureFormat.RGB24, false);
         tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
         System.IO.File.WriteAllBytes($"Logs/Staged/shot{n}.png", tex.EncodeToPNG());
         RenderTexture.active = null;
