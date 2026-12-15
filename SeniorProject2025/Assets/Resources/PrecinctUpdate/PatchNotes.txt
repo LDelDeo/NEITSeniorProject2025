@@ -1,7 +1,7 @@
-# cLocked In 2.0: The Precinct Update
+# Clocked In 2.0: The Precinct Update
 
 
-Officers, welcome back. cLocked In started life as a senior capstone project, and the Precinct Update is the biggest thing to happen to it since. The game has been rebuilt from the cleanup up: online co-op for up to 4 players, a city split into four districts you clean up one at a time, a precinct to grow, officers to hire, new crimes, playable races, a brand new look and a pile of fixes.
+Officers, welcome back. Clocked In started life as a senior capstone project, and the Precinct Update is the biggest thing to happen to it since. The game has been rebuilt from the cleanup up: online co-op for up to 4 players, a city split into four districts you clean up one at a time, a precinct to grow, officers to hire, new crimes, playable races, a brand new look and a pile of fixes.
 
 Grab your badge. Here's everything that changed.
 
@@ -202,4 +202,4 @@ There were a lot. Some highlights:
 
 ---
 
-Thanks to everyone who played cLocked In since launch. Grab three friends and clock in.
+Thanks to everyone who played Clocked In since launch. Grab three friends and clock in.

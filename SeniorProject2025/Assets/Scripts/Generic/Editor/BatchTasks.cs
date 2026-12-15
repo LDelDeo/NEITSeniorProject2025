@@ -136,7 +136,7 @@ public static class BatchTasks
     public static void PerfTestAndQuit() => StartAutoTest(true, extra: " perftest");
 
     /// <summary>A Windows build to play, in Builds/ClockedIn (zip that folder to share it).</summary>
-    public static void BuildRelease() => BuildTo("Builds/ClockedIn/cLocked In.exe");
+    public static void BuildRelease() => BuildTo("Builds/ClockedIn/Clocked In.exe");
 
     /// <summary>Builds a Windows player to Builds/CoopTest for the two-player test (see CoopAutoTest).</summary>
     public static void BuildCoopTest() => BuildTo("Builds/CoopTest/ClockedIn.exe");
