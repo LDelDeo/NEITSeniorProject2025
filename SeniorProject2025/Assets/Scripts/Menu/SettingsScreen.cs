@@ -63,6 +63,9 @@ public class SettingsScreen : MonoBehaviour
     {
         if (instance != null && instance.canvas != null && instance.canvas.gameObject.activeSelf)
         {
+            // Leaving with Back (or by loading a scene) means the picture is fine: keep it
+            if (GameSettings.TrialPending)
+                instance.EndTrial(true);
             instance.canvas.gameObject.SetActive(false);
             closedFrame = Time.frameCount;
         }
@@ -74,6 +77,8 @@ public class SettingsScreen : MonoBehaviour
 
     void Update()
     {
+        if (trialBar != null && trialBar.activeSelf)
+            TickTrial();
         if (!IsOpen || Time.frameCount == openedFrame)
             return;
         if (listening >= 0)
@@ -83,7 +88,62 @@ public class SettingsScreen : MonoBehaviour
         }
         Keyboard kb = Keyboard.current;
         if (kb != null && kb.escapeKey.wasPressedThisFrame)
-            Close();
+        {
+            // Escape during a trial undoes the change (works blind, if the screen went black)
+            if (GameSettings.TrialPending)
+                EndTrial(false);
+            else
+                Close();
+        }
+    }
+
+    // ---------------------------------------------------------------- Keep or revert
+
+    // After a change that can black out or freeze the screen on some PCs (window, resolution,
+    // quality preset, render resolution, upscaler...), a bar asks to keep it, and puts the old
+    // settings back by itself after a few seconds. If the game freezes or is closed before that,
+    // the next launch reverts it (GameSettings.TrialPending).
+    private const float TrialSeconds = 12f;
+    private GameObject trialBar;
+    private TextMeshProUGUI trialText;
+    private float trialLeft;
+
+    private void StartTrial()
+    {
+        GameSettings.BeginTrial(); // keeps the backup from before the first change
+        trialLeft = TrialSeconds;
+        if (trialBar != null)
+            trialBar.SetActive(true);
+        TickTrial();
+    }
+
+    private void TickTrial()
+    {
+        if (!GameSettings.TrialPending)
+        {
+            trialBar.SetActive(false);
+            return;
+        }
+        trialLeft -= Time.unscaledDeltaTime;
+        if (trialLeft <= 0f)
+        {
+            EndTrial(false);
+            return;
+        }
+        trialText.text = "Keep these settings? Reverting in " + Mathf.CeilToInt(trialLeft) + "s";
+    }
+
+    private void EndTrial(bool keep)
+    {
+        if (keep)
+            GameSettings.ConfirmTrial();
+        else
+            GameSettings.RevertTrial();
+        if (trialBar != null)
+            trialBar.SetActive(false);
+        if (!keep && options != null && options.fullscreenToggle != null)
+            options.fullscreenToggle.SetIsOnWithoutNotify(GameSettings.IsFullscreen);
+        RefreshRows();
     }
 
     // ---------------------------------------------------------------- Key bindings
@@ -220,6 +280,18 @@ public class SettingsScreen : MonoBehaviour
         TextMeshProUGUI hint = RuntimeUI.Text("Hint", p, "Changes save automatically", 22, mid, new Vector2(0f, -440f), new Vector2(800f, 30f));
         hint.color = new Color(1f, 1f, 1f, 0.5f);
 
+        // Keep-or-revert bar, above the panel
+        Color barColor = RuntimeUI.PanelColor;
+        barColor.a = 1f;
+        Image bar = RuntimeUI.Panel("TrialBar", canvas.transform, mid, new Vector2(0f, 500f), new Vector2(1480f, 72f), barColor);
+        bar.raycastTarget = true;
+        trialBar = bar.gameObject;
+        trialText = RuntimeUI.Text("TrialText", bar.transform, "", 28, mid, new Vector2(-250f, 0f), new Vector2(900f, 60f));
+        RuntimeUI.Button("Keep", bar.transform, "KEEP", mid, new Vector2(380f, 0f), new Vector2(200f, 56f), () => EndTrial(true));
+        RuntimeUI.Button("Revert", bar.transform, "REVERT", mid, new Vector2(600f, 0f), new Vector2(200f, 56f), () => EndTrial(false));
+        trialBar.SetActive(GameSettings.TrialPending);
+        trialLeft = TrialSeconds;
+
         canvas.gameObject.SetActive(false);
     }
 
@@ -302,6 +374,7 @@ public class SettingsScreen : MonoBehaviour
             i =>
             {
                 Vector2Int s = i == 0 ? Vector2Int.zero : sizes[i - 1];
+                StartTrial();
                 PlayerPrefs.SetFloat(GameSettings.ResHeight, s.y);
                 GameSettings.Set(GameSettings.ResWidth, s.x);
             });
@@ -320,7 +393,8 @@ public class SettingsScreen : MonoBehaviour
     {
         Header("QUALITY");
         Choice("Quality Preset", GameSettings.Preset, GameSettings.PresetNames, _ => RefreshRows());
-        SliderRow("Render Resolution", GameSettings.RenderScale, 0.5f, 1f, false, v => Mathf.RoundToInt(v * 100f) + (v < 0.99f ? "% (STP upscaling)" : "%"), AfterGraphicsChange);
+        SliderRow("Render Resolution", GameSettings.RenderScale, 0.5f, 1f, false, v => Mathf.RoundToInt(v * 100f) + (v < 0.99f ? "% (upscaled)" : "%"), AfterGraphicsChange);
+        Choice("Upscaler", GameSettings.Upscaler, GameSettings.UpscalerNames, AfterGraphicsChange);
         Choice("Anti-Aliasing", GameSettings.AntiAliasing, GameSettings.AntiAliasingNames, AfterGraphicsChange);
 
         Header("DETAIL");
@@ -432,6 +506,8 @@ public class SettingsScreen : MonoBehaviour
         tabKeys.Add(key);
         ChoiceRow(label, names, () => GameSettings.GetInt(key), i =>
         {
+            if (GameSettings.IsRisky(key))
+                StartTrial();
             GameSettings.Set(key, i);
             after?.Invoke(i);
         });
@@ -482,6 +558,8 @@ public class SettingsScreen : MonoBehaviour
 
         slider.onValueChanged.AddListener(v =>
         {
+            if (GameSettings.IsRisky(key))
+                StartTrial();
             GameSettings.Set(key, v);
             value.text = format(v);
             after?.Invoke(v);

@@ -32,6 +32,7 @@ public static class GameSettings
     // Graphics
     public const string Preset = "Set_Preset";
     public const string RenderScale = "Set_RenderScale";
+    public const string Upscaler = "Set_Upscaler";
     public const string AntiAliasing = "Set_AA";
     public const string Shadows = "Set_Shadows";
     public const string ShadowDistance = "Set_ShadowDist";
@@ -58,11 +59,44 @@ public static class GameSettings
     {
         { WindowMode, 1 }, { ResWidth, 0 }, { ResHeight, 0 }, { VSync, 0 }, { FrameCap, 7 },
         { FieldOfView, BaseFov }, { Brightness, 0 }, { ShowFps, 1 },
-        { Preset, 4 }, { RenderScale, 1 }, { AntiAliasing, 0 }, { Shadows, 2 }, { ShadowDistance, 70 },
+        { Preset, 4 }, { RenderScale, 1 }, { Upscaler, 0 }, { AntiAliasing, 0 }, { Shadows, 2 }, { ShadowDistance, 70 },
         { DrawDistance, 450 }, { Textures, 0 }, { Anisotropic, 1 }, { PostProcessing, 1 }, { MotionBlur, 1 }, { AmbientOcclusion, 1 }, { Bloom, 1 },
         { MuteInBackground, 0 },
         { InvertY, 0 }, { CameraShake, 1 }, { HeadBob, 1 },
         { Crosshair, 1 }, { CrosshairSize, 1 }, { Nameplates, 1 }, { Chat, 1 },
+    };
+
+    // The values each setting can have. A saved value outside its range (or not a number) is
+    // treated as missing, so a broken PlayerPrefs entry falls back to the default instead of
+    // being applied
+    private static readonly Dictionary<string, Vector2> Ranges = new Dictionary<string, Vector2>
+    {
+        { WindowMode, new Vector2(0, 2) }, { ResWidth, new Vector2(0, 16384) }, { ResHeight, new Vector2(0, 16384) },
+        { VSync, new Vector2(0, 1) }, { FrameCap, new Vector2(0, 7) }, { FieldOfView, new Vector2(60, 100) },
+        { Brightness, new Vector2(-1, 1) }, { ShowFps, new Vector2(0, 1) },
+        { Preset, new Vector2(0, 4) }, { RenderScale, new Vector2(0.5f, 1) }, { Upscaler, new Vector2(0, 1) },
+        { AntiAliasing, new Vector2(0, 4) }, { Shadows, new Vector2(0, 3) }, { ShadowDistance, new Vector2(10, 150) },
+        { DrawDistance, new Vector2(250, 1000) }, { Textures, new Vector2(0, 2) }, { Anisotropic, new Vector2(0, 2) },
+        { PostProcessing, new Vector2(0, 1) }, { MotionBlur, new Vector2(0, 1) }, { AmbientOcclusion, new Vector2(0, 1) },
+        { Bloom, new Vector2(0, 1) }, { MuteInBackground, new Vector2(0, 1) },
+        { InvertY, new Vector2(0, 1) }, { CameraShake, new Vector2(0, 1) }, { HeadBob, new Vector2(0, 1) },
+        { Crosshair, new Vector2(0, 1) }, { CrosshairSize, new Vector2(0.5f, 2) }, { Nameplates, new Vector2(0, 1) }, { Chat, new Vector2(0, 1) },
+    };
+
+    /// <summary>
+    /// The settings that can leave the screen black or the game frozen on some PCs (window,
+    /// resolution and the heavier graphics options). Changing one from the settings screen starts
+    /// a trial: the old values are kept until the player confirms (see <see cref="BeginTrial"/>).
+    /// </summary>
+    public static readonly string[] RiskyKeys =
+        { WindowMode, ResWidth, ResHeight, Preset, RenderScale, Upscaler, AntiAliasing, Shadows, AmbientOcclusion, PostProcessing };
+
+    /// <summary>The Display and Graphics keys, put back to defaults by the -safe-graphics launch option.</summary>
+    private static readonly string[] GraphicsKeys =
+    {
+        WindowMode, ResWidth, ResHeight, VSync, FrameCap, Brightness,
+        Preset, RenderScale, Upscaler, AntiAliasing, Shadows, ShadowDistance, DrawDistance, Textures, Anisotropic,
+        PostProcessing, MotionBlur, AmbientOcclusion, Bloom,
     };
 
     /// <summary>All the keys above (New Game keeps these).</summary>
@@ -81,6 +115,9 @@ public static class GameSettings
     private static readonly int[] ShadowResolutions = { 1024, 1024, 2048, 4096 };
     public static readonly string[] TextureNames = { "Full", "Half", "Quarter" };
     public static readonly string[] AnisotropicNames = { "Off", "On", "Forced" };
+    // How a render resolution below 100% is scaled up. STP (Unity's temporal upscaler) is sharper,
+    // but on some PCs it leaves the screen black or frozen, so it's opt-in and never set by a preset
+    public static readonly string[] UpscalerNames = { "Standard", "STP (Experimental)" };
 
     public const float BaseFov = 60f; // what the player and car cameras are built with
 
@@ -100,7 +137,18 @@ public static class GameSettings
     {
         if (key == WindowMode && !PlayerPrefs.HasKey(WindowMode))
             return PlayerPrefs.GetInt("Fullscreen", 1) == 1 ? 1 : 2; // follow the old fullscreen toggle
-        return PlayerPrefs.GetFloat(key, Defaults.TryGetValue(key, out float d) ? d : 0f);
+        float fallback = Defaults.TryGetValue(key, out float d) ? d : 0f;
+        float v = PlayerPrefs.GetFloat(key, fallback);
+        if (!IsValid(key, v))
+            return fallback;
+        return v;
+    }
+
+    private static bool IsValid(string key, float v)
+    {
+        if (float.IsNaN(v) || float.IsInfinity(v))
+            return false;
+        return !Ranges.TryGetValue(key, out Vector2 r) || (v >= r.x - 0.001f && v <= r.y + 0.001f);
     }
 
     public static int GetInt(string key) => Mathf.RoundToInt(Get(key));
@@ -114,6 +162,8 @@ public static class GameSettings
     /// <summary>Saves a setting and applies it straight away.</summary>
     public static void Set(string key, float value)
     {
+        if (!IsValid(key, value))
+            value = Default(key);
         PlayerPrefs.SetFloat(key, value);
 
         if (System.Array.IndexOf(PresetKeys, key) >= 0 && !applyingPreset)
@@ -137,6 +187,7 @@ public static class GameSettings
                 ApplyPreset(Mathf.RoundToInt(value));
                 break;
             case RenderScale:
+            case Upscaler:
             case AntiAliasing:
             case Shadows:
             case ShadowDistance:
@@ -187,9 +238,36 @@ public static class GameSettings
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     private static void ApplyOnStart()
     {
-        ApplyWindow();
-        ApplyFrameRate();
-        ApplyQuality();
+        // Steam launch option (Properties > General > Launch Options): -safe-graphics puts the
+        // display and graphics settings back to their defaults before anything is drawn
+        if (HasLaunchArg("-safe-graphics"))
+        {
+            ResetRaw(GraphicsKeys);
+            ClearTrial();
+            Debug.Log("[Settings] -safe-graphics: display and graphics settings reset to defaults");
+        }
+        // The last session changed a graphics setting and never confirmed it (the game froze,
+        // went black or was closed): go back to the settings from before that change
+        else if (TrialPending)
+        {
+            RestoreTrial();
+            Debug.Log("[Settings] Unconfirmed graphics change from the last session reverted");
+        }
+
+        try
+        {
+            ApplyWindow();
+            ApplyFrameRate();
+            ApplyQuality();
+        }
+        catch (System.Exception e)
+        {
+            // Never let a bad saved setting stop the game starting: fall back to the defaults
+            Debug.LogError("[Settings] Applying saved settings failed, using defaults: " + e);
+            ResetRaw(GraphicsKeys);
+            try { ApplyWindow(); ApplyFrameRate(); ApplyQuality(); }
+            catch (System.Exception e2) { Debug.LogError("[Settings] Defaults failed too: " + e2); }
+        }
 
         RenderPipelineManager.beginCameraRendering -= BeforeCamera;
         RenderPipelineManager.beginCameraRendering += BeforeCamera;
@@ -201,6 +279,104 @@ public static class GameSettings
         Application.focusChanged += OnFocusChanged;
         Application.quitting -= RestorePipelineAsset;
         Application.quitting += RestorePipelineAsset;
+    }
+
+    private static bool HasLaunchArg(string arg)
+    {
+        foreach (string a in System.Environment.GetCommandLineArgs())
+            if (string.Equals(a, arg, System.StringComparison.OrdinalIgnoreCase))
+                return true;
+        return false;
+    }
+
+    /// <summary>Puts keys back to their defaults without applying anything (startup only).</summary>
+    private static void ResetRaw(IEnumerable<string> keys)
+    {
+        foreach (string key in keys)
+            PlayerPrefs.DeleteKey(key);
+        PlayerPrefs.DeleteKey("Fullscreen"); // the old toggle, which the window mode follows
+        PlayerPrefs.Save();
+    }
+
+    // ---------------------------------------------------------------- Trial (keep or revert)
+
+    // While a trial is running, the values from before it are saved under "SetBak_..." and
+    // "Set_Trial" is 1. Keep clears it; Revert, the countdown running out, or the next launch
+    // finding it still set puts the old values back. So a setting that blacks out or freezes the
+    // screen is undone by just waiting, or by restarting the game.
+    private const string TrialFlag = "Set_Trial";
+    private const string BackupPrefix = "SetBak_";
+    private const string BackupMissing = "SetBak_Missing_";
+
+    public static bool TrialPending => PlayerPrefs.GetInt(TrialFlag, 0) == 1;
+
+    public static bool IsRisky(string key) => System.Array.IndexOf(RiskyKeys, key) >= 0;
+
+    /// <summary>Saves the current settings so the next risky change can be undone. Does nothing
+    /// if a trial is already running (the backup stays the one from before the first change).</summary>
+    public static void BeginTrial()
+    {
+        if (TrialPending)
+            return;
+        foreach (string key in Defaults.Keys)
+        {
+            if (PlayerPrefs.HasKey(key))
+            {
+                PlayerPrefs.SetFloat(BackupPrefix + key, PlayerPrefs.GetFloat(key));
+                PlayerPrefs.DeleteKey(BackupMissing + key);
+            }
+            else
+            {
+                PlayerPrefs.DeleteKey(BackupPrefix + key);
+                PlayerPrefs.SetInt(BackupMissing + key, 1);
+            }
+        }
+        PlayerPrefs.SetInt(BackupPrefix + "Fullscreen", PlayerPrefs.GetInt("Fullscreen", -1));
+        PlayerPrefs.SetInt(TrialFlag, 1);
+        PlayerPrefs.Save();
+    }
+
+    /// <summary>The player kept the new settings.</summary>
+    public static void ConfirmTrial() => ClearTrial();
+
+    /// <summary>Puts back the settings from before the trial and applies them.</summary>
+    public static void RevertTrial()
+    {
+        if (!TrialPending)
+            return;
+        RestoreTrial();
+        ApplyWindow();
+        ApplyFrameRate();
+        ApplyQuality();
+        CityPerformance.ApplyFog();
+        ApplyVolume();
+    }
+
+    private static void RestoreTrial()
+    {
+        foreach (string key in Defaults.Keys)
+        {
+            if (PlayerPrefs.HasKey(BackupPrefix + key))
+                PlayerPrefs.SetFloat(key, PlayerPrefs.GetFloat(BackupPrefix + key));
+            else if (PlayerPrefs.GetInt(BackupMissing + key, 0) == 1)
+                PlayerPrefs.DeleteKey(key);
+        }
+        int fullscreen = PlayerPrefs.GetInt(BackupPrefix + "Fullscreen", -1);
+        if (fullscreen >= 0) PlayerPrefs.SetInt("Fullscreen", fullscreen);
+        else PlayerPrefs.DeleteKey("Fullscreen");
+        ClearTrial();
+    }
+
+    private static void ClearTrial()
+    {
+        foreach (string key in Defaults.Keys)
+        {
+            PlayerPrefs.DeleteKey(BackupPrefix + key);
+            PlayerPrefs.DeleteKey(BackupMissing + key);
+        }
+        PlayerPrefs.DeleteKey(BackupPrefix + "Fullscreen");
+        PlayerPrefs.DeleteKey(TrialFlag);
+        PlayerPrefs.Save();
     }
 
     private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
@@ -284,9 +460,14 @@ public static class GameSettings
         }
 
         asset.renderScale = Mathf.Clamp(Get(RenderScale), 0.5f, 1f);
-        // Below full resolution, upscale with STP (Unity's own temporal upscaler, the URP stand-in
-        // for DLSS): sharp at 67-77% scale for a good bit more frame rate
-        asset.upscalingFilter = asset.renderScale < 0.99f ? UpscalingFilterSelection.STP : originalFilter;
+        // Below full resolution: STP (Unity's temporal upscaler) only if the player picked it and
+        // the GPU can run it. It used to be on for every scale below 100%, which left the screen
+        // black and frozen on some PCs (the Low and Medium presets), and since the setting is
+        // saved, the game stayed black on every launch after
+        bool stp = GetInt(Upscaler) == 1 && SystemInfo.supportsComputeShaders && SystemInfo.graphicsShaderLevel >= 45;
+        asset.upscalingFilter = asset.renderScale < 0.99f
+            ? (stp ? UpscalingFilterSelection.STP : UpscalingFilterSelection.Linear)
+            : originalFilter;
         int aa = GetInt(AntiAliasing);
         asset.msaaSampleCount = aa == 3 ? 2 : aa == 4 ? 4 : 1;
         int shadows = Mathf.Clamp(GetInt(Shadows), 0, ShadowResolutions.Length - 1);
