@@ -665,7 +665,33 @@ Made in the cloud without Unity, so not compiled or run yet.
 
 ---
 
+### Black screen after changing the quality preset (v14 player report)
+
+- Cause: below 100% render resolution, the game always switched URP to STP upscaling. The Low and
+  Medium presets set 70% / 85%, and on some PCs STP leaves the screen black or frozen (Unity has
+  several open STP + render scale bugs). Clicking > on "Custom" wraps to Low, so that one click did
+  it, and because the setting is saved and applied before the first frame, every launch after was
+  black too (the menu still worked underneath, hence the hover sounds).
+- Below 100% the game now uses standard (linear) upscaling. STP is a new "Upscaler" row on the
+  Graphics tab, off by default, never set by a preset, and only used when the GPU supports compute
+  shaders. Players already stuck on v14 are fixed by updating: their saved Low/Medium settings
+  now start with standard upscaling.
+- Keep-or-revert: changing window mode, resolution, the preset, render resolution, upscaler,
+  anti-aliasing, shadows, ambient occlusion or post-processing shows "Keep these settings?
+  Reverting in 12s". Waiting, Escape or REVERT puts the old settings back. If the game freezes or
+  is closed before KEEP (or Back), the next launch reverts the change by itself.
+- Settings loader: a saved value that isn't a number or is outside its range now reads as the
+  default, and if applying the saved settings throws at startup, the display and graphics
+  settings fall back to defaults instead of stopping the game.
+- New Steam launch option `-safe-graphics`: resets the display and graphics settings to defaults
+  on that launch (remove it afterwards).
+
 ## 2. Still to test or check (needs Unity)
+
+- Quality preset fix: on Custom press > (Low): the game stays visible and the keep-or-revert bar
+  shows; let it count down and check it reverts; pick Low again and press KEEP. Set Upscaler to
+  STP, close the game from Task Manager before pressing KEEP, relaunch: it should be back to
+  Standard. Launch with `-safe-graphics` and check the Graphics tab is back to defaults.
 
 0. **Playtest fixes**: the project compiles; shoot an elf, a human and a goblin enemy and a
    pedestrian just past the shoulder (miss), in the chest (hit) and in the head (yellow marker);
